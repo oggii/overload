@@ -43,7 +43,11 @@ impl Items<'_> {
     /// A finished item of Summoner's Rift that the shop sells (not a component, not another mode's copy).
     fn finished(&self, id: i64) -> bool {
         let it = self.it(id);
-        id < 10_000 && it.is_object() && it["store"] != false && it["maps11"] != false && (self.boots(id) || (it["into"].as_array().map_or(true, |a| a.is_empty()) && self.gold(id) >= 2000.0))
+        id < 10_000
+            && it.is_object()
+            && it["store"] != false
+            && it["maps11"] != false
+            && (self.boots(id) || (it["into"].as_array().map_or(true, |a| a.is_empty()) && self.gold(id) >= 2000.0))
     }
     /// Every item `id` is built from, at any depth.
     fn parts(&self, id: i64, out: &mut Vec<i64>) {
@@ -104,9 +108,10 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
     let mut needs: Vec<Need> = Vec::new();
 
     // ---- their damage: magic -> magic resist, physical -> armour ----
-    for (kind, title, dmg_tags, share, defence, word, stat) in
-        [("mr", "Magic resist", &["SpellDamage"][..], "magic", "SpellBlock", "magic", "ability power"), ("armor", "Armour", &["Damage", "CriticalStrike"][..], "physical", "Armor", "physical", "attack damage")]
-    {
+    for (kind, title, dmg_tags, share, defence, word, stat) in [
+        ("mr", "Magic resist", &["SpellDamage"][..], "magic", "SpellBlock", "magic", "ability power"),
+        ("armor", "Armour", &["Damage", "CriticalStrike"][..], "physical", "Armor", "physical", "attack damage"),
+    ] {
         let by_nature = |e: &Enemy| dmg(prof(&e.key), share) >= 0.6 && n(prof(&e.key), "damage_rating") >= 2.0;
         let threat: f64 = enemies.iter().map(|e| weight(e) * (gold_of(&tagged(e, dmg_tags)) + if by_nature(e) { 700.0 } else { 0.0 })).sum();
         if threat < 700.0 {
@@ -119,7 +124,8 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
             Some(o) if by_nature(o) => format!("{} deals mostly {word} damage", o.champion),
             _ => String::new(),
         };
-        let others: Vec<String> = enemies.iter().filter(|e| !e.opponent && (gold_of(&tagged(e, dmg_tags)) >= 1000.0 || (reason.is_empty() && by_nature(e)))).map(|e| e.champion.clone()).collect();
+        let others: Vec<String> =
+            enemies.iter().filter(|e| !e.opponent && (gold_of(&tagged(e, dmg_tags)) >= 1000.0 || (reason.is_empty() && by_nature(e)))).map(|e| e.champion.clone()).collect();
         if !others.is_empty() {
             reason = if reason.is_empty() { format!("{} bring {word} damage", list(&others)) } else { format!("{reason}; {} also build {stat}", list(&others)) };
         }
@@ -130,7 +136,21 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
     {
         let heals = |e: &Enemy| n(prof(&e.key), "healing") >= 2.0;
         let tags = ["LifeSteal", "SpellVamp"];
-        let threat: f64 = enemies.iter().map(|e| weight(e) * gold_of(&tagged(e, &tags)) + if heals(e) { if e.opponent { 1500.0 } else { 500.0 } } else { 0.0 }).sum();
+        let threat: f64 = enemies
+            .iter()
+            .map(|e| {
+                weight(e) * gold_of(&tagged(e, &tags))
+                    + if heals(e) {
+                        if e.opponent {
+                            1500.0
+                        } else {
+                            500.0
+                        }
+                    } else {
+                        0.0
+                    }
+            })
+            .sum();
         if threat >= 1500.0 {
             let healers: Vec<String> = enemies.iter().filter(|e| heals(e)).map(|e| e.champion.clone()).collect();
             let sustain: Vec<i64> = enemies.iter().flat_map(|e| tagged(e, &tags)).filter(|id| db.finished(*id)).collect();
@@ -140,12 +160,22 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
                 (true, _) => format!("They have {}", list(&names_of(&enemies.iter().flat_map(|e| tagged(e, &tags)).collect::<Vec<_>>()))),
             };
             let now = opp.is_some_and(|o| heals(o) || has_finished(o, &tags));
-            needs.push(Need { kind: "antiheal", title: "Anti-heal", threat, now, reason, candidates: ANTIHEAL.iter().copied().filter(|id| db.finished(*id)).collect(), part_tag: "" });
+            needs.push(Need {
+                kind: "antiheal",
+                title: "Anti-heal",
+                threat,
+                now,
+                reason,
+                candidates: ANTIHEAL.iter().copied().filter(|id| db.finished(*id)).collect(),
+                part_tag: "",
+            });
         }
     }
 
     // ---- their resistances -> penetration (only the kind of damage you deal) ----
-    for (kind, title, on, defence, word, candidates) in [("armorpen", "Armour penetration", phys, "Armor", "armour", &ARMOR_PEN[..]), ("magicpen", "Magic penetration", magic, "SpellBlock", "magic resist", &MAGIC_PEN[..])] {
+    for (kind, title, on, defence, word, candidates) in
+        [("armorpen", "Armour penetration", phys, "Armor", "armour", &ARMOR_PEN[..]), ("magicpen", "Magic penetration", magic, "SpellBlock", "magic resist", &MAGIC_PEN[..])]
+    {
         if !on {
             continue;
         }
@@ -159,12 +189,21 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
         let bought: Vec<i64> = enemies.iter().flat_map(|e| tagged(e, &tags)).filter(|id| !db.boots(*id)).collect();
         let reason = format!("{} build{} {word}: {}", list(&who), if who.len() == 1 { "s" } else { "" }, list(&names_of(&bought)));
         let now = builders.len() >= 2 || opp.is_some_and(|o| has_finished(o, &tags));
-        needs.push(Need { kind, title, threat, now, reason, candidates: candidates.iter().copied().filter(|id| db.finished(*id)).collect(), part_tag: if kind == "armorpen" { "ArmorPenetration" } else { "MagicPenetration" } });
+        needs.push(Need {
+            kind,
+            title,
+            threat,
+            now,
+            reason,
+            candidates: candidates.iter().copied().filter(|id| db.finished(*id)).collect(),
+            part_tag: if kind == "armorpen" { "ArmorPenetration" } else { "MagicPenetration" },
+        });
     }
 
     // ---- stacked health -> percent health damage ----
     if phys || magic {
-        let stackers: Vec<(&Enemy, usize)> = enemies.iter().map(|e| (e, e.items.iter().filter(|id| db.finished(**id) && !db.boots(**id) && db.tag(**id, "Health")).count())).filter(|(_, c)| *c > 0).collect();
+        let stackers: Vec<(&Enemy, usize)> =
+            enemies.iter().map(|e| (e, e.items.iter().filter(|id| db.finished(**id) && !db.boots(**id) && db.tag(**id, "Health")).count())).filter(|(_, c)| *c > 0).collect();
         let total: usize = stackers.iter().map(|(_, c)| c).sum();
         let opp_count = stackers.iter().find(|(e, _)| e.opponent).map(|(_, c)| *c).unwrap_or(0);
         if total >= 3 || opp_count >= 2 {
@@ -190,7 +229,15 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
             let who: Vec<String> = enemies.iter().filter(|e| has_finished(e, &tags)).map(|e| e.champion.clone()).collect();
             if !who.is_empty() {
                 let bought: Vec<i64> = enemies.iter().flat_map(|e| tagged(e, &tags)).collect();
-                needs.push(Need { kind: "crit", title: "Against crit", threat, now: who.len() >= 2 || opp.is_some_and(|o| has_finished(o, &tags)), reason: format!("{} build{} crit: {}", list(&who), if who.len() == 1 { "s" } else { "" }, list(&names_of(&bought))), candidates: ANTI_CRIT.iter().copied().filter(|id| db.finished(*id)).collect(), part_tag: "Armor" });
+                needs.push(Need {
+                    kind: "crit",
+                    title: "Against crit",
+                    threat,
+                    now: who.len() >= 2 || opp.is_some_and(|o| has_finished(o, &tags)),
+                    reason: format!("{} build{} crit: {}", list(&who), if who.len() == 1 { "s" } else { "" }, list(&names_of(&bought))),
+                    candidates: ANTI_CRIT.iter().copied().filter(|id| db.finished(*id)).collect(),
+                    part_tag: "Armor",
+                });
             }
         }
     }
@@ -234,7 +281,14 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
         let part = item.filter(|_| have.is_none()).and_then(|id| {
             let mut parts = Vec::new();
             db.parts(id, &mut parts);
-            parts.into_iter().filter(|p| match need.part_tag { "-" => false, "" => ANTIHEAL.contains(p), t => db.tag(*p, t) }).min_by(|a, b| db.gold(*a).total_cmp(&db.gold(*b)))
+            parts
+                .into_iter()
+                .filter(|p| match need.part_tag {
+                    "-" => false,
+                    "" => ANTIHEAL.contains(p),
+                    t => db.tag(*p, t),
+                })
+                .min_by(|a, b| db.gold(*a).total_cmp(&db.gold(*b)))
         });
         let v = json!({
             "kind": need.kind, "title": need.title, "now": need.now, "threat": need.threat.round(), "reason": need.reason,
@@ -305,7 +359,14 @@ mod tests {
         assert_eq!(mr["part"]["owned"], true);
         assert_eq!(later[0]["kind"], "mr", "urgent needs come first");
         // bought: the line stays, as covered, and moves to the end
-        let done = advise("Trundle", "TOP", &[3065, 3111], &[enemy("Teemo", &[3115], true), enemy("Aatrox", &[], false), enemy("Soraka", &[], false), enemy("Vladimir", &[], false)], &pool, &db);
+        let done = advise(
+            "Trundle",
+            "TOP",
+            &[3065, 3111],
+            &[enemy("Teemo", &[3115], true), enemy("Aatrox", &[], false), enemy("Soraka", &[], false), enemy("Vladimir", &[], false)],
+            &pool,
+            &db,
+        );
         let mr = find(&done, "mr").unwrap();
         assert_eq!((mr["have"]["id"].as_i64(), mr["item"].is_null(), mr["boots"].is_null()), (Some(3065), true, true));
         assert_eq!(done.last().unwrap()["kind"], "mr");
