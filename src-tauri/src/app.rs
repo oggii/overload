@@ -192,6 +192,7 @@ impl App {
             .inner_size(1600.0, 900.0)
             .min_inner_size(980.0, 640.0)
             .always_on_top(self.store.flag("alwaysOnTop"))
+            .additional_browser_args(&crate::bridge::browser_args())
             .background_color(tauri::window::Color(13, 15, 30, 255));
         if let Some(dir) = &self.webview_dir {
             builder = builder.data_directory(dir.clone());
@@ -609,6 +610,7 @@ impl App {
             }
             "probuilds" => sv.pro_builds(a).await?,
             "scout" => sv.scout(a).await?,
+            "scout:lobby" => sv.scout_lobby().await?,
             "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,

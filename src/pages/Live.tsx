@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
-import { BenchmarkPanel, ObjectiveBoard, Scout } from './LiveExtras';
+import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
 
 // Base cooldowns (seconds). Haste from boots or runes is not visible from outside, so timers are upper bounds.
 const SPELLS: Record<string, { name: string; cd: number }> = {
@@ -123,7 +123,6 @@ export default function Live() {
               ))}
             </div>
           </Section>
-          <Scout ally={d.players.ally} enemy={d.players.enemy} />
         </div>
 
         {/* me */}

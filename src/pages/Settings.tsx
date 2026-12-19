@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { Section } from '../components/ui';
 import { TIERS } from './Builds';
+import { ALERT_KINDS, alertSettings, announce, phrase } from '../lib/alerts';
 
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -22,6 +23,9 @@ export default function SettingsPage() {
   const [rate, setRate] = useState(String(settings.chfPer1000Rp));
   useEffect(() => { call('window:displays').then(setDisplays); }, []);
   useEvent('displays', setDisplays);
+  const al = alertSettings(settings);
+  const setAlerts = (patch: Partial<typeof al>) => setSettings({ alerts: { ...al, ...patch } });
+  const sample = { id: 'dragon', label: 'Next dragon', at: 0 };
 
   const addAccount = () => {
     const i = newId.lastIndexOf('#');
@@ -68,6 +72,15 @@ export default function SettingsPage() {
           <Toggle label="Accept the ready check for you" hint="Off by default: you stay in control of the queue." value={settings.autoAccept} onChange={(v) => setSettings({ autoAccept: v })} />
           <Line label="Flash key"><button className={`btn !h-7 ${settings.flashKey === 'D' ? '!border-rune !text-rune' : ''}`} onClick={() => setSettings({ flashKey: 'D' })}>D</button><button className={`btn !h-7 ${settings.flashKey === 'F' ? '!border-rune !text-rune' : ''}`} onClick={() => setSettings({ flashKey: 'F' })}>F</button></Line>
           <Line label="Your mains" hint="Always scored in the draft, marked in lists. Comma separated."><input className="input w-[200px]" value={mains} onChange={(e) => setMains(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveMains()} aria-label="Mains" /><button className="btn" onClick={saveMains}>Save</button></Line>
+        </Section>
+
+        <Section title="Objective alerts" note="A sound, a spoken line and a banner before something spawns, and again when it is there">
+          <Toggle label="Alerts" hint="On every page, while a game is running." value={al.enabled} onChange={(v) => setAlerts({ enabled: v })} />
+          <Toggle label="Chime" hint="Two soft rising notes ahead of time, a brighter three-note call when it is up, two falling notes when a buff ran out." value={al.sound} onChange={(v) => setAlerts({ sound: v })} />
+          <Toggle label="Spoken line" hint="Says what it is, for example: Dragon spawns in one minute." value={al.voice} onChange={(v) => setAlerts({ voice: v })} />
+          <Line label="Warn ahead" hint="How long before the spawn the first alert comes."><select className="input" value={al.lead} onChange={(e) => setAlerts({ lead: +e.target.value })} aria-label="Lead time">{[30, 45, 60, 90, 120].map((s) => <option key={s} value={s}>{s} seconds</option>)}</select></Line>
+          <Line label="Volume"><input type="range" min={0.1} max={1} step={0.1} value={al.volume} onChange={(e) => setAlerts({ volume: +e.target.value })} aria-label="Alert volume" /><button className="btn !h-7" onClick={() => announce(phrase(sample, 'soon', 60), 'soon', al)}>Test: soon</button><button className="btn !h-7" onClick={() => announce(phrase(sample, 'now', 0), 'now', al)}>Test: up</button></Line>
+          {ALERT_KINDS.map(([k, label]) => <Toggle key={k} label={label} value={al.kinds[k]} onChange={(v) => setAlerts({ kinds: { ...al.kinds, [k]: v } })} />)}
         </Section>
 
         <Section title="Data" note="Where the numbers come from">

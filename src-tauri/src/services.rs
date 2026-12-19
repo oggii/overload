@@ -102,6 +102,113 @@ fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit
     )
 }
 
+/// One Scout card from what DPM knows about a player. `rows` are the latest games, newest first; `now` in ms.
+/// Tags name a strength ("good"), a weakness ("bad") or a fact ("info"), each with the numbers behind it.
+#[allow(clippy::too_many_arguments)]
+pub fn scout_row(id: &str, key: &str, lane: &str, a: &Value, champs: Option<&Value>, roles: Option<&Value>, with: Option<&Value>, rows: &[Value], now: f64) -> Value {
+    let list: Vec<&Value> = champs.map(|c| arr(c).iter().collect()).unwrap_or_default();
+    let games = |c: &Value| c["gamesPlayed"].as_f64().unwrap_or(0.0);
+    let won = |c: &Value| c["win"].as_f64().unwrap_or(0.0);
+    let total: f64 = list.iter().map(|c| games(c)).sum();
+    let share = |c: &Value| if total > 0.0 { games(c) / total } else { 0.0 };
+    let on = list.iter().copied().find(|c| s(&c["championName"]).eq_ignore_ascii_case(key));
+    let mut top = list.clone();
+    top.sort_by(|x, y| games(y).total_cmp(&games(x)));
+    let champ_json = |c: &Value| json!({ "champion": c["championName"], "games": games(c), "wins": won(c), "share": share(c), "kills": c["kills"], "deaths": c["deaths"], "assists": c["assists"] });
+
+    let role_list: &[Value] = roles.map(arr).unwrap_or(&[]);
+    let role_games = |r: &Value| r["games"].as_f64().unwrap_or(0.0);
+    let role_total: f64 = role_list.iter().map(role_games).sum();
+    let main_role = role_list.iter().max_by(|x, y| role_games(x).total_cmp(&role_games(y)));
+    let main_share = main_role.map(|r| if role_total > 0.0 { role_games(r) / role_total } else { 0.0 }).unwrap_or(0.0);
+
+    let played: Vec<&Value> = rows.iter().filter(|m| m["remake"] != true).collect();
+    let n = played.len();
+    let wins = played.iter().filter(|m| m["win"] == true).count();
+    let avg = |k: &str| mean(&played.iter().filter_map(|m| m[k].as_f64()).collect::<Vec<f64>>());
+    let ended = |m: &Value| m["start"].as_f64().unwrap_or(0.0) + m["duration"].as_f64().unwrap_or(0.0) * 1000.0;
+    let last12: Vec<&Value> = played.iter().copied().filter(|m| now - ended(m) < 12.0 * 3_600_000.0).collect();
+    let wins12 = last12.iter().filter(|m| m["win"] == true).count();
+    let mut streak = 0i64; // positive = wins in a row, negative = losses
+    for m in &played {
+        let w = m["win"] == true;
+        if streak == 0 {
+            streak = if w { 1 } else { -1 };
+        } else if (streak > 0) == w {
+            streak += if w { 1 } else { -1 };
+        } else {
+            break;
+        }
+    }
+
+    let mut tags: Vec<Value> = Vec::new();
+    let mut tag = |label: String, tone: &str, why: String| tags.push(json!({ "label": label, "tone": tone, "why": why }));
+    if let Some(t) = top.first().copied() {
+        if share(t) >= 0.5 && games(t) >= 20.0 {
+            tag(format!("OTP {}", s(&t["championName"])), "good", format!("{:.0}% of {:.0} games this season on it", share(t) * 100.0, total));
+        }
+    }
+    if !key.is_empty() && total >= 10.0 {
+        match on {
+            Some(c) if games(c) >= 15.0 && won(c) / games(c) >= 0.58 => tag("Strong on it".into(), "good", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c))),
+            Some(c) if games(c) >= 15.0 && won(c) / games(c) <= 0.42 => tag("Weak on it".into(), "bad", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c))),
+            Some(c) if games(c) < 5.0 => tag("New on it".into(), "bad", format!("{:.0} games on this champion this season", games(c))),
+            None => tag("New on it".into(), "bad", "no game on this champion this season".into()),
+            _ => {}
+        }
+    }
+    if n >= 5 {
+        let games_word = format!("last {n} games");
+        if let Some(g) = avg("gold15") {
+            if g >= 400.0 {
+                tag("Aggressive laner".into(), "good", format!("{g:+.0} gold at 15 min on average, {games_word}"));
+            } else if g <= -400.0 {
+                tag("Vulnerable laner".into(), "bad", format!("{g:+.0} gold at 15 min on average, {games_word}"));
+            }
+        }
+        if let Some(c) = avg("csm").filter(|_| matches!(lane, "TOP" | "MIDDLE" | "BOTTOM")) {
+            if c < 5.5 {
+                tag("Bad CSer".into(), "bad", format!("{c:.1} CS per minute, {games_word}"));
+            } else if c >= 7.8 {
+                tag("Good CSer".into(), "good", format!("{c:.1} CS per minute, {games_word}"));
+            }
+        }
+        if let Some(v) = avg("vision") {
+            if v < if lane == "UTILITY" { 1.2 } else { 0.45 } {
+                tag("Bad vision".into(), "bad", format!("{v:.2} vision score per minute, {games_word}"));
+            }
+        }
+        if let Some(d) = avg("deaths").filter(|d| *d >= 8.0) {
+            tag("Dies a lot".into(), "bad", format!("{d:.1} deaths per game, {games_word}"));
+        }
+    }
+    if let Some(r) = main_role.filter(|r| !lane.is_empty() && main_share >= 0.6 && role_total >= 10.0 && s(&r["lane"]) != lane) {
+        tag("Autofilled?".into(), "info", format!("{:.0}% of their games are on {}", main_share * 100.0, s(&r["lane"]).to_lowercase()));
+    }
+    if streak >= 3 {
+        tag("Win streak".into(), "good", format!("won the last {streak}"));
+    } else if streak <= -3 {
+        tag("Losing streak".into(), "bad", format!("lost the last {}", -streak));
+    }
+    if last12.len() >= 3 && (wins12 as f64) / (last12.len() as f64) <= 0.34 {
+        tag("Bad mood".into(), "bad", format!("{} of {} won in the last 12 hours", wins12, last12.len()));
+    }
+
+    let friends: Vec<Value> = with
+        .map(arr)
+        .unwrap_or(&[])
+        .iter()
+        .map(|w| json!({ "id": format!("{}#{}", s(&w["gameName"]), s(&w["tagLine"])).to_lowercase(), "games": w["games"], "wins": w["wins"] }))
+        .collect();
+    json!({
+        "riotId": id, "found": true, "solo": a["solo"], "level": a["level"], "games": total,
+        "champ": on.map(champ_json), "top": top.iter().take(3).map(|c| champ_json(c)).collect::<Vec<_>>(),
+        "roles": role_list, "mainRole": main_role.map(|r| r["lane"].clone()), "mainShare": main_share,
+        "recent": { "games": n, "wins": wins, "kills": avg("kills"), "deaths": avg("deaths"), "assists": avg("assists"), "gpm": avg("gpm"), "dpm": avg("dpm"), "vision": avg("vision"), "csm": avg("csm"), "gold15": avg("gold15") },
+        "last12h": { "games": last12.len(), "wins": wins12 }, "streak": streak, "playedWith": friends, "tags": tags,
+    })
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Seat {
@@ -834,26 +941,58 @@ impl Services {
         Ok(json!({ "champion": champion, "lane": lane, "total": raw["total"], "matches": rows }))
     }
 
-    /// Rank and record on the played champion for the players of a running game (their names come from the game itself).
+    /// Everything the Scout page shows for the players of a game: rank, record on the played champion, roles,
+    /// recent form and tags. One player per call from the page, so cards fill in one by one.
     pub async fn scout(&self, args: &Value) -> Res<Value> {
         let mut out: Vec<Value> = Vec::new();
         for p in arr(&args["players"]).iter().take(10) {
-            let (id, key) = (s(&p["riotId"]), s(&p["key"]));
+            let (id, key, lane) = (s(&p["riotId"]), s(&p["key"]), s(&p["lane"]));
             let row = match self.account(id).await {
                 Ok(a) => {
-                    let champs = self.provider.champions(s(&a["puuid"])).await.ok();
-                    let list = || champs.iter().flat_map(arr);
-                    let games = |c: &Value| c["gamesPlayed"].as_f64().unwrap_or(0.0);
-                    let on = list().find(|c| s(&c["championName"]).eq_ignore_ascii_case(key));
-                    let total: f64 = list().map(games).sum();
-                    json!({ "riotId": id, "found": true, "solo": a["solo"], "level": a["level"], "games": total,
-                        "champ": on.map(|c| json!({ "games": games(c), "wins": c["win"], "share": if total > 0.0 { games(c) / total } else { 0.0 } })) })
+                    let puuid = s(&a["puuid"]).to_string();
+                    let (champs, roles, with, matches) =
+                        tokio::join!(self.provider.champions(&puuid), self.provider.role_stats(&puuid), self.provider.played_with(&puuid), self.provider.matches(&puuid, 1));
+                    let rows: Vec<Value> = matches.ok().map(|m| arr(&m["matches"]).iter().map(|m| shape_match_row(m, &puuid)).collect()).unwrap_or_default();
+                    scout_row(id, key, lane, &a, champs.ok().as_ref(), roles.ok().as_ref(), with.ok().as_ref(), &rows, crate::util::now_ms() as f64)
                 }
                 Err(e) => json!({ "riotId": id, "found": false, "error": e.to_string() }),
             };
             out.push(row);
         }
         Ok(json!(out))
+    }
+
+    /// The ten players as the client knows them while the game is still loading (before the game's own live data exists).
+    /// The client may hide the other team; the page then waits for the running game.
+    pub async fn scout_lobby(&self) -> Res<Value> {
+        let sd = self.sd.load().await?;
+        let session = self.lcu.get("/lol-gameflow/v1/session").await.unwrap_or(Value::Null);
+        let me = self.lcu.get("/lol-summoner/v1/current-summoner").await.unwrap_or(Value::Null);
+        let my_puuid = s(&me["puuid"]).to_string();
+        let gd = &session["gameData"];
+        let picks: HashMap<String, i64> = arr(&gd["playerChampionSelections"]).iter().filter_map(|p| Some((p["puuid"].as_str()?.to_string(), p["championId"].as_i64()?))).collect();
+        let mut players: Vec<Value> = Vec::new();
+        for (team, list) in [(1, &gd["teamOne"]), (2, &gd["teamTwo"])] {
+            for p in arr(list) {
+                let puuid = s(&p["puuid"]);
+                let champ = p["championId"].as_i64().filter(|c| *c != 0).or_else(|| picks.get(puuid).copied()).and_then(|id| sd.champ_by_id(id));
+                let mut riot_id = String::new();
+                if !puuid.is_empty() {
+                    if let Some(sm) = self.lcu.get(&format!("/lol-summoner/v2/summoners/puuid/{puuid}")).await {
+                        if truthy(&sm["gameName"]) {
+                            riot_id = format!("{}#{}", s(&sm["gameName"]), s(&sm["tagLine"]));
+                        }
+                    }
+                }
+                let name = riot_id.split('#').next().unwrap_or("").to_string();
+                players.push(json!({ "team": team, "riotId": riot_id, "name": name, "key": champ.map(|c| c.key.clone()), "champion": champ.map(|c| c.name.clone()),
+                    "lane": norm_lane(s(&p["selectedPosition"])), "party": p["teamParticipantId"], "isMe": !puuid.is_empty() && puuid == my_puuid }));
+            }
+        }
+        let named = players.iter().filter(|p| truthy(&p["riotId"])).count();
+        log(format!("[scout] client roster: {} players, {} with names, phase {}", players.len(), named, s(&session["phase"])));
+        let my_team = players.iter().find(|p| p["isMe"] == true).map(|p| p["team"].clone());
+        Ok(json!({ "phase": session["phase"], "queue": gd["queue"]["description"], "custom": gd["isCustomGame"], "myTeam": my_team, "players": players }))
     }
 
     pub async fn collection(&self) -> Res<Value> {
@@ -1063,6 +1202,28 @@ mod tests {
         assert!(deaths["rel"].as_f64().unwrap() < 0.0);
         assert!(metric("x", None, Some(1.0), true, "", 1, None).is_none());
         assert_eq!(metric("x", Some(1.0), None, true, "", 1, None).unwrap()["rel"], Value::Null);
+    }
+
+    #[test]
+    fn scout_row_reads_form_roles_and_tags() {
+        let now = 1_800_000_000_000.0;
+        let game = |win: bool, hours_ago: f64, gold15: f64, csm: f64| json!({ "win": win, "remake": false, "start": now - hours_ago * 3_600_000.0, "duration": 1800, "kills": 5, "deaths": 9, "assists": 4, "gold15": gold15, "csm": csm, "vision": 0.3, "gpm": 400, "dpm": 600 });
+        let rows: Vec<Value> = vec![game(false, 2.0, -600.0, 5.0), game(false, 4.0, -500.0, 5.0), game(false, 6.0, -700.0, 5.2), game(true, 30.0, -300.0, 5.1), game(true, 50.0, -400.0, 5.0)];
+        let champs = json!([{ "championName": "Talon", "gamesPlayed": 40, "win": 26, "kills": 8, "deaths": 5, "assists": 4 }, { "championName": "Zed", "gamesPlayed": 10, "win": 4 }]);
+        let roles = json!([{ "lane": "MIDDLE", "games": 45, "winrate": 60.0 }, { "lane": "TOP", "games": 5, "winrate": 20.0 }]);
+        let with = json!([{ "gameName": "Kidda", "tagLine": "EUW", "games": 19, "wins": 11 }]);
+        let a = json!({ "solo": { "tier": "GOLD", "division": "II", "lp": 40, "wins": 30, "losses": 20 }, "level": 100 });
+        let r = scout_row("X#1", "Talon", "TOP", &a, Some(&champs), Some(&roles), Some(&with), &rows, now);
+        let labels: Vec<&str> = r["tags"].as_array().unwrap().iter().map(|t| t["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["OTP Talon", "Strong on it", "Vulnerable laner", "Bad CSer", "Bad vision", "Dies a lot", "Autofilled?", "Losing streak", "Bad mood"]);
+        assert_eq!((r["recent"]["games"].as_u64(), r["recent"]["wins"].as_u64(), r["streak"].as_i64()), (Some(5), Some(2), Some(-3)));
+        assert_eq!((r["last12h"]["games"].as_u64(), r["last12h"]["wins"].as_u64()), (Some(3), Some(0)));
+        assert_eq!(r["champ"]["share"], 0.8);
+        assert_eq!(r["mainRole"], "MIDDLE");
+        assert_eq!(r["playedWith"][0]["id"], "kidda#euw");
+        // a player DPM knows nothing about gets a card without tags, not a crash
+        let empty = scout_row("Y#2", "Ryze", "MIDDLE", &json!({}), None, None, None, &[], now);
+        assert_eq!(empty["tags"].as_array().unwrap().len(), 0);
     }
 
     #[test]

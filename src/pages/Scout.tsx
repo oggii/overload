@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useState } from 'react';
+import { call, useApp, useEvent } from '../lib/api';
+import { ChampIcon, RankEmblem, useChamps } from '../components/ui';
+import { LANE_LABEL, LANES, num, pct, rankLabel, tierTone } from '../lib/format';
+
+interface Player { side: 'ally' | 'enemy'; riotId: string; name: string; key: string | null; champion: string | null; lane: string | null; party?: number | null; isMe?: boolean; bot?: boolean }
+const TONE: Record<string, string> = { good: 'border-win/60 text-win', bad: 'border-loss/60 text-loss', info: 'border-warn/60 text-warn' };
+const GROUP_TONE = ['text-gold', 'text-arcane', 'text-rune', 'text-warn'];
+// Looked-up players survive page changes for the rest of the session.
+const cache = new Map<string, any>();
+const idOf = (p: Player) => `${p.riotId}|${p.key ?? ''}`;
+const wrTone = (w: number) => (w >= 0.53 ? 'text-win' : w < 0.47 ? 'text-loss' : 'text-bone');
+
+/** Win-rate line with a bar, the way a scouting card reads fastest: colour, percent, then the sample. */
+function WinLine({ wins, games, label }: { wins: number; games: number; label?: string }) {
+  if (!games) return <div className="text-meta text-dim">{label ? `${label}: ` : ''}no games</div>;
+  const w = wins / games;
+  return (
+    <div>
+      <div className="h-1 overflow-hidden rounded-full bg-ink-deep"><div className={w >= 0.5 ? 'h-full bg-win' : 'h-full bg-loss'} style={{ width: `${w * 100}%` }} /></div>
+      <div className="num mt-0.5 text-meta"><b className={wrTone(w)}>{pct(w, 0)}</b> <span className="text-ash">({wins}/{games}){label ? ` ${label}` : ''}</span></div>
+    </div>
+  );
+}
+
+function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean }) {
+  const solo = s?.solo;
+  const soloGames = solo ? solo.wins + solo.losses : 0;
+  const r = s?.recent;
+  const roles: any[] = (s?.roles || []).slice().sort((a: any, b: any) => b.games - a.games);
+  const roleTotal = roles.reduce((t, x) => t + x.games, 0);
+  const main = roles[0];
+  return (
+    <article className={`card flex min-w-0 flex-col ${p.isMe ? '!border-rune' : ''}`}>
+      <header className={`flex items-center gap-2.5 border-b-2 px-3 py-2 ${p.side === 'ally' ? 'border-side-blue' : 'border-side-red'}`}>
+        <ChampIcon k={p.key} size={38} />
+        <div className="min-w-0 flex-1">
+          <div className="selectable truncate text-[13.5px] font-bold" title={p.riotId}>{p.name || p.champion || 'Hidden'}{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}</div>
+          <div className="text-meta text-ash">{p.champion}{p.lane ? ` · ${LANE_LABEL[p.lane]}` : ''}</div>
+        </div>
+        {group && <span className={`rounded-[4px] bg-ink-deep px-1.5 py-0.5 text-micro font-bold ${GROUP_TONE[group.index % GROUP_TONE.length]}`} title={`Plays together with ${group.names.join(', ')}`}>DUO {String.fromCharCode(65 + group.index)}</span>}
+      </header>
+
+      {p.bot ? <div className="px-3 py-6 text-center text-label text-dim">Bot</div> : !s ? <div className="px-3 py-6 text-center text-label text-dim">{loading ? 'Looking up…' : p.riotId ? 'Waiting' : 'Name hidden by the client until the game has loaded'}</div> : !s.found ? <div className="px-3 py-6 text-center text-label text-dim">Not found on DPM</div> : (
+        <>
+          {/* on this champion */}
+          <div className="border-b hair px-3 py-2">
+            <div className="kicker mb-1">On {p.champion || 'this champion'}</div>
+            {s.champ ? (
+              <>
+                <div className="num text-label"><b className="text-win">{num(s.champ.kills, 1)}</b> / <b className="text-loss">{num(s.champ.deaths, 1)}</b> / <b>{num(s.champ.assists, 1)}</b><span className="ml-2 text-meta text-ash">{pct(s.champ.share, 0)} of their games</span></div>
+                <WinLine wins={s.champ.wins} games={s.champ.games} />
+              </>
+            ) : <div className="text-meta text-dim">No game on it this season</div>}
+          </div>
+
+          {/* rank */}
+          <div className="flex items-center gap-2.5 border-b hair px-3 py-2">
+            {solo?.tier ? <RankEmblem tier={solo.tier} width={38} /> : <span className="inline-block h-[30px] w-[38px]" />}
+            <div className="min-w-0 flex-1">
+              <div className={`num text-label font-semibold ${tierTone(solo?.tier)}`}>{solo?.tier ? <>{rankLabel(solo.tier, solo.division)} <span className="font-normal text-ash">{solo.lp} LP</span></> : 'Unranked'}</div>
+              {solo?.tier ? <WinLine wins={solo.wins} games={soloGames} /> : <div className="text-meta text-dim">level {s.level}</div>}
+            </div>
+          </div>
+
+          {/* form + role */}
+          <div className="grid grid-cols-2 border-b hair [&>*]:px-3 [&>*]:py-2">
+            <div className="border-r hair">
+              <div className="kicker mb-1">Last {r?.games || 0}</div>
+              {r?.games ? <div className="num text-meta"><b className={wrTone(r.wins / r.games)}>{pct(r.wins / r.games, 0)}</b> <span className="text-ash">({r.wins}/{r.games})</span></div> : <div className="text-meta text-dim">none</div>}
+              <div className="kicker mb-1 mt-1.5">12 hours</div>
+              {s.last12h?.games ? <div className="num text-meta"><b className={wrTone(s.last12h.wins / s.last12h.games)}>{pct(s.last12h.wins / s.last12h.games, 0)}</b> <span className="text-ash">({s.last12h.wins}/{s.last12h.games})</span></div> : <div className="text-meta text-dim">not played</div>}
+            </div>
+            <div title={roles.map((x) => `${LANE_LABEL[x.lane] || x.lane}: ${roleTotal ? Math.round((x.games / roleTotal) * 100) : 0}% played, ${Math.round(x.winrate)}% won`).join('\n')}>
+              <div className="kicker mb-1">Main role</div>
+              {main ? <><div className="text-label font-semibold">{LANE_LABEL[main.lane] || main.lane}<span className="num ml-1.5 text-meta font-normal text-ash">{roleTotal ? Math.round((main.games / roleTotal) * 100) : 0}%</span></div><div className="num text-meta"><b className={wrTone(main.winrate / 100)}>{Math.round(main.winrate)}%</b> <span className="text-ash">won there</span></div></> : <div className="text-meta text-dim">unknown</div>}
+              {s.top?.length > 0 && <div className="mt-1.5 flex gap-1">{s.top.map((c: any) => <ChampIcon key={c.champion} k={c.champion} size={20} title={`${c.champion}: ${c.games} games, ${c.games ? Math.round((c.wins / c.games) * 100) : 0}% won`} />)}</div>}
+            </div>
+          </div>
+
+          {/* tags */}
+          <div className="flex flex-wrap content-start gap-1.5 px-3 py-2.5">
+            {s.tags.length === 0 && <span className="text-meta text-dim">Nothing stands out.</span>}
+            {s.tags.map((t: any) => <span key={t.label} className={`cursor-help rounded-[4px] border px-1.5 py-0.5 text-micro font-semibold ${TONE[t.tone]}`} title={t.why}>{t.label}</span>)}
+          </div>
+        </>
+      )}
+    </article>
+  );
+}
+
+function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; players: Player[]; data: Map<string, any>; loadingId: string | null }) {
+  const champs = useChamps();
+  const found = players.map((p) => data.get(idOf(p))).filter((s) => s?.found);
+  const avg = (f: (s: any) => number | null | undefined) => { const v = found.map(f).filter((x): x is number => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const wr = avg((s) => (s.solo?.tier ? s.solo.wins / (s.solo.wins + s.solo.losses) : null));
+  const k = avg((s) => s.recent?.kills), d = avg((s) => s.recent?.deaths), a = avg((s) => s.recent?.assists);
+
+  // who plays together: same party in the client, or each other's regular teammates on DPM
+  const groups = useMemo(() => {
+    const parent = players.map((_, i) => i);
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    players.forEach((p, i) => players.forEach((q, j) => {
+      if (j <= i || p.bot || q.bot) return;
+      const sp = data.get(idOf(p)), sq = data.get(idOf(q));
+      const friends = (s: any, other: Player) => s?.playedWith?.some((w: any) => w.id === other.riotId.toLowerCase() && w.games >= 2);
+      // a party id only counts when it is shared by a part of the team, not by all five
+      const sameParty = p.party != null && p.party === q.party && players.filter((x) => x.party === p.party).length < players.length;
+      if (sameParty || friends(sp, q) || friends(sq, p)) parent[find(j)] = find(i);
+    }));
+    const byRoot = new Map<number, number[]>();
+    players.forEach((_, i) => byRoot.set(find(i), [...(byRoot.get(find(i)) || []), i]));
+    const out = new Map<number, { index: number; names: string[] }>();
+    let n = 0;
+    for (const members of byRoot.values()) { if (members.length < 2) continue; for (const i of members) out.set(i, { index: n, names: members.filter((x) => x !== i).map((x) => players[x].name) }); n++; }
+    return { of: out, count: n };
+  }, [players, data]);
+
+  // what the five champions add up to
+  const tagsOf = (p: Player) => champs.byKey(p.key)?.tags || [];
+  const count = (t: string) => players.filter((p) => tagsOf(p).includes(t)).length;
+  const comp: [string, string, string][] = [];
+  if (count('Tank') >= 2) comp.push(['Good frontline', 'good', `${count('Tank')} tanks`]); else if (count('Tank') === 0 && players.length === 5) comp.push(['No frontline', 'bad', 'no tank on the team']);
+  if (count('Mage') >= 3) comp.push(['Mostly magic damage', 'info', `${count('Mage')} mages: magic resist is good value`]);
+  if (count('Marksman') + count('Assassin') + count('Fighter') >= 4 && count('Mage') === 0) comp.push(['Mostly physical damage', 'info', 'no mage: armour is good value']);
+  if (count('Assassin') >= 2) comp.push(['Backline access', 'good', `${count('Assassin')} assassins`]);
+  const tagged = (label: string) => players.filter((p) => data.get(idOf(p))?.tags?.some((t: any) => t.label.startsWith(label)));
+  const Stat = ({ label, value }: { label: string; value: string }) => <div className="flex items-baseline justify-between gap-2 border-b hair px-3 py-1.5"><span className="text-meta text-ash">{label}</span><b className="num text-label">{value}</b></div>;
+
+  return (
+    <div className="grid gap-3 min-[1300px]:grid-cols-[190px_minmax(0,1fr)]">
+      <aside className="card self-start">
+        <div className={`px-3 py-1.5 text-label font-bold ${side === 'ally' ? 'bg-side-blue/20 text-side-blue' : 'bg-side-red/20 text-side-red'}`}>{side === 'ally' ? 'Your team' : 'Enemy team'}</div>
+        <Stat label="Average win rate" value={wr != null ? pct(wr, 1) : '–'} />
+        <Stat label="Average KDA" value={k != null && d != null && a != null ? `${k.toFixed(1)} / ${d.toFixed(1)} / ${a.toFixed(1)}` : '–'} />
+        <Stat label="Gold / min" value={num(avg((s) => s.recent?.gpm))} />
+        <Stat label="Damage / min" value={num(avg((s) => s.recent?.dpm))} />
+        <Stat label="Vision / min" value={num(avg((s) => s.recent?.vision), 2)} />
+        <div className="px-3 py-2 text-meta text-ash">
+          {groups.count > 0 ? <div><b className="text-gold">{groups.count} premade{groups.count > 1 ? 's' : ''}</b></div> : found.length > 0 && <div>No premade found</div>}
+          {tagged('OTP').length > 0 && <div><b className="text-win">One-trick:</b> {tagged('OTP').map((p) => p.champion).join(', ')}</div>}
+          {tagged('Autofilled').length > 0 && <div><b className="text-warn">Off role:</b> {tagged('Autofilled').map((p) => p.champion).join(', ')}</div>}
+        </div>
+        {comp.length > 0 && <div className="flex flex-wrap gap-1.5 border-t hair px-3 py-2.5">{comp.map(([label, tone, why]) => <span key={label} className={`cursor-help rounded-[4px] border px-1.5 py-0.5 text-micro font-semibold ${TONE[tone]}`} title={why}>{label}</span>)}</div>}
+      </aside>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 min-[1700px]:grid-cols-5">
+        {players.map((p, i) => <Card key={idOf(p) + i} p={p} s={data.get(idOf(p))} group={groups.of.get(i) || null} loading={loadingId === idOf(p)} />)}
+      </div>
+    </div>
+  );
+}
+
+export default function Scout() {
+  const { status } = useApp();
+  const [live, setLive] = useState<any>(null);
+  const [lobby, setLobby] = useState<any>(null);
+  const [, bump] = useState(0);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  useEffect(() => { call('state').then((s) => setLive(s.live)); }, []);
+  useEvent('live', setLive);
+  const inGame = status.phase === 'InProgress' || status.phase === 'GameStart' || status.inGame;
+
+  // before the game has loaded: the roster as the client knows it, asked again until the game itself answers
+  const haveLive = !!live?.players;
+  useEffect(() => {
+    if (haveLive || !inGame || !status.lcu.connected) return;
+    let alive = true;
+    const ask = () => call('scout:lobby').then((l) => alive && setLobby(l)).catch(() => {});
+    ask();
+    const t = setInterval(ask, 6000);
+    return () => { alive = false; clearInterval(t); };
+  }, [haveLive, inGame, status.lcu.connected]);
+
+  const roster = live?.players ? [...live.players.ally, ...live.players.enemy].map((p: any) => `${p.riotId}|${p.key}|${p.lane}`).join(',') : JSON.stringify(lobby?.players || []);
+  const players: Player[] = useMemo(() => {
+    const order = (l: string | null) => (l ? LANES.indexOf(l as any) : 9);
+    let list: Player[];
+    if (live?.players) list = (['ally', 'enemy'] as const).flatMap((side) => live.players[side].map((p: any) => ({ side, riotId: p.riotId, name: p.name, key: p.key, champion: p.champion, lane: p.lane, isMe: p.isMe, bot: String(p.riotId).endsWith('#BOT') || !String(p.riotId).includes('#') })));
+    else list = (lobby?.players || []).map((p: any) => ({ side: lobby.myTeam == null || p.team === lobby.myTeam ? 'ally' : 'enemy', riotId: p.riotId, name: p.name, key: p.key, champion: p.champion, lane: p.lane, party: p.party, isMe: p.isMe, bot: false }));
+    return list.sort((a, b) => order(a.lane) - order(b.lane));
+  }, [roster]);
+
+  // one lookup at a time, the enemy team first
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      for (const p of [...players.filter((x) => x.side === 'enemy'), ...players.filter((x) => x.side === 'ally')]) {
+        if (!alive) return;
+        if (p.bot || !p.riotId.includes('#') || cache.has(idOf(p))) continue;
+        setLoadingId(idOf(p));
+        try { const r = await call<any[]>('scout', { players: [{ riotId: p.riotId, key: p.key, lane: p.lane }] }); cache.set(idOf(p), r[0]); }
+        catch (e: any) { cache.set(idOf(p), { found: false, error: e.message }); }
+        if (alive) bump((n) => n + 1);
+      }
+      if (alive) setLoadingId(null);
+    })();
+    return () => { alive = false; };
+  }, [players]);
+
+  if (!players.length) {
+    return (
+      <div className="rise grid h-full place-items-center p-8"><div className="max-w-[540px] text-center">
+        <div className="font-display text-[28px] font-extrabold">{inGame ? 'Reading the lobby' : 'No game running'}</div>
+        <p className="mt-2 text-ash">{inGame ? 'Waiting for the client to name the players. If it hides them, the cards appear as soon as the game has loaded.' : 'When a game starts loading, this page shows all ten players: rank, win rate, record on the champion they picked, main role, recent form, who is a one-trick and who queued together.'}</p>
+      </div></div>
+    );
+  }
+  const ally = players.filter((p) => p.side === 'ally'), enemy = players.filter((p) => p.side === 'enemy');
+  const done = players.filter((p) => p.bot || cache.has(idOf(p))).length;
+  return (
+    <div className="rise flex flex-col gap-4 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className="font-display text-[22px] font-extrabold leading-tight">Scout{lobby?.queue && !live ? <span className="ml-2 text-[14px] font-semibold text-ash">{lobby.queue}</span> : null}</h1>
+        <p className="text-meta text-dim">{done < players.length ? `Looking up players: ${done} of ${players.length}` : 'Ranked solo queue numbers from DPM, this season. Hover a tag for the numbers behind it.'}{!live && ' · from the client, before the game has loaded'}</p>
+      </div>
+      {enemy.length > 0 && <TeamRow side="enemy" players={enemy} data={cache} loadingId={loadingId} />}
+      <TeamRow side="ally" players={ally} data={cache} loadingId={loadingId} />
+    </div>
+  );
+}

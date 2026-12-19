@@ -1,11 +1,13 @@
 import { windowControls } from './lib/host';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, BarChart3, BookOpen, Crosshair, Eye, Gem, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, Crosshair, Eye, Gem, Users, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
 import { call, Ctx, useEvent, type AppCtx, type Settings, type StaticData, type Status } from './lib/api';
 import { champSplashUrl } from './components/ui';
 import Dashboard from './pages/Dashboard';
 import Draft from './pages/Draft';
 import Live from './pages/Live';
+import Scout from './pages/Scout';
+import { AlertBar } from './lib/alerts';
 import PostGame from './pages/PostGame';
 import Lens from './pages/Lens';
 import Builds from './pages/Builds';
@@ -19,6 +21,7 @@ const NAV = [
   { id: 'lens', label: 'Lens', icon: Telescope, group: 'Me' },
   { id: 'postgame', label: 'Post-game', icon: BarChart3, group: 'Me' },
   { id: 'draft', label: 'Draft', icon: Swords, group: 'Game' },
+  { id: 'scout', label: 'Scout', icon: Users, group: 'Game' },
   { id: 'live', label: 'Live', icon: Activity, group: 'Game' },
   { id: 'builds', label: 'Builds', icon: BookOpen, group: 'Meta' },
   { id: 'tierlist', label: 'Tier list', icon: ListOrdered, group: 'Meta' },
@@ -50,10 +53,11 @@ export default function App() {
 
   useEvent('status', (status) => setBoot((b) => (b ? { ...b, status } : b)));
   useEvent('toast', (t) => toast(t.kind, t.text));
-  useEvent('phase', ({ phase }) => {
+  useEvent('phase', ({ phase, fromLive }) => {
     if (!boot?.settings.followGameflow) return;
     if (phase === 'ChampSelect') go('draft');
-    else if (phase === 'InProgress') go('live');
+    // loading screen: who is in the game; once the game itself answers: the live page
+    else if (phase === 'InProgress') go(fromLive ? 'live' : 'scout');
     else if (phase === 'EndOfGame' || phase === 'PreEndOfGame') go('postgame', { latest: true });
   });
 
@@ -67,8 +71,8 @@ export default function App() {
 
   const { status, settings } = ctx;
   const groups = [...new Set(NAV.map((n) => n.group))];
-  const hot = (id: string) => (id === 'draft' && status.phase === 'ChampSelect') || (id === 'live' && (status.inGame || status.phase === 'InProgress'));
-  const Page = { dashboard: Dashboard, draft: Draft, live: Live, postgame: PostGame, lens: Lens, builds: Builds, tierlist: TierList, spectate: Spectate, collection: Collection, settings: SettingsPage }[page] || Dashboard;
+  const hot = (id: string) => (id === 'draft' && status.phase === 'ChampSelect') || ((id === 'live' || id === 'scout') && (status.inGame || status.phase === 'InProgress'));
+  const Page = { dashboard: Dashboard, draft: Draft, scout: Scout, live: Live, postgame: PostGame, lens: Lens, builds: Builds, tierlist: TierList, spectate: Spectate, collection: Collection, settings: SettingsPage }[page] || Dashboard;
 
   return (
     <Ctx.Provider value={ctx}>
@@ -130,9 +134,12 @@ export default function App() {
               <button className="win-btn close" onClick={windowControls.close} aria-label="Close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg></button>
             </div>
           </header>
-          <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="relative min-h-0 flex-1">
+          <AlertBar />
+          <main className="absolute inset-0 overflow-y-auto overflow-x-hidden">
             <PageBoundary key={page + JSON.stringify(params) + status.activeRiotId}><Page /></PageBoundary>
           </main>
+          </div>
         </div>
 
         {/* toasts */}

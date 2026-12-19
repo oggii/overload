@@ -21,6 +21,16 @@ use tokio::sync::Mutex;
 use crate::util::{log, now_ms};
 
 pub const LABEL: &str = "dpm";
+
+/// Browser arguments for every window of the app (they share one WebView2 environment, so they must be identical).
+/// Tauri's own defaults, plus: alerts may play sound without a click first.
+pub fn browser_args() -> String {
+    let base = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+    match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        Ok(extra) if !extra.trim().is_empty() => format!("{base} {extra}"),
+        _ => base.to_string(),
+    }
+}
 const ORIGIN: &str = "https://dpm.lol";
 /// Plain text on the same origin: no site scripts and no ads run in the hidden window, and it stays small.
 const PARK_URL: &str = "https://dpm.lol/robots.txt";
@@ -122,7 +132,7 @@ impl Bridge {
             return Ok(w);
         }
         let url = WebviewUrl::External(PARK_URL.parse().expect("static url"));
-        let mut builder = WebviewWindowBuilder::new(&self.app, LABEL, url).title("DPM (bridge)").inner_size(1280.0, 860.0).visible(false);
+        let mut builder = WebviewWindowBuilder::new(&self.app, LABEL, url).title("DPM (bridge)").inner_size(1280.0, 860.0).visible(false).additional_browser_args(&browser_args());
         if let Some(dir) = &self.data_dir {
             builder = builder.data_directory(dir.clone());
         }
