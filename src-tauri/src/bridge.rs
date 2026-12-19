@@ -1,0 +1,356 @@
+//! DPM bridge: a hidden WebView2 window parked on dpm.lol. Every `/v1` call runs as a same-origin `fetch`
+//! inside that page, so it carries the page's own cookies (bot-wall clearance, and oggi's own login once
+//! he signed in by hand in this window). Nothing is replayed from outside the page, and no credentials are
+//! read or stored by us.
+//!
+//! The script result comes back through WebView2's DevTools call (`Runtime.evaluate` with `awaitPromise`),
+//! not through Tauri's IPC: the dpm.lol page gets no access to the app at all.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex as StdMutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tokio::sync::Mutex;
+
+use crate::util::log;
+
+pub const LABEL: &str = "dpm";
+const ORIGIN: &str = "https://dpm.lol";
+const PARK_URL: &str = "https://dpm.lol/faq"; // light page, same origin
+const GAP: Duration = Duration::from_millis(180);
+
+#[derive(Debug, Clone)]
+pub struct ApiError {
+    /// HTTP status; 0 = the call never reached the site.
+    pub status: u16,
+    pub message: String,
+}
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl ApiError {
+    fn local(message: impl Into<String>) -> Self {
+        Self { status: 0, message: message.into() }
+    }
+    /// 4xx answers are answers, not outages.
+    pub fn is_client(&self) -> bool {
+        (400..500).contains(&self.status)
+    }
+}
+
+#[derive(Debug, Default, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stats {
+    pub calls: u64,
+    pub cache_hits: u64,
+    pub errors: u64,
+    pub last_error: Option<String>,
+    pub last_ok: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Opts {
+    /// Cache lifetime in seconds; 0 = never cached.
+    pub ttl: u64,
+    /// Serve the last known answer when the site cannot be reached.
+    pub stale: bool,
+    /// Expected failures (401 on premium paths) that must not show up as "last error".
+    pub quiet: bool,
+}
+impl Opts {
+    pub const fn ttl(ttl: u64) -> Self {
+        Self { ttl, stale: true, quiet: false }
+    }
+    pub const fn live() -> Self {
+        Self { ttl: 0, stale: false, quiet: false }
+    }
+    pub const fn quiet(mut self) -> Self {
+        self.quiet = true;
+        self
+    }
+}
+
+pub struct Bridge {
+    app: AppHandle,
+    cache_dir: PathBuf,
+    mem: StdMutex<HashMap<String, (SystemTime, Value)>>,
+    /// One call at a time (polite, and keeps ordering simple); holds the time of the last call.
+    gate: Mutex<Instant>,
+    ready: Mutex<bool>,
+    stats: StdMutex<Stats>,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+impl Bridge {
+    pub fn new(app: AppHandle, cache_dir: PathBuf) -> Self {
+        let _ = std::fs::create_dir_all(&cache_dir);
+        Self {
+            app,
+            cache_dir,
+            mem: StdMutex::new(HashMap::new()),
+            gate: Mutex::new(Instant::now() - GAP),
+            ready: Mutex::new(false),
+            stats: StdMutex::new(Stats::default()),
+        }
+    }
+
+    pub fn stats(&self) -> Stats {
+        self.stats.lock().unwrap().clone()
+    }
+
+    /// Forget cached answers whose path contains `needle` (after an account update).
+    pub fn forget(&self, needle: &str) {
+        self.mem.lock().unwrap().retain(|k, _| !k.contains(needle));
+    }
+
+    fn window(&self) -> Result<WebviewWindow, ApiError> {
+        if let Some(w) = self.app.get_webview_window(LABEL) {
+            return Ok(w);
+        }
+        let url = WebviewUrl::External(PARK_URL.parse().expect("static url"));
+        let w = WebviewWindowBuilder::new(&self.app, LABEL, url)
+            .title("DPM (bridge)")
+            .inner_size(1280.0, 860.0)
+            .visible(false)
+            .build()
+            .map_err(|e| ApiError::local(format!("could not open the DPM window: {e}")))?;
+        // Closing it only hides it: the app needs the page for as long as it runs.
+        let handle = w.clone();
+        w.on_window_event(move |ev| {
+            if let WindowEvent::CloseRequested { api, .. } = ev {
+                api.prevent_close();
+                let _ = handle.hide();
+            }
+        });
+        Ok(w)
+    }
+
+    /// Evaluate a script in the page and await its (promise) result, returned by value.
+    async fn eval(&self, win: &WebviewWindow, expression: &str) -> Result<Value, ApiError> {
+        let params = json!({ "expression": expression, "awaitPromise": true, "returnByValue": true }).to_string();
+        let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
+        win.with_webview(move |wv| imp::call_devtools(&wv, "Runtime.evaluate", &params, tx))
+            .map_err(|e| ApiError::local(format!("DPM window is gone: {e}")))?;
+        let raw = tokio::time::timeout(Duration::from_secs(60), rx)
+            .await
+            .map_err(|_| ApiError::local("the DPM page did not answer within 60 s"))?
+            .map_err(|_| ApiError::local("the DPM page dropped the call"))?
+            .map_err(ApiError::local)?;
+        let v: Value = serde_json::from_str(&raw).map_err(|e| ApiError::local(format!("unreadable script result: {e}")))?;
+        if let Some(ex) = v.get("exceptionDetails") {
+            let text = ex.pointer("/exception/description").or_else(|| ex.get("text")).and_then(Value::as_str).unwrap_or("script error");
+            return Err(ApiError::local(format!("script failed in the DPM page: {text}")));
+        }
+        Ok(v.pointer("/result/value").cloned().unwrap_or(Value::Null))
+    }
+
+    async fn page_ok(&self, win: &WebviewWindow) -> bool {
+        match self.eval(win, "({ host: location.host, title: document.title, ready: document.readyState })").await {
+            Ok(s) => {
+                let title = s["title"].as_str().unwrap_or("").to_lowercase();
+                s["host"] == "dpm.lol" && s["ready"] != "loading" && !title.contains("just a moment") && !title.contains("attention required")
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// Resolves once the window sits on dpm.lol past any bot-wall interstitial.
+    pub async fn ready(&self) -> Result<WebviewWindow, ApiError> {
+        let win = self.window()?;
+        let mut ready = self.ready.lock().await;
+        if *ready {
+            return Ok(win);
+        }
+        let on_site = win.url().map(|u| u.as_str().starts_with(ORIGIN)).unwrap_or(false);
+        if !on_site {
+            let _ = win.navigate(PARK_URL.parse().expect("static url"));
+        }
+        let deadline = Instant::now() + Duration::from_secs(45);
+        while Instant::now() < deadline {
+            if self.page_ok(&win).await {
+                *ready = true;
+                return Ok(win);
+            }
+            tokio::time::sleep(Duration::from_millis(700)).await;
+        }
+        Err(ApiError::local("dpm.lol did not get past the bot wall in 45 s. Open the DPM window (Settings) and solve it by hand."))
+    }
+
+    /// Show the window so oggi can log in or solve a challenge by hand.
+    pub async fn show(&self, url: Option<&str>) -> Result<(), ApiError> {
+        let win = self.window()?;
+        let target = url.unwrap_or("https://dpm.lol/");
+        if let Ok(u) = target.parse() {
+            let _ = win.navigate(u);
+        }
+        *self.ready.lock().await = false; // the page moved: re-check before the next call
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+        Ok(())
+    }
+
+    fn cache_file(&self, key: &str) -> PathBuf {
+        let mut name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+        name.truncate(180);
+        self.cache_dir.join(format!("{name}.json"))
+    }
+
+    fn fresh(t: SystemTime, ttl: u64) -> bool {
+        t.elapsed().map(|e| e.as_secs() < ttl).unwrap_or(false)
+    }
+
+    /// GET a dpm.lol API path, as parsed JSON. 401 means "login / premium needed".
+    pub async fn get(&self, path: &str, opts: Opts) -> Result<Value, ApiError> {
+        let mut known: Option<Value> = None;
+        if let Some((t, v)) = self.mem.lock().unwrap().get(path) {
+            if Self::fresh(*t, opts.ttl) {
+                self.stats.lock().unwrap().cache_hits += 1;
+                return Ok(v.clone());
+            }
+            known = Some(v.clone());
+        }
+        let file = self.cache_file(path);
+        if opts.ttl > 0 && known.is_none() {
+            if let (Ok(meta), Ok(text)) = (std::fs::metadata(&file), std::fs::read_to_string(&file)) {
+                if let (Ok(t), Ok(v)) = (meta.modified(), serde_json::from_str::<Value>(&text)) {
+                    self.mem.lock().unwrap().insert(path.to_string(), (t, v.clone()));
+                    if Self::fresh(t, opts.ttl) {
+                        self.stats.lock().unwrap().cache_hits += 1;
+                        return Ok(v);
+                    }
+                    known = Some(v);
+                }
+            }
+        }
+        match self.fetch(path).await {
+            Ok(v) => {
+                self.mem.lock().unwrap().insert(path.to_string(), (SystemTime::now(), v.clone()));
+                if opts.ttl > 0 {
+                    let _ = std::fs::write(&file, v.to_string());
+                }
+                self.stats.lock().unwrap().last_ok = Some(now_ms());
+                Ok(v)
+            }
+            Err(err) => {
+                if !opts.quiet {
+                    let mut s = self.stats.lock().unwrap();
+                    s.errors += 1;
+                    s.last_error = Some(err.message.clone());
+                }
+                match known {
+                    Some(v) if opts.stale && !err.is_client() => {
+                        log(format!("[dpm] serving stale {path}"));
+                        Ok(v)
+                    }
+                    _ => Err(err),
+                }
+            }
+        }
+    }
+
+    async fn fetch(&self, path: &str) -> Result<Value, ApiError> {
+        let mut last = self.gate.lock().await;
+        let win = self.ready().await?;
+        let since = last.elapsed();
+        if since < GAP {
+            tokio::time::sleep(GAP - since).await;
+        }
+        *last = Instant::now();
+        self.stats.lock().unwrap().calls += 1;
+        let js = format!(
+            "fetch({}, {{ credentials: 'include', headers: {{ accept: 'application/json' }} }}).then(async (r) => ({{ status: r.status, body: await r.text() }})).catch((e) => ({{ status: 0, body: String(e) }}))",
+            serde_json::to_string(path).unwrap_or_default()
+        );
+        let mut res = self.eval(&win, &js).await?;
+        let challenged = |r: &Value| r["status"] == 403 && { let b = r["body"].as_str().unwrap_or("").to_lowercase(); b.contains("just a moment") || b.contains("challenge") };
+        if challenged(&res) {
+            // clearance expired: reload the parked page once and retry
+            *self.ready.lock().await = false;
+            let _ = win.navigate(PARK_URL.parse().expect("static url"));
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+            let win = self.ready().await?;
+            res = self.eval(&win, &js).await?;
+        }
+        let status = res["status"].as_u64().unwrap_or(0) as u16;
+        let body = res["body"].as_str().unwrap_or("");
+        let short = path.split('?').next().unwrap_or(path);
+        if !(200..300).contains(&status) {
+            let mut message: String = body.chars().take(200).collect();
+            if let Ok(j) = serde_json::from_str::<Value>(body) {
+                match &j["message"] {
+                    Value::Array(a) => message = a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("; "),
+                    Value::String(s) => message = s.clone(),
+                    _ => {}
+                }
+            }
+            return Err(ApiError { status, message: format!("DPM {status} {short}: {message}") });
+        }
+        serde_json::from_str(body).map_err(|e| ApiError { status, message: format!("DPM {short}: unreadable answer ({e})") })
+    }
+
+    /// Who is logged in inside the bridge window (None = anonymous).
+    pub async fn me(&self) -> Result<Option<Value>, ApiError> {
+        match self.get("/v1/auth/me", Opts::live().quiet()).await {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if e.status == 401 => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+#[cfg(windows)]
+mod imp {
+    use std::sync::{Arc, Mutex};
+
+    use tokio::sync::oneshot::Sender;
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::HSTRING;
+
+    pub fn call_devtools(webview: &tauri::webview::PlatformWebview, method: &str, params: &str, done: Sender<Result<String, String>>) {
+        let done = Arc::new(Mutex::new(Some(done)));
+        let send = {
+            let done = done.clone();
+            move |result: Result<String, String>| {
+                if let Some(tx) = done.lock().unwrap_or_else(|p| p.into_inner()).take() {
+                    let _ = tx.send(result);
+                }
+            }
+        };
+        let handler_send = send.clone();
+        let start = || -> windows::core::Result<()> {
+            unsafe {
+                let core = webview.controller().CoreWebView2()?;
+                let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+                    handler_send(match result {
+                        Ok(()) => Ok(json),
+                        Err(e) => Err(e.message().to_string()),
+                    });
+                    Ok(())
+                }));
+                core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler)
+            }
+        };
+        if let Err(e) = start() {
+            send(Err(e.message().to_string()));
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use tokio::sync::oneshot::Sender;
+
+    pub fn call_devtools(_webview: &tauri::webview::PlatformWebview, _method: &str, _params: &str, done: Sender<Result<String, String>>) {
+        let _ = done.send(Err("the DPM bridge is built for Windows (WebView2)".to_string()));
+    }
+}

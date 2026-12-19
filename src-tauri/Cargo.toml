@@ -1,0 +1,38 @@
+[package]
+name = "overload"
+version = "0.2.0"
+description = "Personal League companion for the second monitor (Ryze theme). Private use only."
+authors = ["oggi"]
+edition = "2021"
+
+[lib]
+name = "overload_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+# League client + live game speak HTTPS on loopback with a self-signed certificate.
+reqwest = { version = "0.12", features = ["json", "native-tls"] }
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
+native-tls = "0.2"
+futures-util = "0.3"
+base64 = "0.22"
+urlencoding = "2"
+
+[target.'cfg(windows)'.dependencies]
+# The DPM bridge evaluates scripts in a hidden WebView2 and awaits the result (src/bridge.rs).
+# The versions wry uses (see Cargo.lock), so the COM types match Tauri's webview.
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

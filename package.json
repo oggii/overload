@@ -14,13 +14,16 @@
     "app": "vite build && electron .",
     "mock": "vite build && electron . --mock",
     "test": "node --test electron/draft.test.mjs electron/live-derive.test.mjs",
-    "dist": "vite build && electron-builder --win portable --x64 --publish never"
+    "dist": "vite build && electron-builder --win portable --x64 --publish never",
+    "tauri": "tauri"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
@@ -37,9 +40,19 @@
   "build": {
     "appId": "ch.oggi.overload",
     "productName": "Overload",
-    "files": ["electron/**/*", "dist/**/*", "package.json"],
-    "win": { "target": "portable" },
-    "portable": { "artifactName": "Overload-${version}-portable.exe" },
-    "directories": { "output": "release" }
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Overload-${version}-portable.exe"
+    },
+    "directories": {
+      "output": "release"
+    }
   }
 }

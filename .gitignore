@@ -9,3 +9,7 @@ data/
 *.log
 .brave-profile/
 release/
+
+# rust
+src-tauri/target/
+src-tauri/gen/
