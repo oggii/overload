@@ -113,7 +113,7 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
         ("armor", "Armour", &["Damage", "CriticalStrike"][..], "physical", "Armor", "physical", "attack damage"),
     ] {
         let by_nature = |e: &Enemy| dmg(prof(&e.key), share) >= 0.6 && n(prof(&e.key), "damage_rating") >= 2.0;
-        let threat: f64 = enemies.iter().map(|e| weight(e) * (gold_of(&tagged(e, dmg_tags)) + if by_nature(e) { 700.0 } else { 0.0 })).sum();
+        let threat: f64 = enemies.iter().map(|e| weight(e) * (gold_of(&tagged(e, dmg_tags)) + if !by_nature(e) { 0.0 } else if e.opponent { 700.0 } else { 400.0 })).sum();
         if threat < 700.0 {
             continue;
         }
@@ -127,7 +127,7 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
         let others: Vec<String> =
             enemies.iter().filter(|e| !e.opponent && (gold_of(&tagged(e, dmg_tags)) >= 1000.0 || (reason.is_empty() && by_nature(e)))).map(|e| e.champion.clone()).collect();
         if !others.is_empty() {
-            reason = if reason.is_empty() { format!("{} bring {word} damage", list(&others)) } else { format!("{reason}; {} also build {stat}", list(&others)) };
+            reason = if reason.is_empty() { format!("{} bring {word} damage", list(&others)) } else { format!("{reason}; {} also build{} {stat}", list(&others), if others.len() == 1 { "s" } else { "" }) };
         }
         needs.push(Need { kind, title, threat, now, reason, candidates: db.all_finished(|id| db.tag(id, defence)), part_tag: defence });
     }
