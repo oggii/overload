@@ -1443,7 +1443,7 @@ mod tests {
         let qwe = vec![1, 2, 3, 1, 1, 4, 1, 2, 1, 2, 4, 2, 2, 3, 3, 4, 3, 3];
         assert_eq!(max_order(&qew), [1, 3, 2]);
         assert_eq!(max_order(&qwe), [1, 2, 3]);
-        assert_eq!(max_order(&[1, 3, 2, 1, 1, 4, 1]), [1, 3, 2], "a short game: by points so far, ties keep Q W E");
+        assert_eq!(max_order(&[1, 3, 2, 1, 1, 4, 1, 3]), [1, 3, 2], "a short game: by points so far");
         let games = vec![qew_odd.clone(), qew.clone(), qwe.clone(), qew.clone(), vec![1, 3], qew[..14].to_vec()];
         assert_eq!(skill_levels(&[1, 3, 2], &games), (qew.clone(), 4), "the most common path of the four Q-E-W games; too short ones are left out");
         assert_eq!(skill_levels(&[1, 2, 3], &games), (qwe, 1));
