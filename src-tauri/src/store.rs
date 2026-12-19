@@ -15,7 +15,7 @@ pub fn defaults() -> Value {
         "accounts": [],
         "activeAccount": "",
         "autoDetectAccount": true,      // follow whoever is logged into the League client
-        "tier": "platinum_plus",        // stats bracket for builds / tier list / draft 
+        "tier": "platinum_plus",        // stats bracket for builds / tier list / draft
         "displayId": null,              // null = first non-primary display
         "alwaysOnTop": false,
         "followGameflow": true,         // jump to Draft / Live / Post-game on its own
