@@ -97,6 +97,9 @@ fn strip_tags(s: &str) -> String {
     out
 }
 
+/// Raised when `build` adds fields, so an older cache file is replaced.
+pub const SCHEMA: i64 = 2;
+
 /// Build the UI data set from the five source files. Pure, so it is testable without the network.
 pub fn build(version: &str, champs: &Value, items: &Value, perks: &Value, styles: &Value, spells: &Value) -> Value {
     let champions: Vec<Value> = champs["data"]
@@ -109,7 +112,9 @@ pub fn build(version: &str, champs: &Value, items: &Value, perks: &Value, styles
             id.clone(),
             json!({ "name": it["name"], "gold": it["gold"]["total"].as_i64().unwrap_or(0), "plain": it["plaintext"].as_str().unwrap_or(""),
                 "from": it["from"].as_array().cloned().unwrap_or_default(), "into": it["into"].as_array().cloned().unwrap_or_default(),
-                "tags": it["tags"].as_array().cloned().unwrap_or_default(), "maps11": it["maps"]["11"].as_bool().unwrap_or(true), "depth": it["depth"].as_i64().unwrap_or(1) }),
+                "tags": it["tags"].as_array().cloned().unwrap_or_default(), "maps11": it["maps"]["11"].as_bool().unwrap_or(true), "depth": it["depth"].as_i64().unwrap_or(1),
+                // sold in the shop to everyone (no Ornn upgrade, no champion-only item)
+                "store": it["inStore"] != false && it["gold"]["purchasable"] != false && it["requiredAlly"].is_null() && it["requiredChampion"].is_null() }),
         );
     }
     let mut perk_map = Map::new();
@@ -145,7 +150,7 @@ pub fn build(version: &str, champs: &Value, items: &Value, perks: &Value, styles
         }
     }
     let patch = version.split('.').take(2).collect::<Vec<_>>().join(".");
-    json!({ "version": version, "patch": patch, "champions": champions, "items": item_map, "perks": perk_map, "styles": style_list, "perkStyle": perk_style, "spells": spell_map, "loadedAt": now_ms() })
+    json!({ "schema": SCHEMA, "version": version, "patch": patch, "champions": champions, "items": item_map, "perks": perk_map, "styles": style_list, "perkStyle": perk_style, "spells": spell_map, "loadedAt": now_ms() })
 }
 
 pub struct StaticData {
@@ -185,7 +190,8 @@ impl StaticData {
         // disk cache first; a stale one still serves if the network is down
         let cached = std::fs::read_to_string(&self.file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(Data::from_json).map(Arc::new);
         if let Some(d) = &cached {
-            if Self::fresh(&self.file, TTL) {
+            // a cache written by an older version lacks fields and is loaded again
+            if Self::fresh(&self.file, TTL) && d.json["schema"] == SCHEMA {
                 *self.data.write().unwrap() = Some(d.clone());
                 return Ok(d.clone());
             }

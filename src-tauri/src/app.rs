@@ -612,6 +612,7 @@ impl App {
             "scout" => sv.scout(a).await?,
             "scout:lobby" => sv.scout_lobby().await?,
             "coach" => sv.coach(a).await?,
+            "itemadvice" => sv.item_advice(a).await?,
             "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,

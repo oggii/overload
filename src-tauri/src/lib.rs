@@ -5,6 +5,7 @@
 pub mod app;
 pub mod bridge;
 pub mod coach;
+pub mod counter;
 pub mod draft;
 pub mod lcu;
 pub mod live;

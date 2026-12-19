@@ -1021,6 +1021,38 @@ impl Services {
         Ok(crate::coach::advise(champion, &m, a["variant"].as_str(), &sd.json["items"], &sd.json["perks"], &sd.perk_style, &shards).unwrap_or(Value::Null))
     }
 
+    /// Counter items for the running game: what to buy against the enemy champions and their inventories.
+    pub async fn item_advice(&self, a: &Value) -> Res<Value> {
+        let champion = s(&a["champion"]);
+        let sd = self.sd.load().await?;
+        let ids = |v: &Value| arr(v).iter().filter_map(Value::as_i64).collect::<Vec<i64>>();
+        let enemies: Vec<crate::counter::Enemy> = arr(&a["enemies"])
+            .iter()
+            .map(|e| crate::counter::Enemy { champion: s(&e["champion"]).to_string(), key: s(&e["key"]).to_string(), items: ids(&e["items"]), opponent: e["opponent"] == true })
+            .collect();
+        // what players of this champion buy: pick and win rate per item, over all item slots and the boots
+        let mut pool: HashMap<i64, (f64, f64)> = HashMap::new();
+        let lane = match a["lane"].as_str().filter(|l| !l.is_empty()) {
+            Some(l) => Some(l.to_string()),
+            None => self.provider.tierlist(None).await.ok().and_then(|tl| tl.main_lane(champion).map(String::from)),
+        };
+        if let Some(lane) = &lane {
+            if let Ok(b) = self.provider.build(champion, lane, None).await {
+                let options = &b.json["options"];
+                let slots = options["items"].as_object().into_iter().flat_map(|m| m.values()).flat_map(arr).chain(arr(&options["boots"]));
+                for o in slots {
+                    if let (Some(id), Some(pick)) = (o["id"].as_i64(), o["pickrate"].as_f64()) {
+                        let e = pool.entry(id).or_insert((0.0, 0.0));
+                        if pick > e.0 {
+                            *e = (pick, o["winrate"].as_f64().unwrap_or(0.0));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(json!(crate::counter::advise(champion, lane.as_deref().unwrap_or(""), &ids(&a["myItems"]), &enemies, &pool, &sd.json["items"])))
+    }
+
     pub async fn collection(&self) -> Res<Value> {
         if !self.lcu.connected() {
             return Err(Fail::new("League client is not running. The skin list comes from your own client."));

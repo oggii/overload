@@ -81,6 +81,10 @@ fn profiles() -> &'static HashMap<String, Value> {
 fn norm(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
 }
+/// The profile of a champion (damage split, tankiness, healing, ...) by Data Dragon id.
+pub fn profile(key: &str) -> Option<&'static Value> {
+    profiles().get(&key.to_lowercase())
+}
 pub fn has_rules(champion: &str) -> bool {
     rules().iter().any(|r| norm(r["champion"].as_str().unwrap_or("")) == norm(champion))
 }
