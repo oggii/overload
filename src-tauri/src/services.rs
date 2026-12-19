@@ -349,13 +349,16 @@ impl Services {
         if !active.is_empty() {
             active
         } else {
-            riot_id_of(&self.store.get("accounts")[0])
+            self.store.get("accounts").as_array().and_then(|a| a.first()).map(riot_id_of).unwrap_or_default()
         }
     }
     fn riot_id_or_active(&self, args: &Value) -> String {
         args["riotId"].as_str().filter(|x| !x.is_empty()).map(String::from).unwrap_or_else(|| self.active_riot_id())
     }
     pub async fn account(&self, riot_id: &str) -> Res<Value> {
+        if riot_id.trim().is_empty() {
+            return Err(Fail::new("No account yet. Start the League client, or add your Riot ID in Settings."));
+        }
         let (name, tag) = parse_riot_id(riot_id).ok_or_else(|| Fail::new(format!("\"{riot_id}\" is not a Riot ID (name#tag)")))?;
         self.provider.account(&name, &tag).await
     }

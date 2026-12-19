@@ -43,5 +43,5 @@ fs.mkdirSync('captures', { recursive: true });
 fs.writeFileSync('captures/fixtures.json', json);
 const rec = JSON.parse(json);
 console.log('saved captures/fixtures.json', json.length, 'bytes;', Object.keys(rec.calls).length, 'calls:', [...new Set(Object.keys(rec.calls).map((k) => k.split(' ')[0]))].join(', '));
-if (process.argv.includes('--up')) { const r = await fetch('http://100.118.141.78:8799/fixtures.json', { method: 'PUT', body: json }); console.log('upload', r.status); }
+if (process.argv.includes('--up')) { const r = await fetch(`${process.env.OVL_UPLOAD_URL}/fixtures.json`, { method: 'PUT', body: json }); console.log('upload', r.status); }
 ws.close(); process.exit(0);

@@ -38,5 +38,5 @@ const file = path.join('captures', `${name}.png`);
 fs.writeFileSync(file, Buffer.from(shot.result.data, 'base64'));
 console.log('saved', file, fs.statSync(file).size);
 if (logs.length) console.log('console:', logs.slice(0, 8).join('\n'));
-if (args.includes('--up')) { const r = await fetch(`http://100.118.141.78:8799/${name}.png`, { method: 'PUT', body: fs.readFileSync(file) }); console.log('upload', r.status); }
+if (args.includes('--up')) { const r = await fetch(`${process.env.OVL_UPLOAD_URL}/${name}.png`, { method: 'PUT', body: fs.readFileSync(file) }); console.log('upload', r.status); }
 ws.close(); process.exit(0);

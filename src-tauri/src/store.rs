@@ -11,13 +11,11 @@ use crate::util::{now_ms, write_atomic};
 
 pub fn defaults() -> Value {
     json!({
-        "accounts": [
-            { "gameName": "Cyber Wombat", "tagLine": "33333", "platform": "EUW1", "main": true },
-            { "gameName": "SamboCup", "tagLine": "ZRH", "platform": "EUW1" }
-        ],
-        "activeAccount": "Cyber Wombat#33333",
+        // filled on its own from the League client, or by hand in Settings
+        "accounts": [],
+        "activeAccount": "",
         "autoDetectAccount": true,      // follow whoever is logged into the League client
-        "tier": "platinum_plus",        // stats bracket for builds / tier list / draft (oggi's accounts are Platinum)
+        "tier": "platinum_plus",        // stats bracket for builds / tier list / draft 
         "displayId": null,              // null = first non-primary display
         "alwaysOnTop": false,
         "followGameflow": true,         // jump to Draft / Live / Post-game on its own
