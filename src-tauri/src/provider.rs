@@ -325,6 +325,11 @@ impl Provider {
         Ok(self.bridge.get(&format!("/v1/builds/{}/pro?lane={}", enc(champion_key), lane.to_lowercase()), Opts::ttl(H)).await?)
     }
 
+    /// High-elo games of one matchup (DPM's matchup page): one participant per game with runes, items and result.
+    pub async fn matchup_games(&self, champion_key: &str, opponent_key: &str, lane: &str) -> Res<Value> {
+        Ok(self.bridge.get(&format!("/v1/matchups/{}?opponent={}&lane={}&page=1", enc(champion_key), enc(opponent_key), lane.to_lowercase()), Opts::ttl(H)).await?)
+    }
+
     // ---------- pros ----------
     pub async fn pro_leaderboard(&self, platform: &str, page: u64) -> Res<Value> {
         Ok(self.bridge.get(&format!("/v1/leaderboards/soloq?page={page}&platform={platform}&isPro=true"), Opts::ttl(60)).await?)

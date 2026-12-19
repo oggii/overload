@@ -149,6 +149,55 @@ impl App {
         app
     }
 
+    /// The updater for this install. `OG_OVERLOAD_UPDATE_URL` points a test build at another latest.json.
+    fn updater(&self) -> Res<tauri_plugin_updater::Updater> {
+        use tauri_plugin_updater::UpdaterExt;
+        let mut b = self.handle.updater_builder();
+        if let Ok(url) = std::env::var("OG_OVERLOAD_UPDATE_URL") {
+            let url = tauri::Url::parse(&url).map_err(|e| Fail::new(format!("update address: {e}")))?;
+            b = b.endpoints(vec![url]).map_err(|e| Fail::new(format!("update address: {e}")))?;
+        }
+        b.build().map_err(|e| Fail::new(format!("updater: {e}")))
+    }
+
+    /// Is there a newer release? Null when this is the latest. The mock client never updates the installed app.
+    async fn update_check(&self) -> Res<Value> {
+        if self.mock.is_some() && std::env::var("OG_OVERLOAD_UPDATE_URL").is_err() {
+            return Ok(Value::Null);
+        }
+        match self.updater()?.check().await {
+            Ok(Some(u)) => {
+                log(format!("[update] {} is available (running {})", u.version, u.current_version));
+                Ok(json!({ "version": u.version, "current": u.current_version, "notes": u.body, "date": u.date.map(|d| d.to_string()) }))
+            }
+            Ok(None) => Ok(Value::Null),
+            Err(e) => {
+                log(format!("[update] check failed: {e}"));
+                Err(Fail::new(format!("Could not check for updates: {e}")))
+            }
+        }
+    }
+
+    /// Download the newer release, verify its signature, run the installer and start the new version.
+    async fn update_install(&self) -> Res<Value> {
+        let Some(u) = self.updater()?.check().await.map_err(|e| Fail::new(format!("Could not check for updates: {e}")))? else { return Ok(json!({ "updated": false })) };
+        log(format!("[update] installing {}", u.version));
+        let (handle, mut got) = (self.handle.clone(), 0usize);
+        u.download_and_install(
+            move |chunk, total| {
+                got += chunk;
+                let _ = handle.emit_to(MAIN, EVENT, json!({ "name": "update:progress", "payload": { "got": got, "total": total } }));
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| {
+            log(format!("[update] failed: {e}"));
+            Fail::new(format!("Update failed: {e}"))
+        })?;
+        self.handle.restart();
+    }
+
     fn send(&self, name: &str, payload: Value) {
         let _ = self.handle.emit_to(MAIN, EVENT, json!({ "name": name, "payload": payload }));
     }
@@ -613,6 +662,9 @@ impl App {
             "scout:lobby" => sv.scout_lobby().await?,
             "coach" => sv.coach(a).await?,
             "itemadvice" => sv.item_advice(a).await?,
+            "versus" => sv.versus(a).await?,
+            "update:check" => self.update_check().await?,
+            "update:install" => self.update_install().await?,
             "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,

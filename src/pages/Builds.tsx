@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
 import { ProBuilds } from './ProBuilds';
+import { Versus } from './Versus';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 
@@ -43,9 +44,12 @@ export default function Builds() {
   const [lane, setLane] = useState<string | null>(params.lane || null);
   const [tier, setTier] = useState<string>(settings.tier);
   const [q, setQ] = useState('');
+  const [versus, setVersus] = useState<string | null>(params.versus || null);
+  const [vq, setVq] = useState('');
   const b = useCall<any>('build', { champion, lane, tier }, [champion, lane, tier]);
   const d = b.data;
   const c = champs.byKey(champion);
+  const vhits = useMemo(() => (vq.trim() ? champs.all.filter((x) => x.key !== champion && x.name.toLowerCase().includes(vq.trim().toLowerCase())).slice(0, 8) : []), [vq, champs, champion]);
   const hits = useMemo(() => (q.trim() ? champs.all.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : []), [q, champs]);
 
   return (
@@ -64,6 +68,10 @@ export default function Builds() {
             </div>
           </div>
           <div className="flex-1" />
+          <div className="relative w-[220px]">
+            <input className="input w-full" placeholder={versus ? `Against ${champName(champs, versus)}` : 'Against which laner…'} value={vq} onChange={(e) => setVq(e.target.value)} aria-label="Enemy laner" />
+            {vhits.length > 0 && <div className="absolute left-0 right-0 top-[34px] z-20 rounded-[8px] border border-line bg-ink-deep p-1 shadow-xl">{vhits.map((h) => <button key={h.id} className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1 text-left hover:bg-ink-raised" onClick={() => { setVersus(h.key); setVq(''); }}><ChampIcon id={h.id} size={22} />{h.name}</button>)}</div>}
+          </div>
           <div className="relative w-[240px]">
             <input className="input w-full" placeholder="Find a champion…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a champion" />
             {hits.length > 0 && <div className="absolute left-0 right-0 top-[34px] z-20 rounded-[8px] border border-line bg-ink-deep p-1 shadow-xl">{hits.map((h) => <button key={h.id} className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1 text-left hover:bg-ink-raised" onClick={() => { setChampion(h.key); setLane(null); setQ(''); }}><ChampIcon id={h.id} size={22} />{h.name}</button>)}</div>}
@@ -87,6 +95,7 @@ export default function Builds() {
       {d && (
         <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">
+            {versus && <Versus champion={d.key} lane={d.lane} opponent={versus} tier={tier} onClear={() => setVersus(null)} />}
             <Section title="Runes" note="Most played page" right={<ImportBar champion={d.key} lane={d.lane} />}>
               <div className="p-4"><RunePage runes={d.runes} /></div>
               <div className="flex flex-wrap items-center gap-6 border-t hair px-4 py-3">
@@ -106,8 +115,8 @@ export default function Builds() {
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <div className="grid gap-4 md:grid-cols-2">
-              <Section title="Best into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.best} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
-              <Section title="Worst into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.worst} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
+              <Section title="Best into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.best} base={d.baseWr} onPick={setVersus} /></Section>
+              <Section title="Worst into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.worst} base={d.baseWr} onPick={setVersus} /></Section>
             </div>
             <Section title="Best teammates" note="Win rate together">
               <div className="grid grid-cols-2 gap-0 md:grid-cols-4 [&>*]:border-r [&>*]:border-line-soft">

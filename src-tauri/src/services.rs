@@ -102,6 +102,77 @@ fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit
     )
 }
 
+/// What players of a champion buy: item id -> (pick rate in percent, win rate 0..1), over all item slots and the boots.
+pub fn item_pool(build: &Value) -> HashMap<i64, (f64, f64)> {
+    let mut pool: HashMap<i64, (f64, f64)> = HashMap::new();
+    let options = &build["options"];
+    for o in options["items"].as_object().into_iter().flat_map(|m| m.values()).flat_map(arr).chain(arr(&options["boots"])) {
+        if let (Some(id), Some(pick)) = (o["id"].as_i64(), o["pickrate"].as_f64()) {
+            let e = pool.entry(id).or_insert((0.0, 0.0));
+            if pick > e.0 {
+                *e = (pick, o["winrate"].as_f64().unwrap_or(0.0));
+            }
+        }
+    }
+    pool
+}
+
+/// The games of DPM's matchup page as rows, plus what they add up to: wins, and per finished item and keystone
+/// in how many games it was bought and how many of those were won. Samples are small; the counts are shown as they are.
+pub fn matchup_games(sd: &crate::static_data::Data, raw: &Value) -> Value {
+    let items = &sd.json["items"];
+    let finished = |id: i64| {
+        let it = &items[id.to_string()];
+        let gold = it["gold"].as_i64().unwrap_or(0);
+        let boots = arr(&it["tags"]).iter().any(|t| t == "Boots");
+        it.is_object() && ((boots && gold >= 900) || (!boots && arr(&it["into"]).is_empty() && gold >= 2000))
+    };
+    fn bump(list: &mut Vec<(i64, i64, i64)>, id: i64, win: bool) {
+        match list.iter_mut().find(|x| x.0 == id) {
+            Some(x) => {
+                x.1 += 1;
+                x.2 += win as i64;
+            }
+            None => list.push((id, 1, win as i64)),
+        }
+    }
+    let mut item_n: Vec<(i64, i64, i64)> = Vec::new(); // id, games, wins
+    let mut key_n: Vec<(i64, i64, i64)> = Vec::new();
+    let mut rows: Vec<Value> = Vec::new();
+    for m in arr(&raw["matches"]).iter().take(30) {
+        let p = &m["participants"][0];
+        if !p.is_object() {
+            continue;
+        }
+        let win = truthy(&p["win"]);
+        let perks: Vec<i64> = ["primaryRuneId", "primaryRuneId2", "primaryRuneId3", "primaryRuneId4", "secondaryRuneId2", "secondaryRuneId3", "perksStat1", "perksStat2", "perksStat3"].iter().filter_map(|k| p[*k].as_i64().filter(|id| *id != 0)).collect();
+        let page = match (perks.len() == 9, perks.first().and_then(|x| sd.perk_style.get(x)), p["secondaryRuneId"].as_i64()) {
+            (true, Some(primary), Some(sub)) => json!({ "primaryStyle": primary, "subStyle": sub, "perks": perks }),
+            _ => Value::Null,
+        };
+        let bought: Vec<i64> = arr(&p["itemIds"]).iter().filter_map(Value::as_i64).filter(|id| *id > 0).collect();
+        let mut seen: Vec<i64> = Vec::new();
+        for id in bought.iter().copied().filter(|id| finished(*id)) {
+            if !seen.contains(&id) {
+                seen.push(id);
+                bump(&mut item_n, id, win);
+            }
+        }
+        if let Some(k) = perks.first().copied() {
+            bump(&mut key_n, k, win);
+        }
+        let name = p["displayName"].as_str().filter(|x| !x.is_empty()).unwrap_or_else(|| s(&p["gameName"]));
+        rows.push(json!({ "pro": name, "tier": p["tier"], "lp": p["leaguePoints"], "at": m["gameCreation"], "duration": m["gameDuration"], "patch": m["gameVersion"], "win": win,
+            "kills": p["kills"], "deaths": p["deaths"], "assists": p["assists"], "runes": page, "spells": [p["summoner1Id"], p["summoner2Id"]], "items": bought, "start": arr(&p["startItems"]) }));
+    }
+    let wins = rows.iter().filter(|r| r["win"] == true).count();
+    let ranked = |mut list: Vec<(i64, i64, i64)>| {
+        list.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.cmp(&a.2)));
+        list.into_iter().take(10).map(|(id, games, wins)| json!({ "id": id, "games": games, "wins": wins })).collect::<Vec<_>>()
+    };
+    json!({ "total": raw["total"], "shown": rows.len(), "wins": wins, "rows": rows, "items": ranked(item_n), "keystones": ranked(key_n) })
+}
+
 /// One Scout card from what DPM knows about a player. `rows` are the latest games, newest first; `now` in ms.
 /// Tags name a strength ("good"), a weakness ("bad") or a fact ("info"), each with the numbers behind it.
 #[allow(clippy::too_many_arguments)]
@@ -1030,27 +1101,32 @@ impl Services {
             .iter()
             .map(|e| crate::counter::Enemy { champion: s(&e["champion"]).to_string(), key: s(&e["key"]).to_string(), items: ids(&e["items"]), opponent: e["opponent"] == true })
             .collect();
-        // what players of this champion buy: pick and win rate per item, over all item slots and the boots
-        let mut pool: HashMap<i64, (f64, f64)> = HashMap::new();
         let lane = match a["lane"].as_str().filter(|l| !l.is_empty()) {
             Some(l) => Some(l.to_string()),
             None => self.provider.tierlist(None).await.ok().and_then(|tl| tl.main_lane(champion).map(String::from)),
         };
-        if let Some(lane) = &lane {
-            if let Ok(b) = self.provider.build(champion, lane, None).await {
-                let options = &b.json["options"];
-                let slots = options["items"].as_object().into_iter().flat_map(|m| m.values()).flat_map(arr).chain(arr(&options["boots"]));
-                for o in slots {
-                    if let (Some(id), Some(pick)) = (o["id"].as_i64(), o["pickrate"].as_f64()) {
-                        let e = pool.entry(id).or_insert((0.0, 0.0));
-                        if pick > e.0 {
-                            *e = (pick, o["winrate"].as_f64().unwrap_or(0.0));
-                        }
-                    }
-                }
-            }
-        }
+        let pool = match &lane {
+            Some(lane) => self.provider.build(champion, lane, None).await.map(|b| item_pool(&b.json)).unwrap_or_default(),
+            None => HashMap::new(),
+        };
         Ok(json!(crate::counter::advise(champion, lane.as_deref().unwrap_or(""), &ids(&a["myItems"]), &enemies, &pool, &sd.json["items"])))
+    }
+
+    /// One champion against one lane opponent: the matchup numbers, what to add to the build against them,
+    /// and how high-elo players built the same matchup.
+    pub async fn versus(&self, args: &Value) -> Res<Value> {
+        let tier = args["tier"].as_str().filter(|t| !t.is_empty());
+        let tl = self.provider.tierlist(tier).await?;
+        let sd = self.sd.load().await?;
+        let key_of = |name: &str| sd.champ_by_key(name).map(|c| (tl.key_of(c.id).unwrap_or(&c.key).to_string(), c.name.clone())).ok_or_else(|| Fail::new(format!("Unknown champion \"{name}\"")));
+        let (key, _) = key_of(s(&args["champion"]))?;
+        let (opp, opp_name) = key_of(s(&args["opponent"]))?;
+        let lane = args["lane"].as_str().and_then(norm_lane).or_else(|| tl.main_lane(&key)).unwrap_or("MIDDLE");
+        let b = self.provider.build(&key, lane, tier).await?;
+        let foe = crate::counter::Enemy { champion: opp_name, key: opp.clone(), items: vec![], opponent: true };
+        let advice = crate::counter::advise(&key, lane, &[], &[foe], &item_pool(&b.json), &sd.json["items"]);
+        let raw = self.provider.matchup_games(&key, &opp, lane).await.unwrap_or(Value::Null);
+        Ok(json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": b.matchup_json(lane, &opp), "advice": advice, "games": matchup_games(&sd, &raw) }))
     }
 
     pub async fn collection(&self) -> Res<Value> {

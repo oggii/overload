@@ -91,6 +91,7 @@ pub fn run() {
         }));
     }
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![call])
         .setup(move |app| {
             let suffix = if mock { "-mock" } else { "" };

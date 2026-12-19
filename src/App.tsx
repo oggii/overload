@@ -8,6 +8,7 @@ import Draft from './pages/Draft';
 import Live from './pages/Live';
 import Scout from './pages/Scout';
 import { AlertBar } from './lib/alerts';
+import { UpdatePrompt } from './lib/update';
 import PostGame from './pages/PostGame';
 import Lens from './pages/Lens';
 import Builds from './pages/Builds';
@@ -76,7 +77,7 @@ export default function App() {
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="flex h-full">
+      <div className="relative flex h-full">
         {/* rail */}
         <aside className="rune-field relative flex w-[188px] shrink-0 flex-col overflow-hidden border-r hair bg-ink-deep">
           <div className="rune-ring" style={{ width: 300, height: 300, right: -170, top: -120 }} />
@@ -141,6 +142,8 @@ export default function App() {
           </main>
           </div>
         </div>
+
+        <UpdatePrompt />
 
         {/* toasts */}
         <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] flex-col gap-2">
