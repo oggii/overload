@@ -4,6 +4,7 @@ import { ChampIcon, champName, Empty, ItemIcon, Pill, RunePage, Section, SkillOr
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { CorePaths, ImportBar } from './Builds';
 import { CoachPanel } from './Coach';
+import { SkillPath } from './SkillPath';
 import { applyFilters, CandidateFilters, CompBar, DEFAULT_FILTERS, LanePicker } from './DraftExtras';
 
 const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', synergy: 'Team', comfort: 'You' };
@@ -11,13 +12,19 @@ const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', 
 const pts = (x: number) => x * 25;
 
 export default function Draft() {
-  const { status, settings, go } = useApp();
+  const { status, settings, go, toast } = useApp();
   const champs = useChamps();
   const [d, setD] = useState<any>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   useEffect(() => { call('state').then((s) => setD(s.draft)); }, []);
   useEvent('draft', setD);
+  // locked in: say once what to max
+  const mine = d?.my?.find((p: any) => p.isMe);
+  const lockedKey = mine?.locked && d?.build?.key === mine.key && d.build.skills ? mine.key : null;
+  useEffect(() => {
+    if (lockedKey) toast('info', `${champName(champs, lockedKey)} locked. Max ${d.build.skills.map((x: number) => ['', 'Q', 'W', 'E'][x]).join(', then ')}.`);
+  }, [lockedKey]);
 
   if (!d) {
     return (
@@ -104,10 +111,10 @@ export default function Draft() {
                   <div className="p-4"><RunePage runes={d.build.runes} compact /></div>
                   <div className="flex flex-wrap items-center gap-5 border-t hair px-4 py-3">
                     <div><div className="kicker mb-1">Spells</div><div className="flex gap-1.5">{(d.build.spells || []).map((s: number) => <SpellIcon key={s} id={s} size={26} />)}</div></div>
-                    <div><div className="kicker mb-1">Skills</div><SkillOrder skills={d.build.skills} /></div>
                     <div><div className="kicker mb-1">Start</div><div className="flex gap-1.5">{(d.build.startItems || []).map((s: number, i: number) => <ItemIcon key={i} id={s} size={26} />)}</div></div>
                     <div><div className="kicker mb-1">Boots</div><ItemIcon id={d.build.boots} size={26} /></div>
                   </div>
+                  <div className="border-t hair px-4 py-3"><SkillPath champion={d.build.key} lane={d.build.lane} skills={d.build.skills} /></div>
                   <div className="border-t hair"><CorePaths core={d.build.core} /></div>
                 </Section>
               ) : <Section title="Build" note="Hover a champion"><Empty>{d.loading ? 'Loading…' : 'Hover or pick a champion to get its runes and build.'}</Empty></Section>}

@@ -210,6 +210,8 @@ pub fn shape_build(sd: &Data, champion_key: &str, lane: Lane, tier: &str, raw: &
         "runes": pick(&main["runes"], fallback_runes),
         "spells": pick(&main["spells"], { let s = top1(&raw["summoners"]); if truthy(&raw["summoners"][0]) { json!([s["summonerId1"], s["summonerId2"]]) } else { Value::Null } }),
         "skills": pick(&main["skills"], if truthy(sk) { json!([sk["skillLevelUp1"], sk["skillLevelUp2"], sk["skillLevelUp3"]]) } else { Value::Null }),
+        // every max order with how many take it and how it does
+        "skillOptions": options(&raw["skillLevelUp"], 4, &|s: &Value| json!({ "order": [s["skillLevelUp1"], s["skillLevelUp2"], s["skillLevelUp3"]], "winrate": pct(&s["winrate"]), "pickrate": s["pickrate"], "games": s["games"] })),
         "startItems": pick(&main["startItems"], or_null(&top1(&raw["startItems"])["startItems"])),
         "boots": pick(&main["boots"], or_null(&top1(&raw["boots"])["itemId"])),
         "core": pick(&main["core"], json!({ "2": top(&raw["coreBuilds"]["coreItem2"], 5), "3": top(&raw["coreBuilds"]["coreItem3"], 5), "4": top(&raw["coreBuilds"]["coreItem4"], 5), "5": top(&raw["coreBuilds"]["coreItem5"], 5) })),

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
 import { ProBuilds } from './ProBuilds';
 import { Versus } from './Versus';
+import { SkillPath } from './SkillPath';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 
@@ -100,11 +101,11 @@ export default function Builds() {
               <div className="p-4"><RunePage runes={d.runes} /></div>
               <div className="flex flex-wrap items-center gap-6 border-t hair px-4 py-3">
                 <div><div className="kicker mb-1">Spells</div><div className="flex gap-1.5">{(d.spells || []).map((s: number) => <SpellIcon key={s} id={s} size={28} />)}</div></div>
-                <div><div className="kicker mb-1">Skill priority</div><SkillOrder skills={d.skills} /></div>
                 <div><div className="kicker mb-1">Start</div><div className="flex gap-1.5">{(d.startItems || []).map((s: number, i: number) => <ItemIcon key={i} id={s} size={28} />)}</div></div>
                 <div><div className="kicker mb-1">Boots</div><ItemIcon id={d.boots} size={28} /></div>
               </div>
             </Section>
+            <Section title="Skill order" note="What to max, and the point at every level"><div className="p-4"><SkillPath champion={d.key} lane={d.lane} skills={d.skills} /></div></Section>
             <Section title="Core paths" note="Item order by win rate"><CorePaths core={d.core} /></Section>
             <ProBuilds champion={d.key} lane={d.lane} />
             <Section title="Item options by slot" note="Most bought">

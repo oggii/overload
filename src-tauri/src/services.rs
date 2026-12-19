@@ -102,6 +102,52 @@ fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit
     )
 }
 
+/// The order in which Q, W and E reach five points in a level-up sequence (1 = Q ... 4 = R), unfinished ones by points.
+pub fn max_order(seq: &[i64]) -> Vec<i64> {
+    let mut done: Vec<(i64, usize, usize)> = (1..=3).map(|sk| (sk, seq.iter().enumerate().filter(|(_, x)| **x == sk).nth(4).map(|(i, _)| i).unwrap_or(usize::MAX), seq.iter().filter(|x| **x == sk).count())).collect();
+    done.sort_by(|a, b| a.1.cmp(&b.1).then(b.2.cmp(&a.2)));
+    done.into_iter().map(|x| x.0).collect()
+}
+
+/// Point per level (18 entries) for a max order, and how many of the given games it rests on.
+/// From the games that max in that order: their most common sequence. With none: one point each, then max in
+/// order, R at 6, 11 and 16.
+pub fn skill_levels(order: &[i64], seqs: &[Vec<i64>]) -> (Vec<i64>, usize) {
+    let usable: Vec<&Vec<i64>> = seqs.iter().filter(|s| s.len() >= 13 && s.iter().all(|x| (1..=4).contains(x)) && max_order(s) == order).collect();
+    let derived = || {
+        let mut out: Vec<i64> = Vec::new();
+        for level in 1..=18usize {
+            let points = |sk: i64, out: &[i64]| out.iter().filter(|x| **x == sk).count();
+            let next = if level <= 3 {
+                order[level - 1]
+            } else if [6, 11, 16].contains(&level) {
+                4
+            } else {
+                order.iter().copied().find(|sk| points(*sk, &out) < 5).unwrap_or(4)
+            };
+            out.push(next);
+        }
+        out
+    };
+    if usable.is_empty() {
+        return (derived(), 0);
+    }
+    // the most common first 13 levels decide; the first game with them gives the path
+    let head = |s: &Vec<i64>| s[..13].to_vec();
+    let best = usable.iter().max_by_key(|s| (usable.iter().filter(|o| head(o) == head(s)).count(), std::cmp::Reverse(usable.iter().position(|o| head(o) == head(s))))).unwrap();
+    let mut levels: Vec<i64> = (*best).clone();
+    levels.truncate(18);
+    // a game that ended early: finish the path by the usual pattern
+    let fill = derived();
+    while levels.len() < 18 {
+        let level = levels.len() + 1;
+        let points = |sk: i64| levels.iter().filter(|x| **x == sk).count();
+        let next = if [6, 11, 16].contains(&level) && points(4) < 3 { 4 } else { order.iter().copied().find(|sk| points(*sk) < 5).unwrap_or(fill[level - 1]) };
+        levels.push(next);
+    }
+    (levels, usable.len())
+}
+
 /// What players of a champion buy: item id -> (pick rate in percent, win rate 0..1), over all item slots and the boots.
 pub fn item_pool(build: &Value) -> HashMap<i64, (f64, f64)> {
     let mut pool: HashMap<i64, (f64, f64)> = HashMap::new();
@@ -1140,6 +1186,23 @@ impl Services {
         )
     }
 
+    /// The point to take at each level for a max order (`skills`, three ability numbers), from pro games with that order.
+    pub async fn skill_path(&self, a: &Value) -> Res<Value> {
+        let champion = s(&a["champion"]);
+        let lane = norm_lane(s(&a["lane"])).unwrap_or("MIDDLE");
+        let order: Vec<i64> = arr(&a["skills"]).iter().filter_map(Value::as_i64).collect();
+        if order.len() != 3 {
+            return Ok(Value::Null);
+        }
+        let seqs: Vec<Vec<i64>> = match self.provider.pro_builds(champion, lane).await {
+            Ok(raw) => arr(&raw["matches"]).iter().map(|m| arr(&m["details"]["skillLevelUps"]).iter().filter_map(Value::as_i64).collect()).collect(),
+            Err(_) => Vec::new(),
+        };
+        let (levels, games) = skill_levels(&order, &seqs);
+        let stats = self.provider.build(champion, lane, None).await.ok().and_then(|b| arr(&b.json["skillOptions"]).iter().find(|o| arr(&o["order"]).iter().filter_map(Value::as_i64).eq(order.iter().copied())).cloned());
+        Ok(json!({ "order": order, "levels": levels, "source": if games > 0 { "pros" } else { "derived" }, "games": games, "stats": stats }))
+    }
+
     pub async fn collection(&self) -> Res<Value> {
         if !self.lcu.connected() {
             return Err(Fail::new("League client is not running. The skin list comes from your own client."));
@@ -1371,6 +1434,25 @@ mod tests {
         // a player DPM knows nothing about gets a card without tags, not a crash
         let empty = scout_row("Y#2", "Ryze", "MIDDLE", &json!({}), None, None, None, &[], now);
         assert_eq!(empty["tags"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn skill_levels_follow_the_pro_games_with_that_max_order_or_the_usual_pattern() {
+        let qew = vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2];
+        let qew_odd = vec![3, 1, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2];
+        let qwe = vec![1, 2, 3, 1, 1, 4, 1, 2, 1, 2, 4, 2, 2, 3, 3, 4, 3, 3];
+        assert_eq!(max_order(&qew), [1, 3, 2]);
+        assert_eq!(max_order(&qwe), [1, 2, 3]);
+        assert_eq!(max_order(&[1, 3, 2, 1, 1, 4, 1]), [1, 3, 2], "a short game: by points so far, ties keep Q W E");
+        let games = vec![qew_odd.clone(), qew.clone(), qwe.clone(), qew.clone(), vec![1, 3], qew[..14].to_vec()];
+        assert_eq!(skill_levels(&[1, 3, 2], &games), (qew.clone(), 4), "the most common path of the four Q-E-W games; too short ones are left out");
+        assert_eq!(skill_levels(&[1, 2, 3], &games), (qwe, 1));
+        // nobody maxes W first: derived
+        let (levels, n) = skill_levels(&[2, 1, 3], &games);
+        assert_eq!((levels, n), (vec![2, 1, 3, 2, 2, 4, 2, 2, 1, 1, 4, 1, 1, 3, 3, 4, 3, 3], 0));
+        // an early ended game is completed to 18 levels with 5/5/5/3 points
+        let (levels, _) = skill_levels(&[1, 3, 2], &[qew[..14].to_vec()]);
+        assert_eq!(levels, qew);
     }
 
     #[test]

@@ -668,6 +668,7 @@ impl App {
             "coach" => sv.coach(a).await?,
             "itemadvice" => sv.item_advice(a).await?,
             "versus" => sv.versus(a).await?,
+            "skillpath" => sv.skill_path(a).await?,
             "update:check" => self.update_check().await?,
             "update:install" => self.update_install().await?,
             "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
