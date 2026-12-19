@@ -56,6 +56,14 @@ in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn ov
 - [ ] Scout while loading a real ranked game: does the client name the enemy team? (custom games list only humans)
 - [ ] Alerts heard through a whole real game; scuttle respawns and jungle buffs cannot be tracked (the game reports no event)
 
+## 0.7.0: updates through the app
+
+- [x] Signed installer, `latest.json`, prompt at start and every 3 hours, Settings > Check for updates
+- [x] End to end on the home PC: a 0.6.9 test build found 0.7.0 on a local test server, downloaded it, checked the signature, installed it and came back as 0.7.0
+- [x] A release build refuses a plain http update address
+- [ ] Decide where installers are published (default in the config: public repo `oggii/og-overload-releases`, does not exist yet). Until then no installed copy sees a new version.
+- Release: `tools/release.sh "notes"` on the home PC. Signing key: `C:\Users\Shiggy\.tauri\og-overload.key` (back it up; never commit it).
+
 ## Not tested yet: needs the home PC with League
 
 - [ ] Real League client: lockfile discovery, event socket, champ-select session shape
