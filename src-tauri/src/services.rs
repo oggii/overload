@@ -1011,11 +1011,13 @@ impl Services {
         crate::coach::summarize("enemy", &keys(&a["enemies"]), &mut m);
         crate::coach::summarize("ally", &keys(&a["allies"]), &mut m);
         if a["enemyItems"].is_array() {
-            let inv: Vec<(String, Vec<i64>)> = arr(&a["enemyItems"]).iter().map(|e| (s(&e["champion"]).to_string(), arr(&e["items"]).iter().filter_map(Value::as_i64).collect())).collect();
+            let inv: Vec<(String, Vec<i64>)> =
+                arr(&a["enemyItems"]).iter().map(|e| (s(&e["champion"]).to_string(), arr(&e["items"]).iter().filter_map(Value::as_i64).collect())).collect();
             crate::coach::live_metrics(&inv, &sd.json["items"], &mut m);
         }
         // the three small stat runes: the first of each row
-        let shards: Vec<i64> = sd.styles.first().map(|st| st.slots.iter().filter(|(kind, _)| kind == "kStatMod").filter_map(|(_, perks)| perks.first().copied()).collect()).unwrap_or_default();
+        let shards: Vec<i64> =
+            sd.styles.first().map(|st| st.slots.iter().filter(|(kind, _)| kind == "kStatMod").filter_map(|(_, perks)| perks.first().copied()).collect()).unwrap_or_default();
         Ok(crate::coach::advise(champion, &m, a["variant"].as_str(), &sd.json["items"], &sd.json["perks"], &sd.perk_style, &shards).unwrap_or(Value::Null))
     }
 

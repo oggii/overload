@@ -12,12 +12,59 @@ const PROFILES: &str = include_str!("../profiles.json");
 /// Items that cut healing.
 const ANTIHEAL: [i64; 8] = [3123, 3033, 6609, 3916, 3165, 3011, 3076, 3075];
 const EARLY: [&str; 27] = [
-    "Draven", "Renekton", "LeeSin", "Elise", "Pantheon", "Nidalee", "Lucian", "Kalista", "Rengar", "Talon", "Olaf", "Darius", "XinZhao", "JarvanIV", "Rell", "Leona", "Blitzcrank", "Pyke", "Thresh",
-    "TahmKench", "Kled", "Sylas", "Qiyana", "Zed", "Ekko", "Vi", "Udyr",
+    "Draven",
+    "Renekton",
+    "LeeSin",
+    "Elise",
+    "Pantheon",
+    "Nidalee",
+    "Lucian",
+    "Kalista",
+    "Rengar",
+    "Talon",
+    "Olaf",
+    "Darius",
+    "XinZhao",
+    "JarvanIV",
+    "Rell",
+    "Leona",
+    "Blitzcrank",
+    "Pyke",
+    "Thresh",
+    "TahmKench",
+    "Kled",
+    "Sylas",
+    "Qiyana",
+    "Zed",
+    "Ekko",
+    "Vi",
+    "Udyr",
 ];
 const LATE: [&str; 24] = [
-    "Kassadin", "Kayle", "Vayne", "Veigar", "Nasus", "Smolder", "AurelionSol", "Jax", "KogMaw", "Jinx", "Azir", "Vladimir", "Cassiopeia", "Senna", "Viktor", "Twitch", "Aphelios", "Zeri", "Kindred", "Sion",
-    "Chogath", "Gangplank", "Hwei", "Seraphine",
+    "Kassadin",
+    "Kayle",
+    "Vayne",
+    "Veigar",
+    "Nasus",
+    "Smolder",
+    "AurelionSol",
+    "Jax",
+    "KogMaw",
+    "Jinx",
+    "Azir",
+    "Vladimir",
+    "Cassiopeia",
+    "Senna",
+    "Viktor",
+    "Twitch",
+    "Aphelios",
+    "Zeri",
+    "Kindred",
+    "Sion",
+    "Chogath",
+    "Gangplank",
+    "Hwei",
+    "Seraphine",
 ];
 
 fn rules() -> &'static Vec<Value> {
@@ -160,7 +207,11 @@ pub fn advise(champion: &str, m: &Metrics, variant: Option<&str>, items: &Value,
     // build variant: by hand, else the strongest matching rule, else the default
     let variants = list(&file["variants"]);
     let by_rule = matching.iter().find(|r| r["kind"] == "variant");
-    let variant_id = variant.filter(|v| variants.iter().any(|x| x["id"] == *v)).map(String::from).or_else(|| by_rule.and_then(|r| r["variant"].as_str().map(String::from))).unwrap_or_else(|| file["defaultVariant"].as_str().unwrap_or("").to_string());
+    let variant_id = variant
+        .filter(|v| variants.iter().any(|x| x["id"] == *v))
+        .map(String::from)
+        .or_else(|| by_rule.and_then(|r| r["variant"].as_str().map(String::from)))
+        .unwrap_or_else(|| file["defaultVariant"].as_str().unwrap_or("").to_string());
     let v = variants.iter().find(|x| x["id"] == variant_id.as_str()).or(variants.first())?;
     let applies = |r: &Value| r["variants"].as_array().map_or(true, |vs| vs.iter().any(|x| x == variant_id.as_str()));
 
@@ -199,10 +250,18 @@ pub fn advise(champion: &str, m: &Metrics, variant: Option<&str>, items: &Value,
 
     let tips: Vec<Value> = matching.iter().filter(|r| r["kind"] == "tip" && applies(r)).map(|r| json!({ "text": r["text"], "reason": reason(r) })).collect();
     let chip = |key: &str, label: &str| m.get(key).filter(|x| x.value > 0.0).map(|x| json!({ "label": label, "value": x.value, "champions": x.champions }));
-    let threats: Vec<Value> = [("enemy.hard_cc", "Hard CC"), ("enemy.dive_threats", "Divers"), ("enemy.burst_threats", "Burst"), ("enemy.hard_engage", "Engage"), ("enemy.tanks", "Tanks"), ("enemy.late_scalers", "Late scalers"), ("enemy.true_sources", "True damage")]
-        .iter()
-        .filter_map(|(k, l)| chip(k, l))
-        .collect();
+    let threats: Vec<Value> = [
+        ("enemy.hard_cc", "Hard CC"),
+        ("enemy.dive_threats", "Divers"),
+        ("enemy.burst_threats", "Burst"),
+        ("enemy.hard_engage", "Engage"),
+        ("enemy.tanks", "Tanks"),
+        ("enemy.late_scalers", "Late scalers"),
+        ("enemy.true_sources", "True damage"),
+    ]
+    .iter()
+    .filter_map(|(k, l)| chip(k, l))
+    .collect();
     Some(json!({
         "champion": file["champion"], "source": file["source"],
         "variant": { "id": v["id"], "label": v["label"], "byHand": variant.is_some_and(|x| x == variant_id), "reason": by_rule.filter(|r| r["variant"] == v["id"]).map(|r| reason(r)) },
