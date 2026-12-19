@@ -145,7 +145,11 @@ pub fn matchup_games(sd: &crate::static_data::Data, raw: &Value) -> Value {
             continue;
         }
         let win = truthy(&p["win"]);
-        let perks: Vec<i64> = ["primaryRuneId", "primaryRuneId2", "primaryRuneId3", "primaryRuneId4", "secondaryRuneId2", "secondaryRuneId3", "perksStat1", "perksStat2", "perksStat3"].iter().filter_map(|k| p[*k].as_i64().filter(|id| *id != 0)).collect();
+        let perks: Vec<i64> =
+            ["primaryRuneId", "primaryRuneId2", "primaryRuneId3", "primaryRuneId4", "secondaryRuneId2", "secondaryRuneId3", "perksStat1", "perksStat2", "perksStat3"]
+                .iter()
+                .filter_map(|k| p[*k].as_i64().filter(|id| *id != 0))
+                .collect();
         let page = match (perks.len() == 9, perks.first().and_then(|x| sd.perk_style.get(x)), p["secondaryRuneId"].as_i64()) {
             (true, Some(primary), Some(sub)) => json!({ "primaryStyle": primary, "subStyle": sub, "perks": perks }),
             _ => Value::Null,
@@ -1118,7 +1122,9 @@ impl Services {
         let tier = args["tier"].as_str().filter(|t| !t.is_empty());
         let tl = self.provider.tierlist(tier).await?;
         let sd = self.sd.load().await?;
-        let key_of = |name: &str| sd.champ_by_key(name).map(|c| (tl.key_of(c.id).unwrap_or(&c.key).to_string(), c.name.clone())).ok_or_else(|| Fail::new(format!("Unknown champion \"{name}\"")));
+        let key_of = |name: &str| {
+            sd.champ_by_key(name).map(|c| (tl.key_of(c.id).unwrap_or(&c.key).to_string(), c.name.clone())).ok_or_else(|| Fail::new(format!("Unknown champion \"{name}\"")))
+        };
         let (key, _) = key_of(s(&args["champion"]))?;
         let (opp, opp_name) = key_of(s(&args["opponent"]))?;
         let lane = args["lane"].as_str().and_then(norm_lane).or_else(|| tl.main_lane(&key)).unwrap_or("MIDDLE");
@@ -1126,7 +1132,9 @@ impl Services {
         let foe = crate::counter::Enemy { champion: opp_name, key: opp.clone(), items: vec![], opponent: true };
         let advice = crate::counter::advise(&key, lane, &[], &[foe], &item_pool(&b.json), &sd.json["items"]);
         let raw = self.provider.matchup_games(&key, &opp, lane).await.unwrap_or(Value::Null);
-        Ok(json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": b.matchup_json(lane, &opp), "advice": advice, "games": matchup_games(&sd, &raw) }))
+        Ok(
+            json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": b.matchup_json(lane, &opp), "advice": advice, "games": matchup_games(&sd, &raw) }),
+        )
     }
 
     pub async fn collection(&self) -> Res<Value> {
