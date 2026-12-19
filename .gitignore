@@ -8,3 +8,4 @@ probes/
 data/
 *.log
 .brave-profile/
+release/
