@@ -1,6 +1,6 @@
 # OG Overload
 
-Personal League of Legends companion for the **second monitor**, in a Ryze theme. Private tool for oggi's own accounts,
+Personal League of Legends companion for the **second monitor**, in a Ryze theme. A personal tool,
 not a product: no Riot approval, so nothing is drawn over the game. It is a normal window that sits on the other screen.
 
 It rebuilds the DPM Premium feature set that was wanted (everything except ARAM, full-game replays and clips):
@@ -57,8 +57,9 @@ browser profile, so it can run next to the real app.
 - **Draft model** (`draft.rs`): log-odds sum of champion win rate, matchup effects (weighted by lane, shrunk by sample
   size), synergy and your own record on the champion. An estimate from public win rates, not a trained model.
 - **Stats shaping** (`provider.rs`, `services.rs`): DPM's answers normalised into what the pages show.
-- **Accounts**: `Cyber Wombat#33333` (main) and `SamboCup#ZRH` are preset. With "Follow the League client" on, whoever is
-  logged into the client becomes the active account and is added to the list.
+- **Accounts**: none preset. With "Follow the League client" on, whoever is logged into the client becomes the active
+  account and is added to the list; more can be added in Settings.
+- **Updates**: the app checks the newest release of this repo at start and offers to install it (signed installer).
 - **Data folder**: `%APPDATA%ch.oggi.overload` (settings, LP samples, caches, `overload.log`). Settings and LP samples
   of the Electron version are taken over on first start.
 
