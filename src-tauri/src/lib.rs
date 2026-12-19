@@ -111,7 +111,7 @@ pub fn run() {
                 return Ok(());
             }
             adopt_electron_data(&with_suffix(app.path().data_dir()?.join("Overload"), suffix), &data);
-            log(format!("[app] Overload {}{} · data in {}", app.package_info().version, if mock { " (mock client)" } else { "" }, data.display()));
+            log(format!("[app] OG Overload {}{} · data in {}", app.package_info().version, if mock { " (mock client)" } else { "" }, data.display()));
             app.manage(App::start(handle, data, webview_dir, mock));
             Ok(())
         })

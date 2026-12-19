@@ -186,7 +186,7 @@ impl App {
     }
     fn create_window(self: &Arc<Self>) -> tauri::Result<()> {
         let mut builder = WebviewWindowBuilder::new(&self.handle, MAIN, WebviewUrl::App("index.html".into()))
-            .title("Overload")
+            .title("OG Overload")
             .decorations(false)
             .visible(false)
             .inner_size(1600.0, 900.0)

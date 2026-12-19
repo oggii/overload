@@ -66,8 +66,8 @@ export default function App() {
     setSettings: async (patch) => { const settings = await call<Settings>('settings:set', patch); const st = await call('state'); setBoot((b) => (b ? { ...b, settings, status: st.status } : b)); },
   }, [boot, params, go, toast]);
 
-  if (bootError) return <div className="grid h-full place-items-center p-10 text-center"><div><div className="font-display text-2xl font-bold">Overload could not start</div><p className="selectable mt-2 text-ash">{bootError}</p></div></div>;
-  if (!ctx) return <div className="rune-field grid h-full place-items-center"><div className="font-display text-xl font-bold text-rune">Overload</div></div>;
+  if (bootError) return <div className="grid h-full place-items-center p-10 text-center"><div><div className="font-display text-2xl font-bold">OG Overload could not start</div><p className="selectable mt-2 text-ash">{bootError}</p></div></div>;
+  if (!ctx) return <div className="rune-field grid h-full place-items-center"><div className="font-display text-xl font-bold text-rune">OG Overload</div></div>;
 
   const { status, settings } = ctx;
   const groups = [...new Set(NAV.map((n) => n.group))];
@@ -83,7 +83,7 @@ export default function App() {
           <div className="rune-ring slow" style={{ width: 220, height: 220, left: -120, bottom: -60 }} />
           <div className="drag relative flex h-[38px] items-center gap-2 px-4">
             <span className="grid h-5 w-5 place-items-center rounded-full border border-rune text-micro font-bold text-rune">ᚱ</span>
-            <span className="font-display text-[15px] font-extrabold tracking-wide">OVERLOAD</span>
+            <span className="font-display text-[15px] font-extrabold tracking-wide">OG OVERLOAD</span>
           </div>
           <nav className="relative flex-1 overflow-y-auto px-2 pb-2">
             {groups.map((g) => (

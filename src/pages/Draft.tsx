@@ -24,7 +24,7 @@ export default function Draft() {
       <div className="rise grid h-full place-items-center p-8">
         <div className="max-w-[520px] text-center">
           <div className="font-display text-[28px] font-extrabold">Waiting for champ select</div>
-          <p className="mt-2 text-ash">{status.lcu.connected ? 'The draft opens here on its own as soon as a champ select starts: picks scored against their comp, win chance of the draft, runes and build ready to import.' : 'Start the League client. Overload finds it by itself and follows it into champ select.'}</p>
+          <p className="mt-2 text-ash">{status.lcu.connected ? 'The draft opens here on its own as soon as a champ select starts: picks scored against their comp, win chance of the draft, runes and build ready to import.' : 'Start the League client. OG Overload finds it by itself and follows it into champ select.'}</p>
           {status.mock && <p className="mt-3 text-label text-arcane">Mock client: pick a "Champ select" step in the selector at the top right.</p>}
           <div className="mt-5 flex justify-center gap-2"><button className="btn" onClick={() => go('builds', { champion: settings.mains[0] })}>Open {settings.mains[0]} build</button><button className="btn" onClick={() => go('tierlist')}>Tier list</button></div>
         </div>

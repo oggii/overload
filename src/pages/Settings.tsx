@@ -58,14 +58,14 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Window" note="Second monitor">
-          {displays.map((d) => <Line key={d.id} label={`${d.label}${d.primary ? ' (main screen)' : ''}`} hint={`${d.width} × ${d.height}${d.current ? ' · Overload is here' : ''}`}>{d.current ? <span className="text-label text-win">current</span> : <button className="btn !h-7" onClick={async () => setDisplays(await call('window:moveTo', { id: d.id }))}>Move here</button>}</Line>)}
-          <Toggle label="Always on top" hint="Keeps Overload above other windows on its screen." value={settings.alwaysOnTop} onChange={(v) => setSettings({ alwaysOnTop: v })} />
+          {displays.map((d) => <Line key={d.id} label={`${d.label}${d.primary ? ' (main screen)' : ''}`} hint={`${d.width} × ${d.height}${d.current ? ' · OG Overload is here' : ''}`}>{d.current ? <span className="text-label text-win">current</span> : <button className="btn !h-7" onClick={async () => setDisplays(await call('window:moveTo', { id: d.id }))}>Move here</button>}</Line>)}
+          <Toggle label="Always on top" hint="Keeps OG Overload above other windows on its screen." value={settings.alwaysOnTop} onChange={(v) => setSettings({ alwaysOnTop: v })} />
           <Toggle label="Follow the game" hint="Jumps to Draft in champ select, Live in game and Post-game after it." value={settings.followGameflow} onChange={(v) => setSettings({ followGameflow: v })} />
         </Section>
       </div>
 
       <div className="flex flex-col gap-4">
-        <Section title="Champ select" note="What Overload does in your client">
+        <Section title="Champ select" note="What OG Overload does in your client">
           <Toggle label="Import runes when you lock in" hint="Replaces the rune page named Overload, or your current page if there is none." value={settings.autoImportRunes} onChange={(v) => setSettings({ autoImportRunes: v })} />
           <Toggle label="Set summoner spells when you lock in" value={settings.autoImportSpells} onChange={(v) => setSettings({ autoImportSpells: v })} />
           <Toggle label="Write the item set when you lock in" hint="A file in the game's own Config folder. Shows up in the shop as an Overload tab." value={settings.autoItemSet} onChange={(v) => setSettings({ autoItemSet: v })} />
@@ -85,12 +85,12 @@ export default function SettingsPage() {
 
         <Section title="Data" note="Where the numbers come from">
           <Line label="Rank bracket for stats" hint="Used for builds, the tier list and the draft."><select className="input" value={settings.tier} onChange={(e) => setSettings({ tier: e.target.value })} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Line>
-          <Line label="DPM account" hint={status.dpm.me ? 'Signed in inside Overload. Premium pages use your own subscription.' : 'Not signed in: free data only. Sign in by hand in the DPM window; Overload never sees your password.'}><button className="btn" onClick={() => call('dpm:show', {})}>Open DPM window</button><button className="btn btn-ghost" onClick={async () => { const me = await call('dpm:me'); toast(me ? 'ok' : 'info', me ? 'Signed in to DPM.' : 'Not signed in to DPM.'); }}>Check</button></Line>
+          <Line label="DPM account" hint={status.dpm.me ? 'Signed in inside OG Overload. Premium pages use your own subscription.' : 'Not signed in: free data only. Sign in by hand in the DPM window; OG Overload never sees your password.'}><button className="btn" onClick={() => call('dpm:show', {})}>Open DPM window</button><button className="btn btn-ghost" onClick={async () => { const me = await call('dpm:me'); toast(me ? 'ok' : 'info', me ? 'Signed in to DPM.' : 'Not signed in to DPM.'); }}>Check</button></Line>
           <Line label="DPM calls this session" hint={status.dpm.lastError ? `Last error: ${status.dpm.lastError}` : 'One call at a time, cached on disk.'}><span className="num text-[13px] text-ash">{status.dpm.calls ?? 0} sent · {status.dpm.cacheHits ?? 0} from cache</span></Line>
           <Line label="CHF per 1000 RP" hint="Only for the skin collection value. Set it to what you actually pay."><input className="input w-[90px]" value={rate} onChange={(e) => setRate(e.target.value)} aria-label="CHF per 1000 RP" /><button className="btn" onClick={() => { const v = parseFloat(rate.replace(',', '.')); if (!(v > 0)) return toast('error', 'Enter a number above 0.'); setSettings({ chfPer1000Rp: v }); toast('ok', 'Rate saved.'); }}>Save</button></Line>
           <Line label="League client" hint={status.lcu.installDir || 'Install folder not seen yet'}><span className={`text-label font-semibold ${status.lcu.connected ? 'text-win' : 'text-dim'}`}>{status.lcu.connected ? (status.mock ? 'Mock client' : 'Connected') : 'Not running'}</span></Line>
         </Section>
-        <p className="px-1 text-meta text-dim">Overload {status.version} · private tool, not endorsed by Riot Games or DPM. It reads the League client's local interface and the game's local live data; it injects nothing into the game.</p>
+        <p className="px-1 text-meta text-dim">OG Overload {status.version} · private tool, not endorsed by Riot Games or DPM. It reads the League client's local interface and the game's local live data; it injects nothing into the game.</p>
       </div>
     </div>
   );

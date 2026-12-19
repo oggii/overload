@@ -1,4 +1,4 @@
-# Overload
+# OG Overload
 
 Personal League of Legends companion for the **second monitor**, in a Ryze theme. Private tool for oggi's own accounts,
 not a product: no Riot approval, so nothing is drawn over the game. It is a normal window that sits on the other screen.

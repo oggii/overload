@@ -20,7 +20,7 @@ if (win) {
 } else if (import.meta.env.DEV) {
   window.overload = previewHost();
 } else {
-  window.overload = { call: async () => ({ ok: false, error: 'Overload runs as a desktop app, not in a browser.' }), on: () => () => {} };
+  window.overload = { call: async () => ({ ok: false, error: 'OG Overload runs as a desktop app, not in a browser.' }), on: () => () => {} };
 }
 
 export const windowControls = {

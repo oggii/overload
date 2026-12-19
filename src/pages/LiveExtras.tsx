@@ -56,7 +56,7 @@ export function ObjectiveBoard({ up, buffs, time }: { up?: any[]; buffs?: any[];
               </div>
             ))}
           </div>
-          {!b.known && <div className="mt-1 text-meta text-dim">Overload was not watching when it fell, so who was dead at that moment is unknown.</div>}
+          {!b.known && <div className="mt-1 text-meta text-dim">OG Overload was not watching when it fell, so who was dead at that moment is unknown.</div>}
         </div>
       ))}
     </>
