@@ -31,7 +31,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
   const roleTotal = roles.reduce((t, x) => t + x.games, 0);
   const main = roles[0];
   return (
-    <article className={`card flex min-w-0 flex-col ${p.isMe ? '!border-rune' : ''}`}>
+    <article className={`card flex h-full min-w-0 flex-col ${p.isMe ? '!border-rune' : ''}`}>
       <header className={`flex items-center gap-2.5 border-b-2 px-3 py-2 ${p.side === 'ally' ? 'border-side-blue' : 'border-side-red'}`}>
         <ChampIcon k={p.key} size={38} />
         <div className="min-w-0 flex-1">
@@ -44,7 +44,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
       {p.bot ? <div className="px-3 py-6 text-center text-label text-dim">Bot</div> : !s ? <div className="px-3 py-6 text-center text-label text-dim">{loading ? 'Looking up…' : p.riotId ? 'Waiting' : 'Name hidden by the client until the game has loaded'}</div> : !s.found ? <div className="px-3 py-6 text-center text-label text-dim">Not found on DPM</div> : (
         <>
           {/* on this champion */}
-          <div className="border-b hair px-3 py-2">
+          <div className="h-[76px] border-b hair px-3 py-2">
             <div className="kicker mb-1">On {p.champion || 'this champion'}</div>
             {s.champ ? (
               <>
@@ -55,7 +55,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
           </div>
 
           {/* rank */}
-          <div className="flex items-center gap-2.5 border-b hair px-3 py-2">
+          <div className="flex h-[60px] items-center gap-2.5 border-b hair px-3 py-2">
             {solo?.tier ? <RankEmblem tier={solo.tier} width={38} /> : <span className="inline-block h-[30px] w-[38px]" />}
             <div className="min-w-0 flex-1">
               <div className={`num text-label font-semibold ${tierTone(solo?.tier)}`}>{solo?.tier ? <>{rankLabel(solo.tier, solo.division)} <span className="font-normal text-ash">{solo.lp} LP</span></> : 'Unranked'}</div>
@@ -64,7 +64,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
           </div>
 
           {/* form + role */}
-          <div className="grid grid-cols-2 border-b hair [&>*]:px-3 [&>*]:py-2">
+          <div className="grid h-[96px] grid-cols-2 border-b hair [&>*]:px-3 [&>*]:py-2">
             <div className="border-r hair">
               <div className="kicker mb-1">Last {r?.games || 0}</div>
               {r?.games ? <div className="num text-meta"><b className={wrTone(r.wins / r.games)}>{pct(r.wins / r.games, 0)}</b> <span className="text-ash">({r.wins}/{r.games})</span></div> : <div className="text-meta text-dim">none</div>}
@@ -79,7 +79,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
           </div>
 
           {/* tags */}
-          <div className="flex flex-wrap content-start gap-1.5 px-3 py-2.5">
+          <div className="flex min-h-[66px] flex-1 flex-wrap content-start gap-1.5 px-3 py-2.5">
             {s.tags.length === 0 && <span className="text-meta text-dim">Nothing stands out.</span>}
             {s.tags.map((t: any) => <span key={t.label} className={`cursor-help rounded-[4px] border px-1.5 py-0.5 text-micro font-semibold ${TONE[t.tone]}`} title={t.why}>{t.label}</span>)}
           </div>
@@ -125,14 +125,14 @@ function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; p
   if (count('Marksman') + count('Assassin') + count('Fighter') >= 4 && count('Mage') === 0) comp.push(['Mostly physical damage', 'info', 'no mage: armour is good value']);
   if (count('Assassin') >= 2) comp.push(['Backline access', 'good', `${count('Assassin')} assassins`]);
   const tagged = (label: string) => players.filter((p) => data.get(idOf(p))?.tags?.some((t: any) => t.label.startsWith(label)));
-  const Stat = ({ label, value }: { label: string; value: string }) => <div className="flex items-baseline justify-between gap-2 border-b hair px-3 py-1.5"><span className="text-meta text-ash">{label}</span><b className="num text-label">{value}</b></div>;
+  const Stat = ({ label, value }: { label: string; value: string }) => <div className="flex items-baseline justify-between gap-2 border-b hair px-3 py-1.5"><span className="text-meta text-ash">{label}</span><b className="num whitespace-nowrap text-label">{value}</b></div>;
 
   return (
     <div className="grid gap-3 min-[1300px]:grid-cols-[190px_minmax(0,1fr)]">
-      <aside className="card self-start">
+      <aside className="card flex h-full flex-col">
         <div className={`px-3 py-1.5 text-label font-bold ${side === 'ally' ? 'bg-side-blue/20 text-side-blue' : 'bg-side-red/20 text-side-red'}`}>{side === 'ally' ? 'Your team' : 'Enemy team'}</div>
-        <Stat label="Average win rate" value={wr != null ? pct(wr, 1) : '–'} />
-        <Stat label="Average KDA" value={k != null && d != null && a != null ? `${k.toFixed(1)} / ${d.toFixed(1)} / ${a.toFixed(1)}` : '–'} />
+        <Stat label="Win rate" value={wr != null ? pct(wr, 1) : '–'} />
+        <Stat label="KDA" value={k != null && d != null && a != null ? `${k.toFixed(1)} / ${d.toFixed(1)} / ${a.toFixed(1)}` : '–'} />
         <Stat label="Gold / min" value={num(avg((s) => s.recent?.gpm))} />
         <Stat label="Damage / min" value={num(avg((s) => s.recent?.dpm))} />
         <Stat label="Vision / min" value={num(avg((s) => s.recent?.vision), 2)} />
@@ -143,7 +143,7 @@ function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; p
         </div>
         {comp.length > 0 && <div className="flex flex-wrap gap-1.5 border-t hair px-3 py-2.5">{comp.map(([label, tone, why]) => <span key={label} className={`cursor-help rounded-[4px] border px-1.5 py-0.5 text-micro font-semibold ${TONE[tone]}`} title={why}>{label}</span>)}</div>}
       </aside>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 min-[1700px]:grid-cols-5">
+      <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 min-[1700px]:grid-cols-5">
         {players.map((p, i) => <Card key={idOf(p) + i} p={p} s={data.get(idOf(p))} group={groups.of.get(i) || null} loading={loadingId === idOf(p)} />)}
       </div>
     </div>
@@ -213,8 +213,11 @@ export default function Scout() {
         <h1 className="font-display text-[22px] font-extrabold leading-tight">Scout{lobby?.queue && !live ? <span className="ml-2 text-[14px] font-semibold text-ash">{lobby.queue}</span> : null}</h1>
         <p className="text-meta text-dim">{done < players.length ? `Looking up players: ${done} of ${players.length}` : 'Numbers from DPM, this season. Hover a tag for the numbers behind it.'}{!live && ' · from the client, before the game has loaded'}</p>
       </div>
-      {enemy.length > 0 && <TeamRow side="enemy" players={enemy} data={cache} loadingId={loadingId} />}
-      <TeamRow side="ally" players={ally} data={cache} loadingId={loadingId} />
+      {/* both team rows share one height, so every box on the page is the same size */}
+      <div className="grid auto-rows-fr gap-4">
+        {enemy.length > 0 && <TeamRow side="enemy" players={enemy} data={cache} loadingId={loadingId} />}
+        <TeamRow side="ally" players={ally} data={cache} loadingId={loadingId} />
+      </div>
     </div>
   );
 }

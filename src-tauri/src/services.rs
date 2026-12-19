@@ -999,6 +999,26 @@ impl Services {
         Ok(json!({ "phase": session["phase"], "queue": gd["queue"]["description"], "custom": gd["isCustomGame"], "myTeam": my_team, "players": players }))
     }
 
+    /// Advice from the user's own rules (Ryze, Master Yi) for this lobby; null for every other champion.
+    pub async fn coach(&self, a: &Value) -> Res<Value> {
+        let champion = s(&a["champion"]);
+        if !crate::coach::has_rules(champion) {
+            return Ok(Value::Null);
+        }
+        let sd = self.sd.load().await?;
+        let keys = |v: &Value| arr(v).iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<String>>();
+        let mut m = crate::coach::Metrics::new();
+        crate::coach::summarize("enemy", &keys(&a["enemies"]), &mut m);
+        crate::coach::summarize("ally", &keys(&a["allies"]), &mut m);
+        if a["enemyItems"].is_array() {
+            let inv: Vec<(String, Vec<i64>)> = arr(&a["enemyItems"]).iter().map(|e| (s(&e["champion"]).to_string(), arr(&e["items"]).iter().filter_map(Value::as_i64).collect())).collect();
+            crate::coach::live_metrics(&inv, &sd.json["items"], &mut m);
+        }
+        // the three small stat runes: the first of each row
+        let shards: Vec<i64> = sd.styles.first().map(|st| st.slots.iter().filter(|(kind, _)| kind == "kStatMod").filter_map(|(_, perks)| perks.first().copied()).collect()).unwrap_or_default();
+        Ok(crate::coach::advise(champion, &m, a["variant"].as_str(), &sd.json["items"], &sd.json["perks"], &sd.perk_style, &shards).unwrap_or(Value::Null))
+    }
+
     pub async fn collection(&self) -> Res<Value> {
         if !self.lcu.connected() {
             return Err(Fail::new("League client is not running. The skin list comes from your own client."));

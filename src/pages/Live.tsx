@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
+import { CoachPanel } from './Coach';
 import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
 
 // Base cooldowns (seconds). Haste from boots or runes is not visible from outside, so timers are upper bounds.
@@ -137,6 +138,8 @@ export default function Live() {
                 </div>
                 {g?.matchup?.key && <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-2 text-label"><span className="text-ash">This matchup in {g.lane ? LANE_LABEL[g.lane] : 'lane'}:</span>{g.matchup.wr != null ? <><Wr v={g.matchup.wr} n={g.matchup.n} base={g.baseWr} />{g.matchup.gold15 != null && <span className="num text-ash">typical gold@15 <Delta v={g.matchup.gold15} /></span>}{g.matchup.cs15 != null && <span className="num text-ash">CS@15 <Delta v={g.matchup.cs15} digits={1} /></span>}</> : <span className="text-dim">no data</span>}</div>}
               </Section>
+
+              <CoachPanel champion={me.key} allies={d.players.ally.map((p: any) => p.key)} enemies={d.players.enemy.map((p: any) => p.key)} enemyItems={d.players.enemy.map((p: any) => ({ champion: p.champion, items: (p.items || []).map((i: any) => i.id) }))} />
 
               <BenchmarkPanel rows={d.benchmark} time={d.time} />
 

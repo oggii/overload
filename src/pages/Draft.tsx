@@ -3,6 +3,7 @@ import { call, useApp, useEvent } from '../lib/api';
 import { ChampIcon, champName, Empty, ItemIcon, Pill, RunePage, Section, SkillOrder, SpellIcon, Spinner, useChamps, Wr } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { CorePaths, ImportBar } from './Builds';
+import { CoachPanel } from './Coach';
 import { applyFilters, CandidateFilters, CompBar, DEFAULT_FILTERS, LanePicker } from './DraftExtras';
 
 const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', synergy: 'Team', comfort: 'You' };
@@ -96,6 +97,7 @@ export default function Draft() {
             </Section>
 
             <div className="flex min-w-0 flex-col gap-4">
+              <CoachPanel champion={d.my.find((p: any) => p.isMe)?.key || d.build?.key} allies={d.my.map((p: any) => p.key)} enemies={d.their.map((p: any) => p.key)} />
               {d.build ? (
                 <Section title={`${champName(champs, d.build.key)} ${LANE_LABEL[d.build.lane]}`} note={d.build.forIntent ? 'Build for your hover' : 'Build for your pick'} right={<ImportBar champion={d.build.key} lane={d.build.lane} />}>
                   {d.build.matchup?.key && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-label"><span className="text-ash">Lane vs</span><ChampIcon k={d.build.matchup.key} size={20} /><b>{champName(champs, d.build.matchup.key)}</b>{d.build.matchup.wr != null ? <><Wr v={d.build.matchup.wr} n={d.build.matchup.n} base={d.build.baseWr} />{d.build.matchup.gold15 != null && <span className="num text-ash">gold@15 <b className={d.build.matchup.gold15 >= 0 ? 'text-win' : 'text-loss'}>{d.build.matchup.gold15 >= 0 ? '+' : '−'}{num(Math.abs(d.build.matchup.gold15))}</b></span>}</> : <span className="text-dim">no data for this matchup</span>}</div>}
