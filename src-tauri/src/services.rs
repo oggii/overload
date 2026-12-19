@@ -104,7 +104,8 @@ fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit
 
 /// The order in which Q, W and E reach five points in a level-up sequence (1 = Q ... 4 = R), unfinished ones by points.
 pub fn max_order(seq: &[i64]) -> Vec<i64> {
-    let mut done: Vec<(i64, usize, usize)> = (1..=3).map(|sk| (sk, seq.iter().enumerate().filter(|(_, x)| **x == sk).nth(4).map(|(i, _)| i).unwrap_or(usize::MAX), seq.iter().filter(|x| **x == sk).count())).collect();
+    let mut done: Vec<(i64, usize, usize)> =
+        (1..=3).map(|sk| (sk, seq.iter().enumerate().filter(|(_, x)| **x == sk).nth(4).map(|(i, _)| i).unwrap_or(usize::MAX), seq.iter().filter(|x| **x == sk).count())).collect();
     done.sort_by(|a, b| a.1.cmp(&b.1).then(b.2.cmp(&a.2)));
     done.into_iter().map(|x| x.0).collect()
 }
@@ -1199,7 +1200,12 @@ impl Services {
             Err(_) => Vec::new(),
         };
         let (levels, games) = skill_levels(&order, &seqs);
-        let stats = self.provider.build(champion, lane, None).await.ok().and_then(|b| arr(&b.json["skillOptions"]).iter().find(|o| arr(&o["order"]).iter().filter_map(Value::as_i64).eq(order.iter().copied())).cloned());
+        let stats = self
+            .provider
+            .build(champion, lane, None)
+            .await
+            .ok()
+            .and_then(|b| arr(&b.json["skillOptions"]).iter().find(|o| arr(&o["order"]).iter().filter_map(Value::as_i64).eq(order.iter().copied())).cloned());
         Ok(json!({ "order": order, "levels": levels, "source": if games > 0 { "pros" } else { "derived" }, "games": games, "stats": stats }))
     }
 
