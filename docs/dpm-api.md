@@ -1,6 +1,7 @@
 # dpm.lol API map (captured 19.12.2026, site build of that day, desktop app 1.10.0)
 
-Base: `https://dpm.lol` (same origin as the site). Behind Cloudflare: plain HTTP gets 403, a real Chromium page passes.
+Base: `https://dpm.lol` (same origin as the site). Behind Cloudflare: plain HTTP gets 403, a real Chromium page passes
+(Brave, Electron and a hidden WebView2 all did).
 All calls below are `GET`, JSON. "free" = answered without login on 19.12.2026.
 
 ## Players

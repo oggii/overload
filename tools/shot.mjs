@@ -1,4 +1,4 @@
-// Dev helper: drive the running app (started with --remote-debugging-port=9355) and take screenshots.
+// Dev helper: drive the running app (started with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9355, see tools/dev-mock.sh) and take screenshots.
 // node tools/shot.mjs <name> [--nav <label>] [--eval <js>] [--wait ms] [--mock n] [--up]
 // --up uploads the PNG to the receiver on oggi (Tailscale) so the agent can look at it.
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ const name = args[0];
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const PORT = +(process.env.CDP_PORT || 9355);
 const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-const tgt = list.find((t) => t.type === 'page' && /index\.html|localhost:5188/.test(t.url));
+const tgt = list.find((t) => t.type === 'page' && /index\.html|localhost:5188|tauri.localhost/.test(t.url));
 if (!tgt) { console.log('app window not found:', list.map((t) => t.url).join(' | ')); process.exit(1); }
 const ws = new WebSocket(tgt.webSocketDebuggerUrl);
 let id = 0; const wait = new Map(); const logs = [];

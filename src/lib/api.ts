@@ -12,7 +12,7 @@ export async function call<T = any>(name: string, args?: unknown): Promise<T> {
   return r.data as T;
 }
 
-/** Subscribe to a main-process event for the life of the component. */
+/** Subscribe to an event from the Rust side for the life of the component. */
 export function useEvent(name: string, handler: (payload: any) => void) {
   const ref = useRef(handler);
   ref.current = handler;
@@ -41,7 +41,7 @@ export function useCall<T = any>(name: string | null, args?: unknown, key: unkno
 // ---------- app-wide state ----------
 export interface Settings {
   accounts: { gameName: string; tagLine: string; platform: string; main?: boolean; detected?: boolean }[];
-  activeAccount: string; autoDetectAccount: boolean; tier: string; displayId: number | null; alwaysOnTop: boolean; followGameflow: boolean;
+  activeAccount: string; autoDetectAccount: boolean; tier: string; displayId: string | null; alwaysOnTop: boolean; followGameflow: boolean;
   autoImportRunes: boolean; autoImportSpells: boolean; autoItemSet: boolean; flashKey: 'D' | 'F'; autoAccept: boolean; mains: string[]; chfPer1000Rp: number; notes: Record<string, Record<string, string>>;
 }
 export interface Status {

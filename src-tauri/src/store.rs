@@ -74,7 +74,11 @@ impl Store {
     }
     pub fn tier(&self) -> String {
         let t = self.str("tier");
-        if t.is_empty() { "platinum_plus".into() } else { t }
+        if t.is_empty() {
+            "platinum_plus".into()
+        } else {
+            t
+        }
     }
     pub fn mains(&self) -> Vec<String> {
         self.get("mains").as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()

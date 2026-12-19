@@ -59,9 +59,14 @@ body {
 .font-display { font-family: var(--font-display); font-variation-settings: 'wdth' 86; letter-spacing: -0.012em; }
 .kicker { font-size: 10.5px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--color-dim); }
 
-/* title bar drag region (the window has no native frame) */
-.drag { -webkit-app-region: drag; }
-.no-drag { -webkit-app-region: no-drag; }
+/* title bar drag strips (the window has no native frame): dragging is wired in src/lib/host.ts */
+.drag { user-select: none; }
+
+/* window buttons, top right */
+.win-btn { display: grid; place-items: center; width: 46px; height: 38px; color: var(--color-ash); }
+.win-btn:hover { background: var(--color-ink-high); color: var(--color-bone); }
+.win-btn.close:hover { background: oklch(0.58 0.2 22); color: var(--color-bone); }
+.win-btn svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* scrollbars */
 *::-webkit-scrollbar { width: 10px; height: 10px; }

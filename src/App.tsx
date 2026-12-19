@@ -1,3 +1,4 @@
+import { windowControls } from './lib/host';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Activity, BarChart3, BookOpen, Crosshair, Eye, Gem, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
 import { call, Ctx, useEvent, type AppCtx, type Settings, type StaticData, type Status } from './lib/api';
@@ -104,7 +105,7 @@ export default function App() {
 
         {/* main column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="drag flex h-[38px] shrink-0 items-center gap-3 border-b hair bg-ink-deep pl-4 pr-[150px]">
+          <header className="drag flex h-[38px] shrink-0 items-center gap-3 border-b hair bg-ink-deep pl-4">
             <div className="no-drag flex items-center gap-2">
               <select className="input !h-7 max-w-[240px] font-semibold" value={settings.autoDetectAccount && status.lcu.summoner ? '__auto' : status.activeRiotId}
                 onChange={(e) => (e.target.value === '__auto' ? ctx.setSettings({ autoDetectAccount: true }) : ctx.setSettings({ autoDetectAccount: false, activeAccount: e.target.value }))} aria-label="Account">
@@ -122,6 +123,11 @@ export default function App() {
                 </select>
               </div>
             )}
+            <div className="no-drag flex self-stretch">
+              <button className="win-btn" onClick={windowControls.minimize} aria-label="Minimize" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg></button>
+              <button className="win-btn" onClick={windowControls.toggleMaximize} aria-label="Maximize or restore" title="Maximize or restore"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" /></svg></button>
+              <button className="win-btn close" onClick={windowControls.close} aria-label="Close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg></button>
+            </div>
           </header>
           <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
             <PageBoundary key={page + JSON.stringify(params) + status.activeRiotId}><Page /></PageBoundary>

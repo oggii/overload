@@ -1,0 +1,906 @@
+//! App services: everything the UI asks for. Glues the stats provider, the League client and the store.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+
+use crate::draft::{assign_lanes, ban_suggestions, logit, norm_lane, score_candidate, shrink, team_win_probability, Candidate, Lane, LaneGuess, Member, Personal, LANES};
+use crate::lcu::Client;
+use crate::provider::{Build, Provider};
+use crate::static_data::StaticData;
+use crate::store::Store;
+use crate::util::{log, truthy, Fail, Res};
+
+fn spectator_host(platform: &str) -> Option<String> {
+    matches!(platform, "BR1" | "EUN1" | "EUW1" | "JP1" | "KR" | "LA1" | "LA2" | "NA1" | "OC1" | "TR1" | "RU")
+        .then(|| format!("spectator.{}.lol.pvp.net:8080", platform.to_lowercase()))
+}
+fn region(platform: &str) -> &str {
+    match platform {
+        "BR1" => "BR",
+        "EUN1" => "EUNE",
+        "EUW1" => "EUW",
+        "JP1" => "JP",
+        "LA1" => "LAN",
+        "LA2" => "LAS",
+        "NA1" => "NA",
+        "OC1" => "OCE",
+        "TR1" => "TR",
+        other => other,
+    }
+}
+/// RP by rarity, only used when the store has no price for a skin.
+fn rarity_rp(rarity: &str) -> i64 {
+    match rarity {
+        "kEpic" => 1350,
+        "kLegendary" => 1820,
+        "kUltimate" => 3250,
+        "kNoRarity" => 975,
+        _ => 0,
+    }
+}
+
+fn arr(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+fn s(v: &Value) -> &str {
+    v.as_str().unwrap_or("")
+}
+fn f(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite())
+}
+fn mean(xs: &[f64]) -> Option<f64> {
+    (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64)
+}
+fn riot_id_of(a: &Value) -> String {
+    format!("{}#{}", s(&a["gameName"]), s(&a["tagLine"]))
+}
+fn obj(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => Map::new(),
+    }
+}
+
+/// "name#tag" → (name, tag). The tag is what follows the LAST '#'.
+pub fn parse_riot_id(id: &str) -> Option<(String, String)> {
+    let i = id.rfind('#').filter(|i| *i > 0)?;
+    Some((id[..i].trim().to_string(), id[i + 1..].trim().to_string()))
+}
+
+/// One row of the match history, from DPM's match with the player's participant.
+pub fn shape_match_row(m: &Value, puuid: &str) -> Value {
+    let ps = arr(&m["participants"]);
+    let me = ps.iter().find(|x| x["puuid"] == puuid).or(ps.first()).unwrap_or(&Value::Null);
+    json!({
+        "id": format!("{}_{}", s(&m["platformId"]), m["gameId"]), "gameId": m["gameId"], "platform": m["platformId"], "queue": m["queueId"], "start": m["gameCreation"], "duration": m["gameDuration"],
+        "win": truthy(&me["win"]), "remake": m["gameDuration"].as_f64().unwrap_or(0.0) < 300.0, "champion": me["championName"], "lane": if truthy(&me["lane"]) { me["lane"].clone() } else { Value::Null },
+        "opponent": if truthy(&me["opponentChampionName"]) { me["opponentChampionName"].clone() } else { Value::Null },
+        "kills": me["kills"], "deaths": me["deaths"], "assists": me["assists"], "kp": me["killParticipation"],
+        "cs": me["totalMinionsKilled"].as_i64().unwrap_or(0) + me["neutralMinionsKilled"].as_i64().unwrap_or(0), "csm": me["csm"],
+        "score": me["dpmScore"], "scoreRank": me["dpmScoreRank"], "items": arr(&me["itemIds"]), "spells": [me["summoner1Id"], me["summoner2Id"]], "keystone": me["primaryRuneId"], "subStyle": me["secondaryRuneId"],
+        "cs15": me["csDiffAt15"], "gold15": me["goldDiffAt15"], "xp15": me["xpDiffAt15"], "lp": me["lp"], "tier": me["tier"], "division": me["rank"], "leaguePoints": me["leaguePoints"],
+        "dpm": me["damagePerMinute"], "gpm": me["goldPerMinute"], "vision": me["visionScorePerMinute"], "soloKills": me["soloKills"], "level": me["champLevel"],
+    })
+}
+
+type Picked = (String, Lane, f64, Option<Arc<Build>>);
+fn members(v: &[Picked]) -> Vec<Member<'_>> {
+    v.iter().map(|(key, lane, wr, b)| Member { key, lane: Some(lane), wr: Some(*wr), build: b.as_ref().map(|b| &b.m) }).collect()
+}
+
+/// One line of the Lens table: my average against the champion's benchmark.
+fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit: &str, digits: u8, scale: Option<f64>) -> Option<Value> {
+    let mine = mine?;
+    let rel = bench.map(|b| (if higher { 1.0 } else { -1.0 }) * ((mine - b) / scale.unwrap_or(if b.abs() > 0.0 { b.abs() } else { 1.0 })));
+    Some(
+        json!({ "label": label, "mine": mine, "bench": bench, "delta": bench.map(|b| mine - b), "better": bench.map(|b| if higher { mine >= b } else { mine <= b }), "rel": rel, "unit": unit, "digits": digits }),
+    )
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Seat {
+    cell_id: i64,
+    champion_id: i64,
+    key: Option<String>,
+    locked: bool,
+    intent: bool,
+    lane: Option<Lane>,
+    is_me: bool,
+    spells: [Value; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lane_guessed: Option<bool>,
+}
+
+pub struct Services {
+    pub provider: Arc<Provider>,
+    pub lcu: Client,
+    pub store: Arc<Store>,
+    pub sd: Arc<StaticData>,
+    /// Bumped for every new champ-select state: a running draft computation stops when it is outdated.
+    pub draft_gen: AtomicU64,
+    client_summoner: Mutex<Option<(String, String)>>,
+    http: reqwest::Client,
+}
+
+impl Services {
+    pub fn new(provider: Arc<Provider>, lcu: Client, store: Arc<Store>, sd: Arc<StaticData>) -> Self {
+        let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().unwrap_or_default();
+        Self { provider, lcu, store, sd, draft_gen: AtomicU64::new(0), client_summoner: Mutex::new(None), http }
+    }
+
+    // ---------- accounts ----------
+    pub fn active_riot_id(&self) -> String {
+        if self.store.flag("autoDetectAccount") {
+            if let Some((name, tag)) = self.client_summoner.lock().unwrap().as_ref() {
+                return format!("{name}#{tag}");
+            }
+        }
+        let active = self.store.str("activeAccount");
+        if !active.is_empty() {
+            active
+        } else {
+            riot_id_of(&self.store.get("accounts")[0])
+        }
+    }
+    fn riot_id_or_active(&self, args: &Value) -> String {
+        args["riotId"].as_str().filter(|x| !x.is_empty()).map(String::from).unwrap_or_else(|| self.active_riot_id())
+    }
+    pub async fn account(&self, riot_id: &str) -> Res<Value> {
+        let (name, tag) = parse_riot_id(riot_id).ok_or_else(|| Fail::new(format!("\"{riot_id}\" is not a Riot ID (name#tag)")))?;
+        self.provider.account(&name, &tag).await
+    }
+
+    /// Called when the client connects or a summoner logs in: remembers the account and adds it to the list.
+    pub fn on_client_summoner(&self, summoner: Option<&Value>) {
+        let who = summoner.filter(|x| truthy(&x["gameName"])).map(|x| (s(&x["gameName"]).to_string(), s(&x["tagLine"]).to_string()));
+        *self.client_summoner.lock().unwrap() = who.clone();
+        let Some((name, tag)) = who else { return };
+        let id = format!("{name}#{tag}").to_lowercase();
+        let mut accounts = self.store.get("accounts").as_array().cloned().unwrap_or_default();
+        if !accounts.iter().any(|a| riot_id_of(a).to_lowercase() == id) {
+            accounts.push(json!({ "gameName": name, "tagLine": tag, "platform": "EUW1", "detected": true }));
+            self.store.set(&json!({ "accounts": accounts }));
+        }
+    }
+
+    // ---------- profile ----------
+    pub async fn profile(&self, args: &Value) -> Res<Value> {
+        let account = self.account(&self.riot_id_or_active(args)).await?;
+        let p = s(&account["puuid"]).to_string();
+        let soft = |r: Res<Value>, fallback: Value| {
+            r.unwrap_or_else(|e| {
+                log(format!("[profile] part failed: {e}"));
+                fallback
+            })
+        };
+        let (matches, rank_history, champions, roles, recent, played_with) = tokio::join!(
+            self.provider.matches(&p, 1),
+            self.provider.rank_history(&p),
+            self.provider.champions(&p),
+            self.provider.role_stats(&p),
+            self.provider.recent(&p),
+            self.provider.played_with(&p)
+        );
+        let matches = soft(matches, json!({ "matches": [], "totalCount": 0 }));
+        let rows: Vec<Value> = arr(&matches["matches"]).iter().map(|m| shape_match_row(m, &p)).collect();
+        Ok(json!({
+            "matches": rows, "totalMatches": matches["totalCount"].as_i64().unwrap_or(0),
+            "rankHistory": soft(rank_history, Value::Null), "champions": soft(champions, json!([])), "roles": soft(roles, json!([])), "recent": soft(recent, Value::Null), "playedWith": soft(played_with, json!([])),
+            "lpSamples": self.store.lp_samples(&riot_id_of(&account)), "account": account,
+        }))
+    }
+    pub async fn matches(&self, args: &Value) -> Res<Value> {
+        let a = self.account(&self.riot_id_or_active(args)).await?;
+        let puuid = s(&a["puuid"]);
+        let r = self.provider.matches(puuid, args["page"].as_u64().unwrap_or(1).max(1)).await?;
+        let rows: Vec<Value> = arr(&r["matches"]).iter().map(|m| shape_match_row(m, puuid)).collect();
+        Ok(json!({ "matches": rows, "total": r["totalCount"].as_i64().unwrap_or(0) }))
+    }
+    pub async fn refresh(&self, riot_id: &str) -> Res<Value> {
+        let a = self.account(riot_id).await?;
+        let r = self.provider.update(s(&a["puuid"])).await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        Ok(r)
+    }
+
+    /// Full match with the ten players, grouped by team, plus my benchmark for the post-game page.
+    pub async fn match_detail(&self, args: &Value) -> Res<Value> {
+        let a = self.account(&self.riot_id_or_active(args)).await?;
+        let puuid = s(&a["puuid"]);
+        let match_id = s(&args["id"]);
+        let m = self.provider.match_detail(puuid, match_id).await?;
+        let ps: Vec<Value> = arr(&m["participants"])
+            .iter()
+            .map(|x| {
+                json!({
+                    "puuid": x["puuid"], "name": x["gameName"], "tag": x["tagLine"], "team": x["teamId"], "win": truthy(&x["win"]), "champion": x["championName"], "lane": x["lane"], "level": x["champLevel"],
+                    "kills": x["kills"], "deaths": x["deaths"], "assists": x["assists"], "kp": x["killParticipation"],
+                    "cs": x["totalMinionsKilled"].as_i64().unwrap_or(0) + x["neutralMinionsKilled"].as_i64().unwrap_or(0), "csm": x["csm"],
+                    "gold": x["goldEarned"], "damage": x["totalDamageDealtToChampions"], "taken": x["totalDamageTaken"], "dpm": x["damagePerMinute"], "gpm": x["goldPerMinute"], "vision": x["visionScorePerMinute"],
+                    "score": x["dpmScore"], "scoreRank": x["dpmScoreRank"], "scoreDetails": x["dpmScoreDetails"], "items": arr(&x["itemIds"]), "spells": [x["summoner1Id"], x["summoner2Id"]],
+                    "runes": { "primary": [x["primaryRuneId"], x["primaryRuneId2"], x["primaryRuneId3"], x["primaryRuneId4"]], "secondary": [x["secondaryRuneId2"], x["secondaryRuneId3"]], "subStyle": x["secondaryRuneId"], "shards": [x["perksStat1"], x["perksStat2"], x["perksStat3"]] },
+                    "cs15": x["csDiffAt15"], "gold15": x["goldDiffAt15"], "xp15": x["xpDiffAt15"], "firstTo2": x["isFirstToHitLevel2"], "soloKills": x["soloKills"], "plates": x["turretPlatesTaken"], "objDamage": x["damageDealtToObjectives"],
+                    "tier": x["tier"], "division": x["rank"], "leaguePoints": x["leaguePoints"], "lp": x["lp"], "role": x["role"], "proName": x["displayName"], "proTeam": x["team"],
+                    "itemActions": arr(&x["itemActions"]), "skillOrder": arr(&x["skillLevelUps"]), "isMe": x["puuid"] == puuid, "opponent": x["opponentChampionName"],
+                    "pings": { "missing": x["enemyMissingPings"], "omw": x["onMyWayPings"], "assist": x["assistMePings"], "vision": x["enemyVisionPings"], "push": x["pushPings"] },
+                    "casts": [x["spell1Casts"], x["spell2Casts"], x["spell3Casts"], x["spell4Casts"]], "controlWards": x["controlWardsPlaced"], "damageShare": x["teamDamagePercentage"],
+                })
+            })
+            .collect();
+        let me = ps.iter().find(|p| p["isMe"] == true).cloned();
+        let mut benchmark = Value::Null;
+        if let Some(me) = me.as_ref().filter(|me| truthy(&me["lane"]) && truthy(&me["champion"])) {
+            if let Ok(b) = self.provider.build(s(&me["champion"]), s(&me["lane"]), None).await {
+                let matchup = b.m.enemy.get(b.lane).and_then(|t| t.get(s(&me["opponent"])));
+                benchmark = json!({ "stats": b.json["stats"], "diffs": b.json["diffs"], "baseWr": b.base_wr(), "tier": b.json["tier"], "matchup": matchup });
+            }
+        }
+        let teams: Vec<Value> = [100, 200]
+            .iter()
+            .map(|id| {
+                let players: Vec<&Value> = ps.iter().filter(|p| p["team"] == *id).collect();
+                json!({ "id": id, "win": players.first().map(|p| p["win"] == true).unwrap_or(false), "players": players })
+            })
+            .collect();
+        Ok(
+            json!({ "id": match_id, "queue": m["queueId"], "start": m["gameCreation"], "duration": m["gameDuration"], "bans": arr(&m["bans"]), "teams": teams, "me": me, "benchmark": benchmark }),
+        )
+    }
+
+    // ---------- tier list / builds ----------
+    pub async fn tierlist(&self, args: &Value) -> Res<Value> {
+        let tl = self.provider.tierlist(args["tier"].as_str().filter(|t| !t.is_empty())).await?;
+        let lane = args["lane"].as_str().and_then(norm_lane);
+        let mut rows: Vec<_> = tl.rows.iter().filter(|r| r.lane_share >= 8.0 && r.pickrate >= 0.3 && lane.map(|l| r.lane == l).unwrap_or(true)).collect();
+        rows.sort_by(|a, b| b.score.unwrap_or(f64::MIN).total_cmp(&a.score.unwrap_or(f64::MIN)));
+        Ok(json!({ "tier": tl.tier, "patch": tl.patch, "total": tl.total, "rows": rows }))
+    }
+
+    pub async fn build(&self, args: &Value) -> Res<Value> {
+        let tier = args["tier"].as_str().filter(|t| !t.is_empty());
+        let champion = s(&args["champion"]);
+        let tl = self.provider.tierlist(tier).await?;
+        let sd = self.sd.load().await?;
+        let c = sd.champ_by_key(champion).ok_or_else(|| Fail::new(format!("Unknown champion \"{champion}\"")))?;
+        let key = tl.key_of(c.id).unwrap_or(&c.key).to_string();
+        let lane = args["lane"].as_str().and_then(norm_lane).or_else(|| tl.main_lane(&key)).unwrap_or("MIDDLE");
+        let b = self.provider.build(&key, lane, tier).await?;
+        let list = |rows: Option<&HashMap<String, crate::draft::Row>>| -> Vec<(String, crate::draft::Row)> {
+            let mut v: Vec<_> = rows.into_iter().flatten().filter(|(_, r)| r.n >= 80.0).map(|(k, r)| (k.clone(), *r)).collect();
+            v.sort_by(|a, b| a.0.cmp(&b.0));
+            v
+        };
+        let row_json = |(k, r): &(String, crate::draft::Row)| {
+            let mut o = json!({ "key": k });
+            o.as_object_mut().unwrap().extend(obj(serde_json::to_value(r).unwrap_or_default()));
+            o
+        };
+        // rank matchups by the sample-adjusted effect so 100-game oddities do not lead the list
+        let adj = |r: &crate::draft::Row| shrink(logit(r.wr) - logit(b.base_wr()), r.n, 250.0);
+        let mut same_lane = list(b.m.enemy.get(lane));
+        same_lane.sort_by(|x, y| adj(&y.1).total_cmp(&adj(&x.1)));
+        let best: Vec<Value> = same_lane.iter().take(8).map(row_json).collect();
+        let worst: Vec<Value> = same_lane.iter().rev().take(8).map(row_json).collect();
+        let lanes: Vec<Lane> = LANES.iter().copied().filter(|l| tl.lane_share(&key, l) >= 8.0).collect();
+        let synergies: Map<String, Value> = LANES
+            .iter()
+            .filter(|l| **l != lane)
+            .map(|l| {
+                let mut v = list(b.m.ally.get(*l));
+                v.sort_by(|x, y| y.1.wr.total_cmp(&x.1.wr));
+                (l.to_string(), json!(v.iter().take(5).map(row_json).collect::<Vec<_>>()))
+            })
+            .collect();
+        let mut out = obj(b.json.clone());
+        out.extend(obj(json!({ "championId": c.id, "name": c.name, "lanes": lanes, "best": best, "worst": worst, "synergies": synergies })));
+        Ok(Value::Object(out))
+    }
+
+    // ---------- draft ----------
+    async fn cached_build(&self, cache: &mut HashMap<String, Option<Arc<Build>>>, key: &str, lane: &str) -> Option<Arc<Build>> {
+        let k = format!("{key}|{lane}");
+        if !cache.contains_key(&k) {
+            let b = self.provider.build(key, lane, None).await.map_err(|e| log(format!("[draft] build failed {key} {lane}: {e}"))).ok();
+            cache.insert(k.clone(), b);
+        }
+        cache[&k].clone()
+    }
+
+    /// Reads a champ-select session into teams with lanes, then scores candidates. Emits progressively
+    /// through `emit`; returns the final state, or None when a newer session took over.
+    pub async fn compute_draft(&self, session: &Value, emit: &(dyn Fn(Value) + Send + Sync)) -> Res<Option<Value>> {
+        let gen = self.draft_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let current = || self.draft_gen.load(Ordering::SeqCst) == gen;
+        let sd = self.sd.load().await?;
+        let tl = self.provider.tierlist(None).await?;
+        let key_of = |id: i64| -> Option<String> {
+            if id == 0 {
+                None
+            } else {
+                tl.key_of(id).map(String::from).or_else(|| sd.champ_by_id(id).map(|c| c.key.clone()))
+            }
+        };
+        let local = session["localPlayerCellId"].as_i64();
+        let actions: Vec<&Value> = arr(&session["actions"]).iter().flat_map(arr).collect();
+        let pick_done = |cell: i64| actions.iter().any(|a| a["type"] == "pick" && a["actorCellId"] == cell && a["completed"] == true);
+        let side = |team: &Value, mine: bool| -> Vec<Seat> {
+            arr(team)
+                .iter()
+                .map(|p| {
+                    let champ = p["championId"].as_i64().unwrap_or(0);
+                    let intent = p["championPickIntent"].as_i64().unwrap_or(0);
+                    let shown = if champ != 0 { champ } else { intent };
+                    let cell = p["cellId"].as_i64().unwrap_or(-1);
+                    Seat {
+                        cell_id: cell,
+                        champion_id: shown,
+                        key: key_of(shown),
+                        locked: champ != 0 && pick_done(cell),
+                        intent: champ == 0 && intent != 0,
+                        lane: norm_lane(s(&p["assignedPosition"])),
+                        is_me: mine && Some(cell) == local,
+                        spells: [p["spell1Id"].clone(), p["spell2Id"].clone()],
+                        lane_guessed: None,
+                    }
+                })
+                .collect()
+        };
+        let mut my = side(&session["myTeam"], true);
+        let mut their = side(&session["theirTeam"], false);
+        let lane_of = |list: &[Seat]| -> HashMap<i64, LaneGuess> {
+            let keyed: Vec<&Seat> = list.iter().filter(|c| c.key.is_some()).collect();
+            let input: Vec<(&str, Option<Lane>)> = keyed.iter().map(|c| (c.key.as_deref().unwrap_or(""), c.lane)).collect();
+            keyed.iter().map(|c| c.cell_id).zip(assign_lanes(&input, |k| tl.lane_pick(k))).collect()
+        };
+        let guess = lane_of(&their);
+        for c in their.iter_mut() {
+            let g = guess.get(&c.cell_id);
+            c.lane = g.and_then(|g| g.lane).or(c.lane);
+            c.lane_guessed = Some(g.is_some_and(|g| g.guessed));
+        }
+        if my.iter().any(|c| c.key.is_some() && c.lane.is_none()) {
+            let guess = lane_of(&my);
+            for c in my.iter_mut() {
+                c.lane = c.lane.or_else(|| guess.get(&c.cell_id).and_then(|g| g.lane));
+            }
+        }
+        let me = my.iter().find(|c| c.is_me).cloned();
+        let ban_list = |v: &Value| -> Vec<i64> { arr(v).iter().filter_map(Value::as_i64).filter(|id| *id != 0).collect() };
+        let (my_bans, their_bans) = (ban_list(&session["bans"]["myTeamBans"]), ban_list(&session["bans"]["theirTeamBans"]));
+        let mut banned_all: Vec<i64> = Vec::new();
+        for id in my_bans
+            .iter()
+            .chain(&their_bans)
+            .copied()
+            .chain(actions.iter().filter(|a| a["type"] == "ban" && a["completed"] == true).filter_map(|a| a["championId"].as_i64()).filter(|id| *id != 0))
+        {
+            if !banned_all.contains(&id) {
+                banned_all.push(id);
+            }
+        }
+        let banned: HashSet<i64> = banned_all.iter().copied().collect();
+        let taken: HashSet<i64> = my.iter().chain(&their).filter(|c| c.champion_id != 0 && !c.is_me).map(|c| c.champion_id).collect();
+        let mine_now = |a: &&&Value| a["actorCellId"].as_i64() == local && a["isInProgress"] == true && a["completed"] != true;
+        let my_action = actions.iter().find(mine_now).map(|a| a["type"].clone());
+        let base = obj(json!({
+            "gen": gen, "phase": s(&session["timer"]["phase"]), "timeLeft": session["timer"]["adjustedTimeLeftInPhase"], "myTurn": my_action.is_some(), "myAction": my_action, "me": me, "my": my, "their": their,
+            "bans": { "my": my_bans, "their": their_bans, "all": banned_all },
+            "lane": me.as_ref().and_then(|m| m.lane), "tier": tl.tier, "patch": tl.patch, "candidates": [], "winProbability": null, "banIdeas": [], "build": null, "loading": true,
+        }));
+        let with = |extra: Value| {
+            let mut m = base.clone();
+            m.extend(obj(extra));
+            Value::Object(m)
+        };
+        emit(Value::Object(base.clone()));
+        let Some(me) = me else { return Ok(None) };
+
+        let account = self.account(&self.active_riot_id()).await.ok();
+        let personal_list: Vec<Value> = match &account {
+            Some(a) => self.provider.champions(s(&a["puuid"])).await.ok().and_then(|v| v.as_array().cloned()).unwrap_or_default(),
+            None => Vec::new(),
+        };
+        let personal: HashMap<String, Personal> = personal_list
+            .iter()
+            .map(|c| (s(&c["championName"]).to_lowercase(), Personal { games: c["gamesPlayed"].as_f64().unwrap_or(0.0), wins: c["win"].as_f64().unwrap_or(0.0) }))
+            .collect();
+        let mains: Vec<String> = self.store.mains();
+        let is_main = |key: &str| mains.iter().any(|m| m.eq_ignore_ascii_case(key));
+        let lane: Lane = me.lane.or_else(|| me.key.as_deref().and_then(|k| tl.main_lane(k))).unwrap_or("MIDDLE");
+
+        // candidate pool: my hover + mains + my most played + the tier list's best for this lane
+        let mut pool: Vec<(String, i64)> = Vec::new();
+        let mut add = |key: &str| -> bool {
+            let row = tl.get(key, lane);
+            let Some(id) = row.map(|r| r.id).or_else(|| sd.champ_by_key(key).map(|c| c.id)).filter(|id| *id != 0) else { return false };
+            if banned.contains(&id) || taken.contains(&id) || pool.iter().any(|(k, _)| k.eq_ignore_ascii_case(key)) {
+                return false;
+            }
+            pool.push((row.map(|r| r.key.clone()).unwrap_or_else(|| key.to_string()), id));
+            true
+        };
+        if let Some(k) = &me.key {
+            add(k);
+        }
+        for m in &mains {
+            add(m);
+        }
+        let mut most_played: Vec<&Value> = personal_list.iter().collect();
+        most_played.sort_by(|a, b| b["gamesPlayed"].as_f64().unwrap_or(0.0).total_cmp(&a["gamesPlayed"].as_f64().unwrap_or(0.0)));
+        for c in most_played.iter().take(8) {
+            let name = s(&c["championName"]);
+            if tl.lane_share(name, lane) >= 5.0 || is_main(name) {
+                add(name);
+            }
+        }
+        let mut lane_rows: Vec<_> = tl.rows.iter().filter(|r| r.lane == lane && r.lane_share >= 15.0 && r.pickrate >= 0.8).collect();
+        lane_rows.sort_by(|a, b| b.score.unwrap_or(f64::MIN).total_cmp(&a.score.unwrap_or(f64::MIN)));
+        let mut from_tier = 0;
+        for r in lane_rows {
+            if from_tier >= 10 {
+                break;
+            }
+            if add(&r.key) {
+                from_tier += 1;
+            }
+        }
+
+        let pairs =
+            |list: &[Seat], skip_me: bool| -> Vec<(String, Lane)> { list.iter().filter(|c| !(skip_me && c.is_me)).filter_map(|c| Some((c.key.clone()?, c.lane?))).collect() };
+        let allies = pairs(&my, true);
+        let enemies = pairs(&their, false);
+        let mut builds: HashMap<String, Option<Arc<Build>>> = HashMap::new();
+
+        let mut candidates: Vec<Value> = Vec::new();
+        for (key, id) in &pool {
+            if !current() {
+                return Ok(None); // a newer session arrived
+            }
+            let Some(b) = self.cached_build(&mut builds, key, lane).await else { continue };
+            let row = tl.get(key, lane);
+            let scored = score_candidate(Candidate {
+                key,
+                lane,
+                build: &b.m,
+                wr: row.and_then(|r| r.winrate),
+                allies: &allies,
+                enemies: &enemies,
+                personal: personal.get(&key.to_lowercase()).copied(),
+                is_main: is_main(key),
+            });
+            let mut c = obj(serde_json::to_value(&scored).unwrap_or_default());
+            c.extend(obj(json!({ "id": id, "letter": row.map(|r| r.tier).unwrap_or("?"), "pickrate": row.map(|r| r.pickrate), "isMain": is_main(key), "current": me.key.as_deref().is_some_and(|k| k.eq_ignore_ascii_case(key)) })));
+            candidates.push(Value::Object(c));
+            candidates.sort_by(|x, y| y["total"].as_f64().unwrap_or(0.0).total_cmp(&x["total"].as_f64().unwrap_or(0.0)));
+            emit(with(json!({ "candidates": candidates })));
+        }
+
+        // my champion's build + ban ideas
+        let mut build = Value::Null;
+        let mut ban_ideas: Vec<Value> = Vec::new();
+        let focus = me.key.clone().or_else(|| candidates.first().map(|c| s(&c["key"]).to_string()));
+        if let Some(focus) = focus {
+            if let Some(b) = self.cached_build(&mut builds, &focus, lane).await {
+                let opp = enemies.iter().find(|e| e.1 == lane);
+                let j = &b.json;
+                build = json!({ "key": b.key, "lane": lane, "runes": j["runes"], "spells": j["spells"], "skills": j["skills"], "startItems": j["startItems"], "boots": j["boots"], "core": j["core"], "baseWr": b.base_wr(), "games": j["games"], "stats": j["stats"],
+                    "matchup": opp.map(|o| b.matchup_json(lane, &o.0)), "forIntent": !me.locked });
+                ban_ideas = ban_suggestions(&b.m, lane, |k| tl.get(k, lane).map(|r| (r.pickrate, r.banrate)), 5)
+                    .into_iter()
+                    .filter_map(|r| {
+                        let id = tl.get(&r.key, lane).map(|t| t.id).filter(|id| *id != 0 && !banned.contains(id))?;
+                        let mut o = obj(serde_json::to_value(&r).unwrap_or_default());
+                        o.insert("id".into(), json!(id));
+                        Some(Value::Object(o))
+                    })
+                    .collect();
+            }
+        }
+        if !current() {
+            return Ok(None);
+        }
+        emit(with(json!({ "candidates": candidates, "build": build, "banIdeas": ban_ideas })));
+
+        // team win probability, with whatever is picked so far
+        let mut sides: [Vec<Picked>; 2] = [Vec::new(), Vec::new()];
+        for (i, list) in [&my, &their].into_iter().enumerate() {
+            for c in list.iter() {
+                let (Some(key), Some(l)) = (c.key.as_deref(), c.lane) else { continue };
+                let b = self.cached_build(&mut builds, key, l).await;
+                let wr = tl.get(key, l).and_then(|r| r.winrate).or_else(|| b.as_ref().map(|b| b.base_wr())).unwrap_or(0.5);
+                sides[i].push((key.to_string(), l, wr, b));
+            }
+        }
+        if !current() {
+            return Ok(None);
+        }
+        let (my_t, their_t) = (members(&sides[0]), members(&sides[1]));
+        let wp = if !my_t.is_empty() && !their_t.is_empty() {
+            let wp = team_win_probability(&my_t, &their_t);
+            json!({ "p": wp.p, "parts": wp.parts, "pairs": wp.pairs.iter().take(8).collect::<Vec<_>>(), "picked": [my_t.len(), their_t.len()] })
+        } else {
+            Value::Null
+        };
+        let state = with(json!({ "candidates": candidates, "build": build, "banIdeas": ban_ideas, "loading": false, "winProbability": wp }));
+        emit(state.clone());
+        Ok(Some(state))
+    }
+
+    // ---------- one-click imports (the only writes into the client) ----------
+    pub async fn import_runes(&self, champion: &str, lane: &str) -> Res<Value> {
+        let b = self.provider.build(champion, lane, None).await?;
+        let runes = &b.json["runes"];
+        if !runes.is_object() {
+            return Err(Fail::new("No complete rune page in the data for this champion and lane"));
+        }
+        let sd = self.sd.load().await?;
+        let name = format!("Overload: {}", sd.champ_by_key(champion).map(|c| c.name.as_str()).unwrap_or(champion));
+        let pages = self.lcu.get("/lol-perks/v1/pages").await.and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        let editable = |p: &&Value| p["isEditable"] == true;
+        let mine = pages
+            .iter()
+            .filter(editable)
+            .find(|p| s(&p["name"]).starts_with("Overload"))
+            .or_else(|| pages.iter().filter(editable).find(|p| p["current"] == true))
+            .or_else(|| pages.iter().find(editable));
+        if let Some(p) = mine {
+            self.lcu.request("DELETE", &format!("/lol-perks/v1/pages/{}", p["id"]), None).await?;
+        }
+        let page = json!({ "name": name, "primaryStyleId": runes["primaryStyle"], "subStyleId": runes["subStyle"], "selectedPerkIds": runes["perks"], "current": true });
+        let r = self.lcu.request("POST", "/lol-perks/v1/pages", Some(page)).await?;
+        if r.status >= 300 {
+            return Err(Fail::new(format!("Client refused the rune page ({}): {}", r.status, s(&r.data["message"]))));
+        }
+        Ok(json!({ "ok": true, "name": name, "replaced": mine.map(|p| p["name"].clone()), "mock": self.lcu.is_mock() }))
+    }
+
+    pub async fn import_spells(&self, champion: &str, lane: &str) -> Res<Value> {
+        let b = self.provider.build(champion, lane, None).await?;
+        let (Some(mut a), Some(mut c)) = (b.json["spells"][0].as_i64(), b.json["spells"][1].as_i64()) else { return Err(Fail::new("No summoner spell data")) };
+        let flash_key = self.store.str("flashKey");
+        if (a == 4 && flash_key == "F") || (c == 4 && flash_key == "D") {
+            std::mem::swap(&mut a, &mut c);
+        }
+        let r = self.lcu.request("PATCH", "/lol-champ-select/v1/session/my-selection", Some(json!({ "spell1Id": a, "spell2Id": c }))).await?;
+        if r.status >= 300 {
+            return Err(Fail::new(format!("Client refused the spells ({})", r.status)));
+        }
+        Ok(json!({ "ok": true, "spells": [a, c], "mock": self.lcu.is_mock() }))
+    }
+
+    /// Item set file in the game's own folder (Config/Global/Recommended), the way the DPM app does it.
+    pub async fn write_item_set(&self, champion: &str, lane: &str) -> Res<Value> {
+        let b = self.provider.build(champion, lane, None).await?;
+        let sd = self.sd.load().await?;
+        let c = sd.champ_by_key(champion);
+        let block = |kind: &str, ids: Vec<i64>| {
+            let mut seen: Vec<i64> = Vec::new();
+            for id in ids.into_iter().filter(|id| *id != 0) {
+                if !seen.contains(&id) {
+                    seen.push(id);
+                }
+            }
+            json!({ "type": kind, "items": seen.iter().map(|id| json!({ "id": id.to_string(), "count": 1 })).collect::<Vec<_>>() })
+        };
+        let ids = |v: &Value| -> Vec<i64> { arr(v).iter().filter_map(Value::as_i64).collect() };
+        let core_json = &b.json["core"];
+        let mut core = ids(&core_json["3"][0]["itemIds"]);
+        if core.is_empty() {
+            core = ids(&core_json["2"][0]["itemIds"]);
+        }
+        let late: Vec<i64> = arr(&core_json["4"]).iter().chain(arr(&core_json["5"])).flat_map(|x| ids(&x["itemIds"])).filter(|id| !core.contains(id)).collect();
+        let mut late_block = block("Then", late);
+        if let Some(items) = late_block["items"].as_array_mut() {
+            items.truncate(8);
+        }
+        let mut core_and_boots = core.clone();
+        core_and_boots.extend(b.json["boots"].as_i64());
+        let blocks: Vec<Value> =
+            [block("Start", ids(&b.json["startItems"])), block("Core", core_and_boots), late_block].into_iter().filter(|x| !arr(&x["items"]).is_empty()).collect();
+        let set = json!({ "title": format!("Overload {} {} ({})", c.map(|c| c.name.as_str()).unwrap_or(champion), b.lane.to_lowercase(), s(&b.json["patch"])), "type": "custom", "map": "any", "mode": "any", "priority": true, "sortrank": 0,
+            "associatedChampions": c.map(|c| vec![c.id]).unwrap_or_default(), "associatedMaps": [11], "blocks": blocks });
+        if self.lcu.is_mock() {
+            return Ok(json!({ "ok": true, "mock": true, "set": set, "error": null }));
+        }
+        let Some(install_dir) = self.lcu.install_dir() else {
+            return Ok(json!({ "ok": false, "mock": false, "set": set, "error": "League install folder not found yet (start the client once)" }));
+        };
+        let dir = std::path::Path::new(&install_dir).join("Config").join("Global").join("Recommended");
+        std::fs::create_dir_all(&dir).map_err(|e| Fail::new(format!("Could not create {}: {e}", dir.display())))?;
+        let file = dir.join("!overload-0.json");
+        std::fs::write(&file, set.to_string()).map_err(|e| Fail::new(format!("Could not write {}: {e}", file.display())))?;
+        Ok(json!({ "ok": true, "file": file.display().to_string(), "set": set }))
+    }
+
+    // ---------- spectate ----------
+    pub async fn spectate_list(&self) -> Res<Value> {
+        let premium = match self.provider.popular_games().await {
+            Ok(v) => v,
+            Err(e) => json!({ "error": if e.status == Some(401) { "login".to_string() } else { e.message } }),
+        };
+        let mut out: Vec<Value> = Vec::new();
+        for platform in ["euw1", "kr"] {
+            for page in 1..=3 {
+                let Ok(r) = self.provider.pro_leaderboard(platform, page).await else { break };
+                let players = arr(&r["players"]);
+                if players.is_empty() {
+                    break;
+                }
+                for p in players {
+                    out.push(json!({ "puuid": p["puuid"], "name": if truthy(&p["displayName"]) { &p["displayName"] } else { &p["gameName"] }, "team": p["team"], "riotId": riot_id_of(p), "platform": p["platform"],
+                        "lane": if truthy(&p["lane"]["value"]) { p["lane"]["value"].clone() } else { Value::Null }, "champions": arr(&p["championIds"]), "lp": p["rank"]["leaguePoints"], "tier": p["rank"]["tier"],
+                        "position": p["leaderboardPosition"], "isLive": truthy(&p["isLive"]) }));
+                }
+                if players.len() < 50 {
+                    break;
+                }
+            }
+        }
+        let live: Vec<&Value> = out.iter().filter(|p| p["isLive"] == true).collect();
+        let top: Vec<&Value> = out.iter().filter(|p| p["isLive"] != true).take(24).collect();
+        Ok(json!({ "live": live, "all": out.len(), "top": top, "premium": premium }))
+    }
+
+    async fn spectator_get(&self, host: &str, path: &str) -> Res<Value> {
+        let res = self
+            .http
+            .get(format!("http://{host}/observer-mode/rest/consumer/{path}/token"))
+            .send()
+            .await
+            .map_err(|e| Fail::new(format!("Spectator server did not answer: {e}")))?;
+        res.json().await.map_err(|e| Fail::new(format!("Spectator server sent an unreadable answer: {e}")))
+    }
+    /// Same wait the DPM app does: the spectator stream starts a few minutes into the game.
+    async fn wait_for_stream(&self, host: &str, platform: &str, game_id: &str) -> Res<()> {
+        let id = format!("{platform}/{game_id}");
+        if truthy(&self.spectator_get(host, &format!("getGameMetaData/{id}/1")).await?["gameEnded"]) {
+            return Err(Fail::new("This game is already over"));
+        }
+        let deadline = Instant::now() + Duration::from_secs(240);
+        while Instant::now() < deadline {
+            let o = self.spectator_get(host, &format!("getLastChunkInfo/{id}/1")).await?;
+            if o["keyFrameId"].as_i64().unwrap_or(0) > 0 || o["chunkId"].as_i64().unwrap_or(0) > o["endStartupChunkId"].as_i64().unwrap_or(0) + 1 {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+        Err(Fail::new("The spectator server did not start streaming this game"))
+    }
+
+    pub async fn spectate(&self, args: &Value) -> Res<Value> {
+        let live = self.provider.live(s(&args["puuid"])).await.map_err(|e| if e.status == Some(404) { Fail::new("That player is not in a game any more") } else { e })?;
+        let first = |candidates: &[&Value]| candidates.iter().find(|v| !v.is_null()).map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string()));
+        let key = first(&[&live["encryptionKey"], &live["observers"]["encryptionKey"], &live["observer"]["encryptionKey"]]);
+        let game_id = first(&[&live["gameId"], &live["game"]["gameId"]]);
+        let platform = first(&[&live["platformId"], &live["platform"], &args["platform"]]).unwrap_or_else(|| "EUW1".into()).to_uppercase();
+        let (Some(key), Some(game_id)) = (key, game_id) else {
+            let keys: Vec<&str> = live.as_object().map(|m| m.keys().take(12).map(String::as_str).collect()).unwrap_or_default();
+            return Err(Fail::new(format!("The live-game data carries no spectator key (shape not mapped yet: {})", keys.join(", "))));
+        };
+        let host = spectator_host(&platform).ok_or_else(|| Fail::new(format!("No spectator server known for {platform}")))?;
+        if !self.lcu.connected() {
+            return Err(Fail::new("League client is not running. Open it and try again."));
+        }
+        if self.lcu.is_mock() {
+            return Ok(json!({ "ok": true, "mock": true, "gameId": game_id, "platform": platform }));
+        }
+        self.wait_for_stream(&host, &platform, &game_id).await?;
+        let me = self.lcu.get("/lol-summoner/v1/current-summoner").await.unwrap_or_default();
+        let creds = self.lcu.creds().ok_or_else(|| Fail::new("League client is not running. Open it and try again."))?;
+        let launch = json!([
+            format!("spectator {host} {key} {game_id} {platform}"),
+            format!("-Region={}", region(&platform)),
+            format!("-PlatformID={platform}"),
+            "-Product=LoL",
+            format!("-PlayerID={}", me["summonerId"].as_i64().unwrap_or(0)),
+            format!("-GameID={game_id}"),
+            "-PlayerNameMode=ALIAS",
+            format!("-RiotClientPort={}", creds.port),
+            format!("-RiotClientAuthToken={}", creds.password)
+        ]);
+        let r = self.lcu.request("POST", "/lol-gameflow/v1/watch/launch", Some(launch)).await?;
+        if r.status >= 300 {
+            return Err(Fail::new(format!("Client refused to launch the spectator ({}): {}", r.status, s(&r.data["message"]))));
+        }
+        Ok(json!({ "ok": true, "gameId": game_id, "platform": platform }))
+    }
+
+    // ---------- skin collection ----------
+    pub async fn collection(&self) -> Res<Value> {
+        if !self.lcu.connected() {
+            return Err(Fail::new("League client is not running. The skin list comes from your own client."));
+        }
+        let (inv, catalog, skins, sd) = tokio::join!(
+            self.lcu.get("/lol-inventory/v2/inventory/CHAMPION_SKIN"),
+            self.lcu.get("/lol-store/v1/catalog?inventoryType=%5B%22CHAMPION_SKIN%22%5D"),
+            self.sd.skins(),
+            self.sd.load()
+        );
+        let (skins, sd) = (skins?, sd?);
+        let inv = inv.and_then(|v| v.as_array().cloned()).ok_or_else(|| Fail::new("The client did not return the skin inventory (are you logged in?)"))?;
+        let price: HashMap<i64, i64> =
+            catalog.iter().flat_map(arr).filter_map(|c| Some((c["itemId"].as_i64()?, arr(&c["prices"]).iter().find(|p| p["currency"] == "RP")?["cost"].as_i64()?))).collect();
+        let mut rows: Vec<Value> = inv
+            .iter()
+            .filter(|i| i["ownershipType"] == "OWNED" || truthy(&i["owned"]))
+            .filter_map(|i| {
+                let id = i["itemId"].as_i64()?;
+                let sk = &skins[id.to_string()];
+                if sk["isBase"] == true {
+                    return None;
+                }
+                let rarity = sk["rarity"].as_str().filter(|r| !r.is_empty());
+                let rp = price.get(&id).copied();
+                let champ = sd.champ_by_id(sk["champId"].as_i64().unwrap_or(id / 1000));
+                Some(json!({ "id": id, "name": sk["name"].as_str().filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("Skin {id}")), "champion": champ.map(|c| c.name.as_str()).unwrap_or(""), "championId": champ.map(|c| c.id),
+                    "rarity": rarity.unwrap_or("kNoRarity").trim_start_matches('k'), "legacy": truthy(&sk["legacy"]), "tile": sk["tile"], "rp": rp.unwrap_or_else(|| rarity.map(rarity_rp).unwrap_or(0)), "estimated": rp.is_none(), "bought": i["purchaseDate"] }))
+            })
+            .collect();
+        let rp_of = |r: &Value| r["rp"].as_i64().unwrap_or(0);
+        let total: i64 = rows.iter().map(rp_of).sum();
+        let rate = self.store.get("chfPer1000Rp").as_f64().unwrap_or(0.0);
+        let mut by_champ: Vec<Value> = Vec::new();
+        let mut by_rarity: Map<String, Value> = Map::new();
+        for r in &rows {
+            let e = match by_champ.iter().position(|e| e["champion"] == r["champion"]) {
+                Some(i) => &mut by_champ[i],
+                None => {
+                    by_champ.push(json!({ "champion": r["champion"], "championId": r["championId"], "count": 0, "rp": 0 }));
+                    by_champ.last_mut().unwrap()
+                }
+            };
+            e["count"] = json!(e["count"].as_i64().unwrap_or(0) + 1);
+            e["rp"] = json!(rp_of(e) + rp_of(r));
+            let e = by_rarity.entry(s(&r["rarity"]).to_string()).or_insert_with(|| json!({ "count": 0, "rp": 0 }));
+            e["count"] = json!(e["count"].as_i64().unwrap_or(0) + 1);
+            e["rp"] = json!(rp_of(e) + rp_of(r));
+        }
+        rows.sort_by_key(|r| std::cmp::Reverse(rp_of(r)));
+        by_champ.sort_by_key(|r| std::cmp::Reverse(rp_of(r)));
+        Ok(
+            json!({ "count": rows.len(), "totalRp": total, "estimatedCount": rows.iter().filter(|r| r["estimated"] == true).count(), "chf": (total as f64 / 1000.0) * rate, "rate": rate,
+            "skins": rows, "byChampion": by_champ, "byRarity": by_rarity, "mock": self.lcu.is_mock() }),
+        )
+    }
+
+    // ---------- lens: my numbers against the champion's benchmark ----------
+    pub async fn lens(&self, args: &Value) -> Res<Value> {
+        let a = self.account(&self.riot_id_or_active(args)).await?;
+        let puuid = s(&a["puuid"]);
+        let pages = args["pages"].as_u64().unwrap_or(4).clamp(1, 10);
+        let only = args["champion"].as_str().filter(|c| !c.is_empty());
+        let mut rows: Vec<Value> = Vec::new();
+        for p in 1..=pages {
+            let Ok(r) = self.provider.matches(puuid, p).await else { break };
+            let ms = arr(&r["matches"]);
+            if ms.is_empty() {
+                break;
+            }
+            for m in ms {
+                let ps = arr(&m["participants"]);
+                let me = ps.iter().find(|x| x["puuid"] == puuid).or(ps.first()).unwrap_or(&Value::Null);
+                let mut row = obj(shape_match_row(m, puuid));
+                row.extend(obj(json!({ "details": me["dpmScoreDetails"], "controlWards": me["controlWardsPlaced"], "firstTo2": me["isFirstToHitLevel2"] })));
+                rows.push(Value::Object(row));
+            }
+            if ms.len() < 15 {
+                break;
+            }
+        }
+        let ranked: Vec<&Value> = rows.iter().filter(|r| r["remake"] != true && (r["queue"] == 420 || r["queue"] == 440)).collect();
+        let mut groups: Vec<(String, String, Vec<&Value>)> = Vec::new();
+        for r in &ranked {
+            let (champ, lane) = (s(&r["champion"]), s(&r["lane"]));
+            if champ.is_empty() || lane.is_empty() {
+                continue;
+            }
+            match groups.iter_mut().find(|g| g.0 == champ && g.1 == lane) {
+                Some(g) => g.2.push(r),
+                None => groups.push((champ.to_string(), lane.to_string(), vec![r])),
+            }
+        }
+        groups.sort_by_key(|g| std::cmp::Reverse(g.2.len()));
+        let mut out: Vec<Value> = Vec::new();
+        for (champ, lane, games) in groups.iter().take(6) {
+            if only.is_some_and(|c| !c.eq_ignore_ascii_case(champ)) {
+                continue;
+            }
+            let b = self.provider.build(champ, lane, None).await.ok();
+            let stat = |k: &str| b.as_ref().and_then(|b| f(&b.json["stats"][k]));
+            let diff = |k: &str| b.as_ref().and_then(|b| f(&b.json["diffs"][k]));
+            let av = |k: &str| mean(&games.iter().filter_map(|g| f(&g[k])).collect::<Vec<_>>());
+            let first_to_2 = mean(&games.iter().filter_map(|g| g["firstTo2"].as_bool().map(|x| if x { 100.0 } else { 0.0 })).collect::<Vec<_>>());
+            let metrics: Vec<Value> = [
+                metric("CS / min", av("csm"), stat("csPerMin"), true, "", 2, None),
+                metric("Damage / min", av("dpm"), stat("dmgPerMin"), true, "", 0, None),
+                metric("Gold / min", av("gpm"), stat("goldPerMin"), true, "", 0, None),
+                metric("Kill participation", av("kp"), stat("killParticipation").map(|x| x * 100.0), true, "%", 0, Some(100.0)),
+                metric("Deaths", av("deaths"), stat("deaths"), false, "", 1, None),
+                metric("Kills", av("kills"), stat("kills"), true, "", 1, None),
+                metric("Assists", av("assists"), stat("assists"), true, "", 1, None),
+                metric("Vision / min", av("vision"), stat("visionPerMin"), true, "", 2, None),
+                metric("Solo kills", av("soloKills"), stat("soloKills"), true, "", 2, None),
+                metric("Control wards", av("controlWards"), stat("controlWards"), true, "", 2, None),
+                metric("CS diff @15", av("cs15"), diff("cs15"), true, "", 1, Some(25.0)),
+                metric("Gold diff @15", av("gold15"), diff("gold15"), true, "", 0, Some(1500.0)),
+                metric("XP diff @15", av("xp15"), diff("xp15"), true, "", 0, Some(1200.0)),
+                metric("First to level 2", first_to_2, diff("firstTo2"), true, "%", 0, Some(100.0)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            let wins = games.iter().filter(|g| g["win"] == true).count();
+            let mut scored: Vec<(&str, f64)> = metrics.iter().filter_map(|m| Some((s(&m["label"]), m["rel"].as_f64()?))).collect();
+            scored.sort_by(|x, y| y.1.total_cmp(&x.1));
+            let strengths: Vec<&str> = scored.iter().filter(|m| m.1 > 0.03).take(3).map(|m| m.0).collect();
+            let weaknesses: Vec<&str> = scored.iter().rev().filter(|m| m.1 < -0.03).take(3).map(|m| m.0).collect();
+            let mut parts: Vec<(String, Vec<f64>)> = Vec::new();
+            for g in games {
+                for (name, part) in g["details"].as_object().into_iter().flatten() {
+                    let score = part["score"].as_f64().unwrap_or(0.0);
+                    match parts.iter_mut().find(|p| &p.0 == name) {
+                        Some(p) => p.1.push(score),
+                        None => parts.push((name.clone(), vec![score])),
+                    }
+                }
+            }
+            let score_parts: Map<String, Value> = parts.into_iter().map(|(n, xs)| (n, json!(mean(&xs)))).collect();
+            let trend: Vec<Value> = games.iter().rev().map(|g| json!({ "t": g["start"], "score": g["score"], "win": g["win"] })).collect();
+            out.push(json!({ "champion": champ, "lane": lane, "games": games.len(), "wins": wins, "winrate": wins as f64 / games.len() as f64, "benchWr": b.as_ref().map(|b| b.base_wr()), "score": av("score"),
+                "metrics": metrics, "strengths": strengths, "weaknesses": weaknesses, "scoreParts": score_parts, "trend": trend }));
+        }
+        Ok(json!({ "account": a, "gamesRead": rows.len(), "ranked": ranked.len(), "groups": out, "tier": self.store.tier() }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn riot_id_splits_at_the_last_hash() {
+        assert_eq!(parse_riot_id("Cyber Wombat#33333"), Some(("Cyber Wombat".into(), "33333".into())));
+        assert_eq!(parse_riot_id("a#b#EUW"), Some(("a#b".into(), "EUW".into())));
+        assert_eq!(parse_riot_id("#EUW"), None);
+        assert_eq!(parse_riot_id("no tag"), None);
+    }
+
+    #[test]
+    fn match_row_reads_the_players_own_participant() {
+        let m = json!({ "platformId": "EUW1", "gameId": 8040221373i64, "queueId": 420, "gameCreation": 1, "gameDuration": 1834, "participants": [
+            { "puuid": "other", "championName": "Zed", "win": false },
+            { "puuid": "me", "championName": "Ryze", "win": true, "lane": "MIDDLE", "opponentChampionName": "Zed", "kills": 5, "deaths": 7, "assists": 14, "totalMinionsKilled": 250, "neutralMinionsKilled": 35, "dpmScore": 73.82, "itemIds": [3171, 6657], "lp": null } ] });
+        let r = shape_match_row(&m, "me");
+        assert_eq!(r["id"], "EUW1_8040221373");
+        assert_eq!((r["champion"].as_str(), r["win"].as_bool(), r["cs"].as_i64()), (Some("Ryze"), Some(true), Some(285)));
+        assert_eq!(r["remake"], false);
+        assert_eq!(r["lp"], Value::Null);
+        assert_eq!(r["items"], json!([3171, 6657]));
+        let short = json!({ "platformId": "EUW1", "gameId": 1, "gameDuration": 190, "participants": [{ "puuid": "me" }] });
+        assert_eq!(shape_match_row(&short, "me")["remake"], true);
+    }
+
+    #[test]
+    fn lens_metric_compares_on_a_fixed_scale_and_flips_for_lower_is_better() {
+        let m = metric("CS diff @15", Some(5.0), Some(0.2), true, "", 1, Some(25.0)).unwrap();
+        assert!((m["rel"].as_f64().unwrap() - 0.192).abs() < 1e-9, "not relative to a benchmark near zero");
+        let deaths = metric("Deaths", Some(7.0), Some(5.0), false, "", 1, None).unwrap();
+        assert_eq!(deaths["better"], false);
+        assert!(deaths["rel"].as_f64().unwrap() < 0.0);
+        assert!(metric("x", None, Some(1.0), true, "", 1, None).is_none());
+        assert_eq!(metric("x", Some(1.0), None, true, "", 1, None).unwrap()["rel"], Value::Null);
+    }
+
+    #[test]
+    fn spectator_hosts_and_regions() {
+        assert_eq!(spectator_host("EUW1").as_deref(), Some("spectator.euw1.lol.pvp.net:8080"));
+        assert_eq!(spectator_host("XX"), None);
+        assert_eq!((region("EUW1"), region("EUN1"), region("KR")), ("EUW", "EUNE", "KR"));
+    }
+}

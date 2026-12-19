@@ -115,7 +115,10 @@ pub fn build(version: &str, champs: &Value, items: &Value, perks: &Value, styles
     let mut perk_map = Map::new();
     for p in perks.as_array().into_iter().flatten() {
         if let Some(id) = p["id"].as_i64() {
-            perk_map.insert(id.to_string(), json!({ "name": p["name"], "icon": cdragon_asset(p["iconPath"].as_str().unwrap_or("")), "short": strip_tags(p["shortDesc"].as_str().unwrap_or("")) }));
+            perk_map.insert(
+                id.to_string(),
+                json!({ "name": p["name"], "icon": cdragon_asset(p["iconPath"].as_str().unwrap_or("")), "short": strip_tags(p["shortDesc"].as_str().unwrap_or("")) }),
+            );
         }
     }
     let mut perk_style = Map::new();
@@ -163,8 +166,8 @@ impl StaticData {
         self.data.read().unwrap().clone()
     }
 
-    async fn get_json(&self, url: &str) -> Result<Value, String> {
-        let r = self.http.get(url).send().await.map_err(|e| format!("{url}: {e}"))?;
+    async fn get_json(&self, url: String) -> Result<Value, String> {
+        let r = self.http.get(&url).send().await.map_err(|e| format!("{url}: {e}"))?;
         if !r.status().is_success() {
             return Err(format!("{} {url}", r.status().as_u16()));
         }
@@ -205,14 +208,14 @@ impl StaticData {
     }
 
     async fn download(&self) -> Result<Value, String> {
-        let versions = self.get_json("https://ddragon.leagueoflegends.com/api/versions.json").await?;
+        let versions = self.get_json("https://ddragon.leagueoflegends.com/api/versions.json".into()).await?;
         let version = versions[0].as_str().ok_or("no Data Dragon version")?.to_string();
         let (champs, items, perks, styles, spells) = tokio::try_join!(
-            self.get_json(&format!("https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json")),
-            self.get_json(&format!("https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/item.json")),
-            self.get_json(&format!("{CDRAGON}/v1/perks.json")),
-            self.get_json(&format!("{CDRAGON}/v1/perkstyles.json")),
-            self.get_json(&format!("{CDRAGON}/v1/summoner-spells.json")),
+            self.get_json(format!("https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json")),
+            self.get_json(format!("https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/item.json")),
+            self.get_json(format!("{CDRAGON}/v1/perks.json")),
+            self.get_json(format!("{CDRAGON}/v1/perkstyles.json")),
+            self.get_json(format!("{CDRAGON}/v1/summoner-spells.json")),
         )?;
         Ok(build(&version, &champs, &items, &perks, &styles, &spells))
     }
@@ -224,14 +227,14 @@ impl StaticData {
                 return Ok(v);
             }
         }
-        let raw = self.get_json(&format!("{CDRAGON}/v1/skins.json")).await?;
+        let raw = self.get_json(format!("{CDRAGON}/v1/skins.json")).await?;
         let mut out = Map::new();
         for s in raw.as_object().into_iter().flatten().map(|(_, v)| v) {
             let Some(id) = s["id"].as_i64() else { continue };
             out.insert(
                 id.to_string(),
                 json!({ "name": s["name"], "isBase": s["isBase"].as_bool().unwrap_or(false), "rarity": s["rarity"].as_str().unwrap_or("kNoRarity"),
-                    "legacy": s["isLegacy"].as_bool().unwrap_or(false), "tile": cdragon_asset(s["tilePath"].as_str().unwrap_or("")), "champId": id / 1000 }),
+                    "legacy": s["isLegacy"].as_bool().unwrap_or(false), "tile": cdragon_asset(s["tilePath"].as_str().unwrap_or("")), "champId": id / 1000, "line": s["skinLines"][0]["id"] }),
             );
         }
         let v = Value::Object(out);
@@ -251,7 +254,8 @@ mod tests {
         let perks = json!([{ "id": 8229, "name": "Arcane Comet", "iconPath": "/lol-game-data/assets/v1/perk-images/Styles/Sorcery/ArcaneComet/ArcaneComet.png", "shortDesc": "Hits <b>hard</b>" }]);
         let styles = json!({ "styles": [{ "id": 8200, "name": "Sorcery", "iconPath": "/lol-game-data/assets/v1/perk-images/Styles/7202_Sorcery.png",
             "slots": [{ "type": "kKeyStone", "perks": [8229] }, { "type": "kStatMod", "perks": [5008] }] }] });
-        let spells = json!([{ "id": 4, "name": "Flash", "iconPath": "/lol-game-data/assets/DATA/Spells/Icons2D/Summoner_flash.png", "cooldown": 300 }, { "id": 0, "name": "none" }]);
+        let spells =
+            json!([{ "id": 4, "name": "Flash", "iconPath": "/lol-game-data/assets/DATA/Spells/Icons2D/Summoner_flash.png", "cooldown": 300 }, { "id": 0, "name": "none" }]);
         let v = build("16.24.1", &champs, &items, &perks, &styles, &spells);
         assert_eq!(v["patch"], "16.24");
         assert_eq!(v["perks"]["8229"]["short"], "Hits hard");

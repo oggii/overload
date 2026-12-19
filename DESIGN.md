@@ -32,7 +32,8 @@ No pure black, no pure white. Every neutral carries a little indigo chroma (hue 
 ## Layout and components
 
 - Fixed rail (188 px) with the nav and a four-line status block; the page scrolls, the rail does not.
-- The window has no native frame: the top 38 px of rail and header are the drag region.
+- The window has no native frame: the top 38 px of rail and header are the drag strip, with the three window
+  buttons at the right end.
 - Mastheads (Dashboard, Builds, Post-game) carry the champion splash behind a left-heavy scrim and a rule-separated
   stat band below. No hero-metric tile grid.
 - Cards only where a card is the right affordance; tables use hairlines, 6 px row padding.

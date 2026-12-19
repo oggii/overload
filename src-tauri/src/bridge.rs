@@ -4,23 +4,26 @@
 //! read or stored by us.
 //!
 //! The script result comes back through WebView2's DevTools call (`Runtime.evaluate` with `awaitPromise`),
-//! not through Tauri's IPC: the dpm.lol page gets no access to the app at all.
+//! not through Tauri's IPC. The app's `call` command refuses every window but its own (lib.rs), so the
+//! dpm.lol page cannot reach the app.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex as StdMutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex as StdMutex};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tokio::sync::Mutex;
 
-use crate::util::log;
+use crate::util::{log, now_ms};
 
 pub const LABEL: &str = "dpm";
 const ORIGIN: &str = "https://dpm.lol";
-const PARK_URL: &str = "https://dpm.lol/faq"; // light page, same origin
+/// Plain text on the same origin: no site scripts and no ads run in the hidden window, and it stays small.
+const PARK_URL: &str = "https://dpm.lol/robots.txt";
 const GAP: Duration = Duration::from_millis(180);
 
 #[derive(Debug, Clone)]
@@ -79,26 +82,28 @@ impl Opts {
 pub struct Bridge {
     app: AppHandle,
     cache_dir: PathBuf,
+    /// Own browser profile folder (mock client); None = the app's default one.
+    data_dir: Option<PathBuf>,
     mem: StdMutex<HashMap<String, (SystemTime, Value)>>,
     /// One call at a time (polite, and keeps ordering simple); holds the time of the last call.
     gate: Mutex<Instant>,
     ready: Mutex<bool>,
+    /// Set when the page was navigated outside `ready()`: the next call re-checks it.
+    moved: Arc<AtomicBool>,
     stats: StdMutex<Stats>,
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
-}
-
 impl Bridge {
-    pub fn new(app: AppHandle, cache_dir: PathBuf) -> Self {
+    pub fn new(app: AppHandle, cache_dir: PathBuf, data_dir: Option<PathBuf>) -> Self {
         let _ = std::fs::create_dir_all(&cache_dir);
         Self {
             app,
             cache_dir,
+            data_dir,
             mem: StdMutex::new(HashMap::new()),
             gate: Mutex::new(Instant::now() - GAP),
             ready: Mutex::new(false),
+            moved: Arc::new(AtomicBool::new(false)),
             stats: StdMutex::new(Stats::default()),
         }
     }
@@ -117,18 +122,21 @@ impl Bridge {
             return Ok(w);
         }
         let url = WebviewUrl::External(PARK_URL.parse().expect("static url"));
-        let w = WebviewWindowBuilder::new(&self.app, LABEL, url)
-            .title("DPM (bridge)")
-            .inner_size(1280.0, 860.0)
-            .visible(false)
-            .build()
-            .map_err(|e| ApiError::local(format!("could not open the DPM window: {e}")))?;
-        // Closing it only hides it: the app needs the page for as long as it runs.
+        let mut builder = WebviewWindowBuilder::new(&self.app, LABEL, url).title("DPM (bridge)").inner_size(1280.0, 860.0).visible(false);
+        if let Some(dir) = &self.data_dir {
+            builder = builder.data_directory(dir.clone());
+        }
+        let w = builder.build().map_err(|e| ApiError::local(format!("could not open the DPM window: {e}")))?;
+        // Closing it only hides it (the app needs the page for as long as it runs) and sends it back to the
+        // parking page, so the full site does not keep running out of sight.
         let handle = w.clone();
+        let moved = self.moved.clone();
         w.on_window_event(move |ev| {
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
                 let _ = handle.hide();
+                let _ = handle.navigate(PARK_URL.parse().expect("static url"));
+                moved.store(true, Ordering::SeqCst);
             }
         });
         Ok(w)
@@ -138,8 +146,7 @@ impl Bridge {
     async fn eval(&self, win: &WebviewWindow, expression: &str) -> Result<Value, ApiError> {
         let params = json!({ "expression": expression, "awaitPromise": true, "returnByValue": true }).to_string();
         let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
-        win.with_webview(move |wv| imp::call_devtools(&wv, "Runtime.evaluate", &params, tx))
-            .map_err(|e| ApiError::local(format!("DPM window is gone: {e}")))?;
+        win.with_webview(move |wv| imp::call_devtools(&wv, "Runtime.evaluate", &params, tx)).map_err(|e| ApiError::local(format!("DPM window is gone: {e}")))?;
         let raw = tokio::time::timeout(Duration::from_secs(60), rx)
             .await
             .map_err(|_| ApiError::local("the DPM page did not answer within 60 s"))?
@@ -167,11 +174,18 @@ impl Bridge {
     pub async fn ready(&self) -> Result<WebviewWindow, ApiError> {
         let win = self.window()?;
         let mut ready = self.ready.lock().await;
+        if self.moved.swap(false, Ordering::SeqCst) {
+            *ready = false; // the window was closed by hand and sent back to the parking page
+        }
         if *ready {
             return Ok(win);
         }
         let on_site = win.url().map(|u| u.as_str().starts_with(ORIGIN)).unwrap_or(false);
         if !on_site {
+            // Open and on another site: oggi is in the middle of a sign-in. Never pull the page away from him.
+            if win.is_visible().unwrap_or(false) {
+                return Err(ApiError::local("The DPM window is open on another site (a sign-in?). Finish there or close the window, then try again."));
+            }
             let _ = win.navigate(PARK_URL.parse().expect("static url"));
         }
         let deadline = Instant::now() + Duration::from_secs(45);
@@ -272,7 +286,12 @@ impl Bridge {
             serde_json::to_string(path).unwrap_or_default()
         );
         let mut res = self.eval(&win, &js).await?;
-        let challenged = |r: &Value| r["status"] == 403 && { let b = r["body"].as_str().unwrap_or("").to_lowercase(); b.contains("just a moment") || b.contains("challenge") };
+        let challenged = |r: &Value| {
+            r["status"] == 403 && {
+                let b = r["body"].as_str().unwrap_or("").to_lowercase();
+                b.contains("just a moment") || b.contains("challenge")
+            }
+        };
         if challenged(&res) {
             // clearance expired: reload the parked page once and retry
             *self.ready.lock().await = false;
