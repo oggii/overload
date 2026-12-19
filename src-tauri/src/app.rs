@@ -171,6 +171,11 @@ impl App {
                 Ok(json!({ "version": u.version, "current": u.current_version, "notes": u.body, "date": u.date.map(|d| d.to_string()) }))
             }
             Ok(None) => Ok(Value::Null),
+            // nothing is published at the update address (yet): not a fault of this install
+            Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
+                log("[update] no release is published at the update address");
+                Ok(json!({ "unpublished": true }))
+            }
             Err(e) => {
                 log(format!("[update] check failed: {e}"));
                 Err(Fail::new(format!("Could not check for updates: {e}")))

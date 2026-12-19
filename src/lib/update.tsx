@@ -12,7 +12,7 @@ export function UpdatePrompt() {
   const [progress, setProgress] = useState<{ got: number; total: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    const check = () => call<Update | null>('update:check').then(setUpdate).catch(() => {});
+    const check = () => call<any>('update:check').then((u) => setUpdate(u?.version ? u : null)).catch(() => {});
     const first = setTimeout(check, 4000);
     const again = setInterval(check, EVERY);
     // Settings > Check for updates: ask again and show the dialog even after "Later"
