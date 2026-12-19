@@ -46,6 +46,16 @@ in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn ov
 - [x] Rows that open a build are reachable by keyboard (one tab stop per table, arrows between rows; tested on the tier list)
 - [ ] Not checked: screen reader output, 200 % text scaling, the real app's fonts in these states (the preview ran on Linux)
 
+## 0.4.0: first run on the home PC (real client, custom game with bots, 19.12.2026)
+
+- [x] Real client: found on `E:`, connected 9 s after it started; account detected; LP sample stored; phases followed
+- [x] Client endpoints answer as the code expects: mastery, skin inventory, store catalogue, rune pages, ranked stats
+- [x] Live data in a real game: positions, items, spells, events read; bot kills now credited (events use "Corki Bot")
+- [x] Objective alerts: banner and sound fired for Rift Herald on the mock game; audio plays without a click
+- [x] Scout page: cards, tags, premade detection (found a real duo through DPM's played-with list)
+- [ ] Scout while loading a real ranked game: does the client name the enemy team? (custom games list only humans)
+- [ ] Alerts heard through a whole real game; scuttle respawns and jungle buffs cannot be tracked (the game reports no event)
+
 ## Not tested yet: needs the home PC with League
 
 - [ ] Real League client: lockfile discovery, event socket, champ-select session shape

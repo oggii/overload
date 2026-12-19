@@ -59,7 +59,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
             {solo?.tier ? <RankEmblem tier={solo.tier} width={38} /> : <span className="inline-block h-[30px] w-[38px]" />}
             <div className="min-w-0 flex-1">
               <div className={`num text-label font-semibold ${tierTone(solo?.tier)}`}>{solo?.tier ? <>{rankLabel(solo.tier, solo.division)} <span className="font-normal text-ash">{solo.lp} LP</span></> : 'Unranked'}</div>
-              {solo?.tier ? <WinLine wins={solo.wins} games={soloGames} /> : <div className="text-meta text-dim">level {s.level}</div>}
+              {solo?.tier ? <WinLine wins={solo.wins} games={soloGames} /> : <div className="text-meta text-dim">{s.level ? `level ${s.level}` : 'no solo queue rank'}</div>}
             </div>
           </div>
 
@@ -211,7 +211,7 @@ export default function Scout() {
     <div className="rise flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 className="font-display text-[22px] font-extrabold leading-tight">Scout{lobby?.queue && !live ? <span className="ml-2 text-[14px] font-semibold text-ash">{lobby.queue}</span> : null}</h1>
-        <p className="text-meta text-dim">{done < players.length ? `Looking up players: ${done} of ${players.length}` : 'Ranked solo queue numbers from DPM, this season. Hover a tag for the numbers behind it.'}{!live && ' · from the client, before the game has loaded'}</p>
+        <p className="text-meta text-dim">{done < players.length ? `Looking up players: ${done} of ${players.length}` : 'Numbers from DPM, this season. Hover a tag for the numbers behind it.'}{!live && ' · from the client, before the game has loaded'}</p>
       </div>
       {enemy.length > 0 && <TeamRow side="enemy" players={enemy} data={cache} loadingId={loadingId} />}
       <TeamRow side="ally" players={ally} data={cache} loadingId={loadingId} />
