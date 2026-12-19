@@ -32,7 +32,8 @@ const PHASE_LABEL: Record<string, string> = { None: 'Idle', Lobby: 'Lobby', Matc
 export default function App() {
   const [boot, setBoot] = useState<{ settings: Settings; status: Status; sd: StaticData } | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
-  const [page, setPage] = useState<string>('dashboard');
+  // The start page can be named in the address (?page=live), which the browser preview uses.
+  const [page, setPage] = useState<string>(() => new URLSearchParams(location.search).get('page') || 'dashboard');
   const [params, setParams] = useState<Record<string, any>>({});
   const [toasts, setToasts] = useState<{ id: number; kind: string; text: string }[]>([]);
 
