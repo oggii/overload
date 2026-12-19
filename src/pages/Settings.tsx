@@ -6,12 +6,12 @@ import { TIERS } from './Builds';
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0">
-      <span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-[12px] text-ash">{hint}</span>}</span>
+      <span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span>
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${value ? 'bg-rune' : 'bg-line'}`}><input type="checkbox" className="sr-only" checked={value} onChange={(e) => onChange(e.target.checked)} /><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink-deep transition-[left] ${value ? 'left-[18px]' : 'left-0.5'}`} /></span>
     </label>
   );
 }
-const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-[12px] text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
+const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
 
 export default function SettingsPage() {
   const { settings, status, setSettings, toast, sd } = useApp();
@@ -41,7 +41,7 @@ export default function SettingsPage() {
   return (
     <div className="rise mx-auto grid max-w-[1180px] gap-4 p-4 xl:grid-cols-2">
       <div className="flex flex-col gap-4">
-        <Section title="Accounts" kicker="Whose games you see">
+        <Section title="Accounts" note="Whose games you see">
           <Toggle label="Follow the League client" hint="Whoever is logged into the client becomes the active account. New accounts are added to the list on their own." value={settings.autoDetectAccount} onChange={(v) => setSettings({ autoDetectAccount: v })} />
           {settings.accounts.map((a) => { const id = `${a.gameName}#${a.tagLine}`; const active = status.activeRiotId.toLowerCase() === id.toLowerCase(); return (
             <Line key={id} label={id} hint={[a.main ? 'main' : null, a.detected ? 'found in the client' : null, a.platform, active ? 'active now' : null].filter(Boolean).join(' · ')}>
@@ -53,15 +53,15 @@ export default function SettingsPage() {
           <Line label="Add an account" hint="EUW Riot ID, written as name#tag"><input className="input w-[200px]" placeholder="name#tag" value={newId} onChange={(e) => setNewId(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addAccount()} aria-label="Riot ID" /><button className="btn" onClick={addAccount}>Add</button></Line>
         </Section>
 
-        <Section title="Window" kicker="Second monitor">
-          {displays.map((d) => <Line key={d.id} label={`${d.label}${d.primary ? ' (main screen)' : ''}`} hint={`${d.width} × ${d.height}${d.current ? ' · Overload is here' : ''}`}>{d.current ? <span className="text-[12px] text-win">current</span> : <button className="btn !h-7" onClick={async () => setDisplays(await call('window:moveTo', { id: d.id }))}>Move here</button>}</Line>)}
+        <Section title="Window" note="Second monitor">
+          {displays.map((d) => <Line key={d.id} label={`${d.label}${d.primary ? ' (main screen)' : ''}`} hint={`${d.width} × ${d.height}${d.current ? ' · Overload is here' : ''}`}>{d.current ? <span className="text-label text-win">current</span> : <button className="btn !h-7" onClick={async () => setDisplays(await call('window:moveTo', { id: d.id }))}>Move here</button>}</Line>)}
           <Toggle label="Always on top" hint="Keeps Overload above other windows on its screen." value={settings.alwaysOnTop} onChange={(v) => setSettings({ alwaysOnTop: v })} />
           <Toggle label="Follow the game" hint="Jumps to Draft in champ select, Live in game and Post-game after it." value={settings.followGameflow} onChange={(v) => setSettings({ followGameflow: v })} />
         </Section>
       </div>
 
       <div className="flex flex-col gap-4">
-        <Section title="Champ select" kicker="What Overload does in your client">
+        <Section title="Champ select" note="What Overload does in your client">
           <Toggle label="Import runes when you lock in" hint="Replaces the rune page named Overload, or your current page if there is none." value={settings.autoImportRunes} onChange={(v) => setSettings({ autoImportRunes: v })} />
           <Toggle label="Set summoner spells when you lock in" value={settings.autoImportSpells} onChange={(v) => setSettings({ autoImportSpells: v })} />
           <Toggle label="Write the item set when you lock in" hint="A file in the game's own Config folder. Shows up in the shop as an Overload tab." value={settings.autoItemSet} onChange={(v) => setSettings({ autoItemSet: v })} />
@@ -70,14 +70,14 @@ export default function SettingsPage() {
           <Line label="Your mains" hint="Always scored in the draft, marked in lists. Comma separated."><input className="input w-[200px]" value={mains} onChange={(e) => setMains(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveMains()} aria-label="Mains" /><button className="btn" onClick={saveMains}>Save</button></Line>
         </Section>
 
-        <Section title="Data" kicker="Where the numbers come from">
+        <Section title="Data" note="Where the numbers come from">
           <Line label="Rank bracket for stats" hint="Used for builds, the tier list and the draft."><select className="input" value={settings.tier} onChange={(e) => setSettings({ tier: e.target.value })} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Line>
           <Line label="DPM account" hint={status.dpm.me ? 'Signed in inside Overload. Premium pages use your own subscription.' : 'Not signed in: free data only. Sign in by hand in the DPM window; Overload never sees your password.'}><button className="btn" onClick={() => call('dpm:show', {})}>Open DPM window</button><button className="btn btn-ghost" onClick={async () => { const me = await call('dpm:me'); toast(me ? 'ok' : 'info', me ? 'Signed in to DPM.' : 'Not signed in to DPM.'); }}>Check</button></Line>
           <Line label="DPM calls this session" hint={status.dpm.lastError ? `Last error: ${status.dpm.lastError}` : 'One call at a time, cached on disk.'}><span className="num text-[13px] text-ash">{status.dpm.calls ?? 0} sent · {status.dpm.cacheHits ?? 0} from cache</span></Line>
           <Line label="CHF per 1000 RP" hint="Only for the skin collection value. Set it to what you actually pay."><input className="input w-[90px]" value={rate} onChange={(e) => setRate(e.target.value)} aria-label="CHF per 1000 RP" /><button className="btn" onClick={() => { const v = parseFloat(rate.replace(',', '.')); if (!(v > 0)) return toast('error', 'Enter a number above 0.'); setSettings({ chfPer1000Rp: v }); toast('ok', 'Rate saved.'); }}>Save</button></Line>
-          <Line label="League client" hint={status.lcu.installDir || 'Install folder not seen yet'}><span className={`text-[12.5px] font-semibold ${status.lcu.connected ? 'text-win' : 'text-dim'}`}>{status.lcu.connected ? (status.mock ? 'Mock client' : 'Connected') : 'Not running'}</span></Line>
+          <Line label="League client" hint={status.lcu.installDir || 'Install folder not seen yet'}><span className={`text-label font-semibold ${status.lcu.connected ? 'text-win' : 'text-dim'}`}>{status.lcu.connected ? (status.mock ? 'Mock client' : 'Connected') : 'Not running'}</span></Line>
         </Section>
-        <p className="px-1 text-[11.5px] text-dim">Overload {status.version} · private tool, not endorsed by Riot Games or DPM. It reads the League client's local interface and the game's local live data; it injects nothing into the game.</p>
+        <p className="px-1 text-meta text-dim">Overload {status.version} · private tool, not endorsed by Riot Games or DPM. It reads the League client's local interface and the game's local live data; it injects nothing into the game.</p>
       </div>
     </div>
   );

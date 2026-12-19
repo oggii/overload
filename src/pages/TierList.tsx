@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp, useCall } from '../lib/api';
-import { ChampIcon, champName, ErrorNote, Section, Spinner, useChamps } from '../components/ui';
+import { ChampIcon, champName, ErrorNote, rowLink, Section, Spinner, useChamps } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { TIERS } from './Builds';
 
@@ -19,7 +19,7 @@ export default function TierList() {
 
   return (
     <div className="rise p-4">
-      <Section title={`Tier list · patch ${t.data?.patch || '…'}`} kicker={t.data ? `${num(t.data.total)} games analysed` : 'Meta'}
+      <Section title={`Tier list · patch ${t.data?.patch || '…'}`} note={t.data ? `${num(t.data.total)} games analysed` : 'Meta'}
         right={<div className="flex flex-wrap items-center gap-1.5">
           <button className={`btn !h-7 ${lane === '' ? '!border-rune !text-rune' : ''}`} onClick={() => setLane('')}>All</button>
           {LANES.map((l) => <button key={l} className={`btn !h-7 ${lane === l ? '!border-rune !text-rune' : ''}`} onClick={() => setLane(l)}>{LANE_LABEL[l]}</button>)}
@@ -32,9 +32,9 @@ export default function TierList() {
             <thead><tr><th className="w-10">#</th><th>Champion</th><th>Lane</th><th>Tier</th>{COLS.map(([k, l]) => <th key={k}><button className={`kicker !tracking-[0.1em] ${sort === k ? '!text-rune' : ''}`} onClick={() => setSort(k)}>{l}{sort === k ? ' ▾' : ''}</button></th>)}</tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.key + r.lane} className="cursor-pointer" onClick={() => go('builds', { champion: r.key, lane: r.lane })}>
+                <tr key={r.key + r.lane} {...rowLink(() => go('builds', { champion: r.key, lane: r.lane }), i === 0)}>
                   <td className="text-dim">{i + 1}</td>
-                  <td><span className="flex items-center gap-2"><ChampIcon id={r.id} size={26} /><b>{champName(champs, r.key)}</b>{mains.has(r.key.toLowerCase()) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-[10.5px] font-bold text-rune">MAIN</span>}</span></td>
+                  <td><span className="flex items-center gap-2"><ChampIcon id={r.id} size={26} /><b>{champName(champs, r.key)}</b>{mains.has(r.key.toLowerCase()) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">MAIN</span>}</span></td>
                   <td className="text-ash">{LANE_LABEL[r.lane]}</td>
                   <td className={`font-display text-[15px] font-bold ${letterTone(r.tier)}`}>{r.tier}</td>
                   <td>{r.score.toFixed(1)}</td>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
 import { ProBuilds } from './ProBuilds';
-import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
+import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 
 // values DPM accepts (checked 19.12.2026); 'all' is rejected
@@ -21,7 +21,7 @@ export function ImportBar({ champion, lane }: { champion: string; lane: string }
       <button className="btn btn-primary" disabled={off || !!busy} onClick={() => run('Runes', 'import:runes')}>{busy === 'Runes' ? 'Importing…' : 'Import runes'}</button>
       <button className="btn" disabled={off || !!busy || status.phase !== 'ChampSelect'} title={status.phase !== 'ChampSelect' ? 'Only during champ select' : ''} onClick={() => run('Spells', 'import:spells')}>Set spells</button>
       <button className="btn" disabled={off || !!busy} onClick={() => run('Item set', 'import:itemset')}>Write item set</button>
-      {off && <span className="text-[12px] text-dim">League client is not running</span>}
+      {off && <span className="text-label text-dim">League client is not running</span>}
     </div>
   );
 }
@@ -87,7 +87,7 @@ export default function Builds() {
       {d && (
         <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Section title="Runes" kicker="Most played page" right={<ImportBar champion={d.key} lane={d.lane} />}>
+            <Section title="Runes" note="Most played page" right={<ImportBar champion={d.key} lane={d.lane} />}>
               <div className="p-4"><RunePage runes={d.runes} /></div>
               <div className="flex flex-wrap items-center gap-6 border-t hair px-4 py-3">
                 <div><div className="kicker mb-1">Spells</div><div className="flex gap-1.5">{(d.spells || []).map((s: number) => <SpellIcon key={s} id={s} size={28} />)}</div></div>
@@ -96,26 +96,26 @@ export default function Builds() {
                 <div><div className="kicker mb-1">Boots</div><ItemIcon id={d.boots} size={28} /></div>
               </div>
             </Section>
-            <Section title="Core paths" kicker="Item order by win rate"><CorePaths core={d.core} /></Section>
+            <Section title="Core paths" note="Item order by win rate"><CorePaths core={d.core} /></Section>
             <ProBuilds champion={d.key} lane={d.lane} />
-            <Section title="Item options by slot" kicker="Most bought">
+            <Section title="Item options by slot" note="Most bought">
               <div className="grid grid-cols-5 gap-0 [&>*]:border-r [&>*]:border-line-soft">
-                {[1, 2, 3, 4, 5].map((slot) => <div key={slot} className="p-3"><div className="kicker mb-2">Item {slot}</div><div className="flex flex-col gap-1.5">{(d.options.items[slot] || []).slice(0, 5).map((it: any) => <div key={it.id} className="flex items-center gap-2 text-[12px]"><ItemIcon id={it.id} size={24} /><div className="num leading-tight"><div className={it.winrate >= d.baseWr ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(it.winrate)}</div><div className="text-dim">{it.pickrate.toFixed(0)}%</div></div></div>)}</div></div>)}
+                {[1, 2, 3, 4, 5].map((slot) => <div key={slot} className="p-3"><div className="kicker mb-2">Item {slot}</div><div className="flex flex-col gap-1.5">{(d.options.items[slot] || []).slice(0, 5).map((it: any) => <div key={it.id} className="flex items-center gap-2 text-label"><ItemIcon id={it.id} size={24} /><div className="num leading-tight"><div className={it.winrate >= d.baseWr ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(it.winrate)}</div><div className="text-dim">{it.pickrate.toFixed(0)}%</div></div></div>)}</div></div>)}
               </div>
             </Section>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <div className="grid gap-4 md:grid-cols-2">
-              <Section title="Best into" kicker={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.best} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
-              <Section title="Worst into" kicker={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.worst} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
+              <Section title="Best into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.best} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
+              <Section title="Worst into" note={`${LANE_LABEL[d.lane]} matchups`}><MatchupTable rows={d.worst} base={d.baseWr} onPick={(k) => go('builds', { champion: k })} /></Section>
             </div>
-            <Section title="Best teammates" kicker="Win rate together">
+            <Section title="Best teammates" note="Win rate together">
               <div className="grid grid-cols-2 gap-0 md:grid-cols-4 [&>*]:border-r [&>*]:border-line-soft">
-                {Object.entries(d.synergies as Record<string, any[]>).map(([l, rows]) => <div key={l} className="p-3"><div className="kicker mb-2">{LANE_LABEL[l]}</div><div className="flex flex-col gap-1.5">{rows.map((r) => <div key={r.key} className="flex items-center gap-2 text-[12px]"><ChampIcon k={r.key} size={22} /><span className="flex-1 truncate">{champName(champs, r.key)}</span><Wr v={r.wr} base={d.baseWr} /></div>)}{rows.length === 0 && <span className="text-dim">no data</span>}</div></div>)}
+                {Object.entries(d.synergies as Record<string, any[]>).map(([l, rows]) => <div key={l} className="p-3"><div className="kicker mb-2">{LANE_LABEL[l]}</div><div className="flex flex-col gap-1.5">{rows.map((r) => <div key={r.key} className="flex items-center gap-2 text-label"><ChampIcon k={r.key} size={22} /><span className="flex-1 truncate">{champName(champs, r.key)}</span><Wr v={r.wr} base={d.baseWr} /></div>)}{rows.length === 0 && <span className="text-dim">no data</span>}</div></div>)}
               </div>
             </Section>
-            <Section title="Win rate by game length" kicker="When this pick is strong"><LengthCurve points={d.winrateOverTime} /></Section>
-            {d.variants?.length > 1 && <Section title="Other builds" kicker="Variants"><div className="flex flex-col">{d.variants.slice(1, 4).map((v: any, i: number) => <div key={i} className="flex items-center gap-3 border-b hair px-4 py-2 last:border-b-0"><div className="flex gap-1">{v.coreItems.map((id: number) => <ItemIcon key={id} id={id} size={26} />)}</div><Wr v={v.winrate} n={v.games} base={d.baseWr} /><Pill>{v.pickrate.toFixed(0)}% picked</Pill></div>)}</div></Section>}
+            <Section title="Win rate by game length" note="When this pick is strong"><LengthCurve points={d.winrateOverTime} /></Section>
+            {d.variants?.length > 1 && <Section title="Other builds" note="Variants"><div className="flex flex-col">{d.variants.slice(1, 4).map((v: any, i: number) => <div key={i} className="flex items-center gap-3 border-b hair px-4 py-2 last:border-b-0"><div className="flex gap-1">{v.coreItems.map((id: number) => <ItemIcon key={id} id={id} size={26} />)}</div><Wr v={v.winrate} n={v.games} base={d.baseWr} /><Pill>{v.pickrate.toFixed(0)}% picked</Pill></div>)}</div></Section>}
           </div>
         </div>
       )}
@@ -126,7 +126,7 @@ export default function Builds() {
 function MatchupTable({ rows, base, onPick }: { rows: any[]; base: number; onPick: (k: string) => void }) {
   const champs = useChamps();
   if (!rows?.length) return <Empty>No matchup data.</Empty>;
-  return <table className="grid-table"><thead><tr><th>Opponent</th><th>Win</th><th>Gold@15</th></tr></thead><tbody>{rows.map((r) => <tr key={r.key} className="cursor-pointer" onClick={() => onPick(r.key)}><td><span className="flex items-center gap-2"><ChampIcon k={r.key} size={22} />{champName(champs, r.key)}</span></td><td><Wr v={r.wr} n={r.n} base={base} /></td><td><Delta v={r.gold15} /></td></tr>)}</tbody></table>;
+  return <table className="grid-table"><thead><tr><th>Opponent</th><th>Win</th><th>Gold@15</th></tr></thead><tbody>{rows.map((r, i) => <tr key={r.key} {...rowLink(() => onPick(r.key), i === 0)}><td><span className="flex items-center gap-2"><ChampIcon k={r.key} size={22} />{champName(champs, r.key)}</span></td><td><Wr v={r.wr} n={r.n} base={base} /></td><td><Delta v={r.gold15} /></td></tr>)}</tbody></table>;
 }
 
 function LengthCurve({ points }: { points: { time: number; value: number }[] }) {
@@ -136,9 +136,9 @@ function LengthCurve({ points }: { points: { time: number; value: number }[] }) 
   const x = (i: number) => pad + (i / (points.length - 1)) * (W - pad * 2), y = (v: number) => 10 + (1 - (v - min) / (max - min)) * (H - 34);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full p-2" role="img" aria-label="Win rate by game length">
-      <line x1={pad} x2={W - pad} y1={y(50)} y2={y(50)} stroke="var(--color-line)" strokeDasharray="3 3" /><text x={W - pad + 4} y={y(50) + 4} fontSize={10} fill="var(--color-dim)">50</text>
+      <line x1={pad} x2={W - pad} y1={y(50)} y2={y(50)} stroke="var(--color-line)" strokeDasharray="3 3" /><text x={W - pad + 4} y={y(50) + 4} fontSize={11} fill="var(--color-dim)">50</text>
       <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} fill="none" stroke="var(--color-rune)" strokeWidth={2} strokeLinejoin="round" />
-      {points.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.value)} r={2.5} fill={p.value >= 50 ? 'var(--color-win)' : 'var(--color-loss)'} /><title>{`${Math.round(p.time / 60)} min: ${p.value.toFixed(1)}%`}</title>{i % 2 === 0 && <text x={x(i)} y={H - 6} fontSize={10} textAnchor="middle" fill="var(--color-dim)">{Math.round(p.time / 60)}m</text>}</g>)}
+      {points.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.value)} r={2.5} fill={p.value >= 50 ? 'var(--color-win)' : 'var(--color-loss)'} /><title>{`${Math.round(p.time / 60)} min: ${p.value.toFixed(1)}%`}</title>{i % 2 === 0 && <text x={x(i)} y={H - 6} fontSize={11} textAnchor="middle" fill="var(--color-dim)">{Math.round(p.time / 60)}m</text>}</g>)}
     </svg>
   );
 }

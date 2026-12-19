@@ -78,7 +78,7 @@ export default function App() {
           <div className="rune-ring" style={{ width: 300, height: 300, right: -170, top: -120 }} />
           <div className="rune-ring slow" style={{ width: 220, height: 220, left: -120, bottom: -60 }} />
           <div className="drag relative flex h-[38px] items-center gap-2 px-4">
-            <span className="grid h-5 w-5 place-items-center rounded-full border border-rune text-[10px] font-bold text-rune">ᚱ</span>
+            <span className="grid h-5 w-5 place-items-center rounded-full border border-rune text-micro font-bold text-rune">ᚱ</span>
             <span className="font-display text-[15px] font-extrabold tracking-wide">OVERLOAD</span>
           </div>
           <nav className="relative flex-1 overflow-y-auto px-2 pb-2">
@@ -96,7 +96,7 @@ export default function App() {
               </div>
             ))}
           </nav>
-          <div className="relative border-t hair px-3 py-2.5 text-[11.5px] leading-5 text-ash">
+          <div className="relative border-t hair px-3 py-2.5 text-meta leading-5 text-ash">
             <div className="flex items-center justify-between"><span>Client</span><b className={status.lcu.connected ? 'text-win' : 'text-dim'}>{status.lcu.connected ? (status.mock ? 'Mock' : 'Connected') : 'Not running'}</b></div>
             <div className="flex items-center justify-between"><span>State</span><b className="text-bone">{PHASE_LABEL[status.phase] || status.phase}</b></div>
             <div className="flex items-center justify-between"><span>DPM data</span><b className={status.dpm.lastOk ? 'text-win' : status.dpm.lastError ? 'text-loss' : 'text-dim'}>{status.dpm.lastOk ? (status.dpm.me ? 'Signed in' : 'Free tier') : status.dpm.lastError ? 'Error' : 'Connecting'}</b></div>
@@ -113,11 +113,11 @@ export default function App() {
                 {status.lcu.summoner && <option value="__auto">{status.lcu.summoner.gameName}#{status.lcu.summoner.tagLine} (client)</option>}
                 {settings.accounts.filter((a) => !(settings.autoDetectAccount && status.lcu.summoner && `${a.gameName}#${a.tagLine}` === `${status.lcu.summoner.gameName}#${status.lcu.summoner.tagLine}`)).map((a) => { const id = `${a.gameName}#${a.tagLine}`; return <option key={id} value={id}>{id}{a.main ? ' (main)' : ''}</option>; })}
               </select>
-              {settings.autoDetectAccount && !status.lcu.summoner && <span className="text-[11.5px] text-dim">follows the client when it is logged in</span>}
+              {settings.autoDetectAccount && !status.lcu.summoner && <span className="text-meta text-dim">follows the client when it is logged in</span>}
             </div>
             <div className="flex-1" />
             {status.mock && status.mockSteps && (
-              <div className="no-drag flex items-center gap-1.5 text-[11.5px]">
+              <div className="no-drag flex items-center gap-1.5 text-meta">
                 <span className="rounded-[4px] bg-arcane-wash px-1.5 py-0.5 font-bold text-arcane">MOCK CLIENT</span>
                 <select className="input !h-7" value={status.mockStep ?? 0} onChange={(e) => call('mock:step', { step: +e.target.value })} aria-label="Mock step">
                   {status.mockSteps.map((s, i) => <option key={s.key} value={i}>{i}. {s.label}</option>)}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
-import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps } from '../components/ui';
+import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps } from '../components/ui';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, pointsToRank, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo } from '../lib/format';
 
 export interface MatchRow {
@@ -54,10 +54,10 @@ export default function Dashboard() {
           <div className="min-w-0">
             <div className="kicker">{a.platform} · level {a.level}{a.isLive ? ' · in game now' : ''}</div>
             <h1 className="selectable font-display text-[40px] font-extrabold leading-none" style={{ fontVariationSettings: "'wdth' 78" }}>{a.gameName}<span className="ml-1 text-[22px] font-semibold text-dim">#{a.tagLine}</span></h1>
-            <div className="mt-1 flex items-center gap-2 text-[12px] text-ash">
+            <div className="mt-1 flex items-center gap-2 text-label text-ash">
               <span>DPM data {a.updatedAt ? timeAgo(new Date(a.updatedAt).getTime()) : 'never updated'}</span>
               {stale && <Pill tone="text-warn">stale</Pill>}
-              <button className="btn !h-6 !px-2 !text-[11.5px]" onClick={refresh} disabled={busy}><RefreshCw size={12} className={busy ? 'animate-spin' : ''} />Update now</button>
+              <button className="btn !h-6 !px-2 !text-meta" onClick={refresh} disabled={busy}><RefreshCw size={12} className={busy ? 'animate-spin' : ''} />Update now</button>
             </div>
           </div>
           <div className="flex-1" />
@@ -68,7 +68,7 @@ export default function Dashboard() {
                 <div className="kicker">Ranked Solo/Duo</div>
                 <div className={`font-display text-[30px] font-extrabold leading-none ${tierTone(solo.tier)}`}>{rankLabel(solo.tier, solo.division)}</div>
                 <div className="num mt-1 text-[14px]"><b>{solo.lp} LP</b> <span className="text-ash">· {solo.wins}W {solo.losses}L · {games ? pct(solo.wins / games, 0) : '–'}</span></div>
-                {solo.top != null && <div className="num text-[11.5px] text-dim">top {solo.top.toFixed(1)}% of the ladder</div>}
+                {solo.top != null && <div className="num text-meta text-dim">top {solo.top.toFixed(1)}% of the ladder</div>}
               </div>
             </div>
           ) : <div className="text-ash">Unranked in Solo/Duo</div>}
@@ -85,10 +85,10 @@ export default function Dashboard() {
 
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title="LP over time" kicker="Climb" right={<span className="text-[11.5px] text-dim">daily points from DPM, exact points from your client</span>}>
+          <Section title="LP over time" note="Climb" right={<span className="text-meta text-dim">daily points from DPM, exact points from your client</span>}>
             <ClimbGraph history={p.rankHistory?.histogram || []} samples={p.lpSamples || []} />
           </Section>
-          <Section title="Match history" kicker={`${p.totalMatches} games on record`}>
+          <Section title="Match history" note={`${p.totalMatches} games on record`}>
             {matches.length === 0 ? <Empty>No games on record yet. Press "Update now".</Empty> : (
               <div>
                 {matches.map((m) => <MatchLine key={m.id} m={m} onOpen={() => go('postgame', { id: m.id })} />)}
@@ -99,13 +99,13 @@ export default function Dashboard() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title="Champions" kicker="This season, ranked">
+          <Section title="Champions" note="This season, ranked">
             {p.champions?.length ? (
               <table className="grid-table">
                 <thead><tr><th>Champion</th><th>Games</th><th>Win</th><th>KDA</th><th>Score</th></tr></thead>
                 <tbody>
-                  {p.champions.slice(0, 10).map((c: any) => (
-                    <tr key={c.championName} className="cursor-pointer" onClick={() => go('builds', { champion: c.championName })}>
+                  {p.champions.slice(0, 10).map((c: any, i: number) => (
+                    <tr key={c.championName} {...rowLink(() => go('builds', { champion: c.championName }), i === 0)}>
                       <td><span className="flex items-center gap-2"><ChampIcon k={c.championName} size={24} /><b className="max-w-[130px] truncate">{champName(champs, c.championName)}</b></span></td>
                       <td>{c.gamesPlayed}</td>
                       <td className={c.winrate >= 50 ? 'text-win' : 'text-loss'}>{c.winrate.toFixed(0)}%</td>
@@ -117,7 +117,7 @@ export default function Dashboard() {
               </table>
             ) : <Empty>No champion stats yet.</Empty>}
           </Section>
-          <Section title="Roles" kicker="Where you play">
+          <Section title="Roles" note="Where you play">
             <div className="flex flex-col gap-2 p-4">
               {(p.roles || []).length === 0 && <span className="text-ash">No role data.</span>}
               {(p.roles || []).map((r: any) => { const total = p.roles.reduce((s: number, x: any) => s + x.games, 0) || 1; return (
@@ -127,7 +127,7 @@ export default function Dashboard() {
               ); })}
             </div>
           </Section>
-          <Section title="Played with" kicker="Duos and regulars">
+          <Section title="Played with" note="Duos and regulars">
             {(p.playedWith || []).length ? (
               <table className="grid-table"><thead><tr><th>Player</th><th>Games</th><th>Win</th></tr></thead><tbody>
                 {p.playedWith.slice(0, 6).map((x: any) => <tr key={x.gameName + x.tagLine}><td className="selectable"><b>{x.gameName}</b><span className="text-dim">#{x.tagLine}</span></td><td>{x.games}</td><td className={x.wins / x.games >= 0.5 ? 'text-win' : 'text-loss'}>{pct(x.wins / x.games, 0)}</td></tr>)}
@@ -147,19 +147,19 @@ function MatchLine({ m, onOpen }: { m: MatchRow; onOpen: () => void }) {
   const tone = m.remake ? 'text-ash' : m.win ? 'text-win' : 'text-loss';
   return (
     <button onClick={onOpen} className={`flex w-full items-center gap-4 border-b hair px-4 py-2 text-left last:border-b-0 hover:brightness-125 ${wash}`}>
-      <div className="w-[92px] shrink-0"><div className={`text-[13px] font-bold ${tone}`}>{label}</div><div className="num text-[11.5px] text-ash">{queueName(m.queue)} · {clock(m.duration)}</div><div className="text-[11.5px] text-dim">{timeAgo(m.start)}</div></div>
+      <div className="w-[92px] shrink-0"><div className={`text-[13px] font-bold ${tone}`}>{label}</div><div className="num text-meta text-ash">{queueName(m.queue)} · {clock(m.duration)}</div><div className="text-meta text-dim">{timeAgo(m.start)}</div></div>
       <div className="flex shrink-0 items-center gap-2">
         <ChampIcon k={m.champion} size={40} />
         <div className="flex flex-col gap-0.5"><SpellIcon id={m.spells[0]} size={19} /><SpellIcon id={m.spells[1]} size={19} /></div>
         <div className="flex flex-col items-center gap-0.5"><RuneIcon id={m.keystone} size={19} /><StyleIcon id={m.subStyle} size={15} /></div>
       </div>
-      <div className="w-[120px] shrink-0"><div className="truncate text-[13px] font-bold">{champName(champs, m.champion)}</div><div className="flex items-center gap-1.5 text-[11.5px] text-ash"><LaneTag lane={m.lane} />{m.opponent && <><span>vs</span><ChampIcon k={m.opponent} size={16} /></>}</div></div>
-      <div className="num w-[96px] shrink-0"><div className="text-[14px] font-bold">{m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}</div><div className="text-[11.5px] text-ash">{kda(m.kills, m.deaths, m.assists)} KDA · {m.kp != null ? `${m.kp.toFixed(0)}% KP` : ''}</div></div>
-      <div className="num hidden w-[78px] shrink-0 text-[12px] text-ash lg:block"><div><b className="text-bone">{m.cs}</b> CS</div><div>{m.csm?.toFixed(1)} / min</div></div>
-      <div className="num hidden w-[110px] shrink-0 text-[12px] text-ash 2xl:block"><div>CS@15 <Delta v={m.cs15} /></div><div>Gold@15 <Delta v={m.gold15} /></div></div>
+      <div className="w-[120px] shrink-0"><div className="truncate text-[13px] font-bold">{champName(champs, m.champion)}</div><div className="flex items-center gap-1.5 text-meta text-ash"><LaneTag lane={m.lane} />{m.opponent && <><span>vs</span><ChampIcon k={m.opponent} size={16} /></>}</div></div>
+      <div className="num w-[96px] shrink-0"><div className="text-[14px] font-bold">{m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}</div><div className="text-meta text-ash">{kda(m.kills, m.deaths, m.assists)} KDA · {m.kp != null ? `${m.kp.toFixed(0)}% KP` : ''}</div></div>
+      <div className="num hidden w-[78px] shrink-0 text-label text-ash lg:block"><div><b className="text-bone">{m.cs}</b> CS</div><div>{m.csm?.toFixed(1)} / min</div></div>
+      <div className="num hidden w-[110px] shrink-0 text-label text-ash 2xl:block"><div>CS@15 <Delta v={m.cs15} /></div><div>Gold@15 <Delta v={m.gold15} /></div></div>
       <div className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden md:flex">{[0, 1, 2, 3, 4, 5, 6].map((i) => <ItemIcon key={i} id={m.items[i]} size={24} />)}</div>
-      <div className="num w-[58px] shrink-0 text-right"><div className={`font-display text-[20px] font-bold leading-none ${scoreTone(m.score)}`}>{m.score != null ? m.score.toFixed(0) : '–'}</div><div className="text-[11px] text-dim">{m.scoreRank === 1 ? 'MVP' : m.scoreRank ? `#${m.scoreRank}` : 'score'}</div></div>
-      <div className="num w-[62px] shrink-0 text-right">{m.lp != null ? <div className="text-[14px]"><Delta v={m.lp} /> <span className="text-[11px] text-dim">LP</span></div> : <div className="text-[11.5px] text-dim">no LP</div>}<div className="text-[11px] text-dim">{m.tier ? `${rankLabel(m.tier, m.division)}` : ''}</div></div>
+      <div className="num w-[58px] shrink-0 text-right"><div className={`font-display text-[20px] font-bold leading-none ${scoreTone(m.score)}`}>{m.score != null ? m.score.toFixed(0) : '–'}</div><div className="text-meta text-dim">{m.scoreRank === 1 ? 'MVP' : m.scoreRank ? `#${m.scoreRank}` : 'score'}</div></div>
+      <div className="num w-[62px] shrink-0 text-right">{m.lp != null ? <div className="text-[14px]"><Delta v={m.lp} /> <span className="text-meta text-dim">LP</span></div> : <div className="text-meta text-dim">no LP</div>}<div className="text-meta text-dim">{m.tier ? `${rankLabel(m.tier, m.division)}` : ''}</div></div>
     </button>
   );
 }
@@ -191,7 +191,7 @@ function ClimbGraph({ history, samples }: { history: any[]; samples: any[] }) {
         <text x={padL} y={H - 6} fontSize={11} fill="var(--color-dim)">{new Date(tMin).toLocaleDateString('de-CH')}</text>
         <text x={W - padR} y={H - 6} fontSize={11} textAnchor="end" fill="var(--color-dim)">{new Date(tMax).toLocaleDateString('de-CH')}</text>
       </svg>
-      {h && <div className="num pointer-events-none absolute right-4 top-3 rounded-[6px] border border-line bg-ink-deep px-2.5 py-1 text-[12px]"><b>{h.label}</b> <span className="text-ash">· {new Date(h.t).toLocaleDateString('de-CH')} · {h.exact ? 'from client' : 'daily (DPM)'}</span></div>}
+      {h && <div className="num pointer-events-none absolute right-4 top-3 rounded-[6px] border border-line bg-ink-deep px-2.5 py-1 text-label"><b>{h.label}</b> <span className="text-ash">· {new Date(h.t).toLocaleDateString('de-CH')} · {h.exact ? 'from client' : 'daily (DPM)'}</span></div>}
     </div>
   );
 }

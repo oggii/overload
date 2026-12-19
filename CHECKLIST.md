@@ -37,6 +37,15 @@ installed. Every line under "Done" was re-checked on the Rust build.
 Not the same as DPM's: the draft score and win chance are our model, the benchmark target is the champion average
 in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn over the game.
 
+## Readability pass in 0.3.1 (checked in the browser preview with the flawless-ui-ux inspection CLI, 10 pages at 1920 and 1100 px)
+
+- [x] Contrast: 543 text nodes below 4.5:1 (all of them the `dim` colour) → 0
+- [x] Type: nothing below 11 px any more (about 1,990 nodes were 10 to 11.5 px); three named small-type roles
+- [x] Section headers: title first, the explanation as a sentence instead of an uppercase line
+- [x] Half-screen window (980 px): Live and Draft no longer cut off columns (checked at 980, 1100 and 1920)
+- [x] Rows that open a build are reachable by keyboard (one tab stop per table, arrows between rows; tested on the tier list)
+- [ ] Not checked: screen reader output, 200 % text scaling, the real app's fonts in these states (the preview ran on Linux)
+
 ## Not tested yet: needs the home PC with League
 
 - [ ] Real League client: lockfile discovery, event socket, champ-select session shape

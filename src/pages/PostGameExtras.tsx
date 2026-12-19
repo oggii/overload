@@ -12,8 +12,8 @@ export function TeamCompare({ g }: { g: any }) {
   ];
   const side = (t: any) => <span className={t.id === 100 ? 'text-side-blue' : 'text-side-red'}>{t.id === 100 ? 'Blue' : 'Red'} <span className={t.win ? 'text-win' : 'text-loss'}>{t.win ? 'won' : 'lost'}</span></span>;
   return (
-    <Section title="Teams" kicker="Totals and objectives">
-      <div className="flex items-center justify-between border-b hair px-4 py-1.5 text-[12px] font-bold">{side(a)}{side(b)}</div>
+    <Section title="Teams" note="Totals and objectives">
+      <div className="flex items-center justify-between border-b hair px-4 py-1.5 text-label font-bold">{side(a)}{side(b)}</div>
       <div className="py-1">
         {rows.filter(([, x, y]) => x != null && y != null).map(([label, x, y]) => {
           const sum = (x || 0) + (y || 0);
@@ -21,7 +21,7 @@ export function TeamCompare({ g }: { g: any }) {
           return (
             <div key={label} className="grid grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-3 px-4 py-1">
               <b className={`num text-right text-[13px] ${x! > y! ? 'text-bone' : 'text-ash'}`}>{num(x)}</b>
-              <div><div className="mb-0.5 text-center text-[11px] text-ash">{label}</div><div className="flex h-1.5 overflow-hidden rounded-full bg-ink-deep"><div className="bg-side-blue" style={{ width: `${share * 100}%` }} /><div className="flex-1 bg-side-red" /></div></div>
+              <div><div className="mb-0.5 text-center text-meta text-ash">{label}</div><div className="flex h-1.5 overflow-hidden rounded-full bg-ink-deep"><div className="bg-side-blue" style={{ width: `${share * 100}%` }} /><div className="flex-1 bg-side-red" /></div></div>
               <b className={`num text-[13px] ${y! > x! ? 'text-bone' : 'text-ash'}`}>{num(y)}</b>
             </div>
           );

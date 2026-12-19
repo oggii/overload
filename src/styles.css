@@ -22,8 +22,9 @@
   --color-arcane-wash: oklch(0.25 0.075 300);
 
   --color-bone: oklch(0.955 0.014 262);
-  --color-ash: oklch(0.73 0.03 268);
-  --color-dim: oklch(0.585 0.036 270);
+  /* three text steps; even the quietest one clears 4.5:1 on every surface, washes included */
+  --color-ash: oklch(0.77 0.028 268);
+  --color-dim: oklch(0.66 0.034 270);
 
   --color-win: oklch(0.79 0.16 156);
   --color-win-wash: oklch(0.235 0.05 168);
@@ -36,6 +37,11 @@
 
   --font-display: 'Bricolage Grotesque', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+  /* small type roles: nothing on screen is set below 11px */
+  --text-micro: 11px; /* badges and tags */
+  --text-meta: 12px; /* captions, secondary lines */
+  --text-label: 13px; /* controls, dense rows */
 
   --radius-chip: 4px;
   --radius-box: 8px;
@@ -57,7 +63,7 @@ body {
 .selectable { user-select: text; }
 
 .font-display { font-family: var(--font-display); font-variation-settings: 'wdth' 86; letter-spacing: -0.012em; }
-.kicker { font-size: 10.5px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--color-dim); }
+.kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--color-dim); }
 
 /* title bar drag strips (the window has no native frame): dragging is wired in src/lib/host.ts */
 .drag { user-select: none; }
@@ -97,10 +103,11 @@ button:disabled { cursor: default; opacity: 0.5; }
 @keyframes pip { 50% { opacity: 0.25; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
-.card { background: var(--color-ink-raised); border: 1px solid var(--color-line-soft); border-radius: var(--radius-box); }
+/* min-width 0 lets a card shrink inside a grid; if its content (a wide table) still does not fit, the card scrolls sideways instead of hiding columns */
+.card { background: var(--color-ink-raised); border: 1px solid var(--color-line-soft); border-radius: var(--radius-box); min-width: 0; overflow-x: auto; }
 .hair { border-color: var(--color-line-soft); }
 .btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 12.5px;
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 13px;
   background: var(--color-ink-high); color: var(--color-bone); border: 1px solid var(--color-line);
 }
 .btn:hover:not(:disabled) { border-color: var(--color-rune-mid); }
@@ -113,7 +120,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 select.input { padding-right: 6px; }
 
 table.grid-table { width: 100%; border-collapse: collapse; }
-table.grid-table th { text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-dim); padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
+table.grid-table th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--color-dim); padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
 table.grid-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
 table.grid-table tr:last-child td { border-bottom: 0; }
 table.grid-table tbody tr:hover td { background: oklch(0.25 0.05 276 / 0.5); }
+/* a row that opens something: reachable by keyboard, with the focus ring inside the row */
+table.grid-table tr[role='link'] { cursor: pointer; }
+table.grid-table tr[role='link']:focus-visible { outline: 2px solid var(--color-rune); outline-offset: -2px; }

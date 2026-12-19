@@ -17,7 +17,7 @@ No pure black, no pure white. Every neutral carries a little indigo chroma (hue 
 | `rune` | `oklch(0.81 0.125 228)` | the one accent: active nav, primary button, focus ring, "you" |
 | `rune-mid`, `rune-deep`, `rune-wash` | | bars, borders, selected-row wash |
 | `arcane` | `oklch(0.68 0.18 300)` | quiet second voice: scroll violet, mock badge, exact LP points |
-| `bone` / `ash` / `dim` | `0.955` / `0.73` / `0.585` L | text: primary, secondary, tertiary |
+| `bone` / `ash` / `dim` | `0.955` / `0.77` / `0.66` L | text: primary, secondary, tertiary. `dim` clears 4.5:1 on every surface including the washes (it was 0.585 and failed on all of them) |
 | `win` / `loss` + washes | green 156 / red 22 | results, always with a text label too |
 | `gold` | `oklch(0.84 0.125 88)` | peaks, S+ tier, top scores |
 | `side-blue` / `side-red` | 245 / 14 | team identity, kept apart from win/loss |
@@ -26,7 +26,9 @@ No pure black, no pure white. Every neutral carries a little indigo chroma (hue 
 
 - Display: **Bricolage Grotesque** (variable, width axis at 86, 78 for the masthead name), weights 700 to 800.
 - UI text: Segoe UI Variable (Windows-native, crisp at 12 to 14 px on a second monitor).
-- Kickers: 10.5 px, weight 600, uppercase, tracked +0.13em.
+- Kickers: 11 px, weight 600, uppercase, tracked +0.11em. Only for short labels (a stat name, a column head). A sentence is never set as a kicker.
+- Small type has three roles, as tokens in `src/styles.css`: `text-micro` 11 px (badges, tags), `text-meta` 12 px (captions, secondary lines), `text-label` 13 px (controls, dense rows). Body is 14 px. Nothing is set below 11 px: the panel is read at arm's length next to a game.
+- A section header is the title first, then one plain sentence (`note`) in `dim` that says what the block shows.
 - `tabular-nums` on every number in a column. No monospace family.
 
 ## Layout and components
@@ -39,6 +41,8 @@ No pure black, no pure white. Every neutral carries a little indigo chroma (hue 
 - Cards only where a card is the right affordance; tables use hairlines, 6 px row padding.
 - Draft and Live are three fixed columns (your side, centre, their side) that scroll independently, so the header with
   the win bar never leaves the screen.
+- Narrow windows (the minimum is 980 px, which is what snapping to half a 1920 screen gives): below 1500 px Live folds lanes and "you" into one scrolling column and keeps the timers column fixed; the lanes table moves KDA and CS under the champion so the gold lead and both sides stay visible. Below 1300 px Draft narrows its team columns and drops the ally spell icons. Below 1400 px the header disclaimers go. A card whose table still does not fit scrolls sideways; columns are never cut off.
+- Table rows that open something are links for the keyboard too: one tab stop per table, Up / Down / Home / End between rows, Enter or Space to open.
 - Radii: 4 px chips and icons, 8 px containers. Flat: no shadows except toasts and the champion search dropdown.
 
 ## Motion

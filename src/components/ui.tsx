@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from 'react';
+import { type KeyboardEvent, type ReactNode, useMemo } from 'react';
 import { useApp } from '../lib/api';
 import { LANE_LABEL, num, pct, signed } from '../lib/format';
 
@@ -57,12 +57,13 @@ export function SpellIcon({ id, size = 22 }: { id?: number | null; size?: number
   return <img src={s.icon} alt={s.name} title={s.name} style={box} className="inline-block shrink-0 rounded-[4px] bg-ink-deep" loading="lazy" draggable={false} />;
 }
 
-export function Section({ title, kicker, right, children, className = '' }: { title?: ReactNode; kicker?: string; right?: ReactNode; children: ReactNode; className?: string }) {
+/** A titled block. `note` is one plain sentence under the title that says what the block shows. */
+export function Section({ title, note, right, children, className = '' }: { title?: ReactNode; note?: string; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`card ${className}`}>
       {(title || right) && (
-        <header className="flex items-center justify-between gap-3 border-b hair px-4 py-2.5">
-          <div>{kicker && <div className="kicker">{kicker}</div>}<h2 className="font-display text-[15px] font-bold leading-tight">{title}</h2></div>
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b hair px-4 py-2.5">
+          <div className="min-w-0"><h2 className="font-display text-[15px] font-bold leading-tight">{title}</h2>{note && <p className="text-meta leading-snug text-dim">{note}</p>}</div>
           {right}
         </header>
       )}
@@ -75,12 +76,12 @@ export function Stat({ label, value, sub, tone = '' }: { label: string; value: R
     <div className="min-w-0 px-4 py-3">
       <div className="kicker">{label}</div>
       <div className={`num font-display text-[22px] font-bold leading-tight ${tone}`}>{value}</div>
-      {sub != null && <div className="num truncate text-[12px] text-ash">{sub}</div>}
+      {sub != null && <div className="num truncate text-label text-ash">{sub}</div>}
     </div>
   );
 }
 export function Pill({ children, tone = 'text-ash', className = '' }: { children: ReactNode; tone?: string; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 rounded-[4px] border border-line-soft bg-ink-deep px-1.5 py-[1px] text-[11px] font-semibold ${tone} ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-[4px] border border-line-soft bg-ink-deep px-1.5 py-[1px] text-meta font-semibold ${tone} ${className}`}>{children}</span>;
 }
 export function Delta({ v, digits = 0, unit = '', invert = false }: { v: number | null | undefined; digits?: number; unit?: string; invert?: boolean }) {
   if (v == null || !Number.isFinite(v)) return <span className="num text-dim">–</span>;
@@ -91,7 +92,7 @@ export function Delta({ v, digits = 0, unit = '', invert = false }: { v: number 
 export function Wr({ v, n, base = 0.5 }: { v: number | null | undefined; n?: number | null; base?: number }) {
   if (v == null) return <span className="num text-dim">–</span>;
   const d = v - base;
-  return <span className="num" title={n != null ? `${num(n)} games` : undefined}><span className={`font-semibold ${d > 0.012 ? 'text-win' : d < -0.012 ? 'text-loss' : 'text-bone'}`}>{pct(v)}</span>{n != null && <span className="ml-1.5 text-[11px] text-dim">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span>}</span>;
+  return <span className="num" title={n != null ? `${num(n)} games` : undefined}><span className={`font-semibold ${d > 0.012 ? 'text-win' : d < -0.012 ? 'text-loss' : 'text-bone'}`}>{pct(v)}</span>{n != null && <span className="ml-1.5 text-meta text-dim">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span>}</span>;
 }
 export function LaneTag({ lane }: { lane?: string | null }) { return lane ? <span className="kicker !tracking-[0.08em]">{LANE_LABEL[lane] || lane}</span> : null; }
 export function Spinner({ label = 'Loading' }: { label?: string }) { return <div className="flex items-center gap-2 px-4 py-6 text-ash"><span className="pip-live inline-block h-2 w-2 rounded-full bg-rune" />{label}…</div>; }
@@ -107,7 +108,7 @@ export function SplitBar({ left, right, leftLabel, rightLabel }: { left: number;
   return (
     <div>
       <div className="flex h-2 overflow-hidden rounded-full bg-ink-deep"><div className="bg-side-blue" style={{ width: `${(left / total) * 100}%` }} /><div className="bg-side-red" style={{ width: `${(right / total) * 100}%` }} /></div>
-      {(leftLabel || rightLabel) && <div className="num mt-1 flex justify-between text-[12px]"><span className="text-side-blue">{leftLabel}</span><span className="text-side-red">{rightLabel}</span></div>}
+      {(leftLabel || rightLabel) && <div className="num mt-1 flex justify-between text-label"><span className="text-side-blue">{leftLabel}</span><span className="text-side-red">{rightLabel}</span></div>}
     </div>
   );
 }
@@ -131,7 +132,7 @@ export function RunePage({ runes, compact }: { runes: { primaryStyle: number; su
     const rows = s.slots.filter((sl) => sl.type !== 'kStatMod');
     return (
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ash"><StyleIcon id={styleId} />{s.name}</div>
+        <div className="flex items-center gap-1.5 text-label font-semibold text-ash"><StyleIcon id={styleId} />{s.name}</div>
         {(secondary ? rows.slice(1) : rows).map((sl, i) => <div key={i} className="flex gap-1.5">{sl.perks.map((p) => <RuneIcon key={p} id={p} size={!secondary && i === 0 ? size + 6 : size} dim={!picked.has(p)} />)}</div>)}
       </div>
     );
@@ -157,4 +158,23 @@ export function RankEmblem({ tier, width = 96 }: { tier: string; width?: number 
       <img src={rankEmblemUrl(tier)} alt="" draggable={false} className="absolute max-w-none" style={{ width: 2560 * f, height: 1440 * f, left: -990 * f, top: -436 * f }} onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />
     </span>
   );
+}
+
+/**
+ * Props for a table row that opens something: click, Enter or Space.
+ * One tab stop per table (the first row); Up, Down, Home and End move between rows, so a long list does not trap Tab.
+ */
+export function rowLink(open: () => void, first = false) {
+  const move = (from: HTMLElement, to: Element | null | undefined) => { if (to instanceof HTMLElement && to.getAttribute('role') === 'link') { to.focus(); from.tabIndex = -1; to.tabIndex = 0; } };
+  return {
+    role: 'link' as const, tabIndex: first ? 0 : -1, onClick: open,
+    onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
+      const row = e.currentTarget;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); move(row, row.nextElementSibling); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(row, row.previousElementSibling); }
+      else if (e.key === 'Home') { e.preventDefault(); move(row, row.parentElement?.firstElementChild); }
+      else if (e.key === 'End') { e.preventDefault(); move(row, row.parentElement?.lastElementChild); }
+    },
+  };
 }

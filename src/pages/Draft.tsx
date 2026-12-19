@@ -24,7 +24,7 @@ export default function Draft() {
         <div className="max-w-[520px] text-center">
           <div className="font-display text-[28px] font-extrabold">Waiting for champ select</div>
           <p className="mt-2 text-ash">{status.lcu.connected ? 'The draft opens here on its own as soon as a champ select starts: picks scored against their comp, win chance of the draft, runes and build ready to import.' : 'Start the League client. Overload finds it by itself and follows it into champ select.'}</p>
-          {status.mock && <p className="mt-3 text-[12.5px] text-arcane">Mock client: pick a "Champ select" step in the selector at the top right.</p>}
+          {status.mock && <p className="mt-3 text-label text-arcane">Mock client: pick a "Champ select" step in the selector at the top right.</p>}
           <div className="mt-5 flex justify-center gap-2"><button className="btn" onClick={() => go('builds', { champion: settings.mains[0] })}>Open {settings.mains[0]} build</button><button className="btn" onClick={() => go('tierlist')}>Tier list</button></div>
         </div>
       </div>
@@ -43,22 +43,22 @@ export default function Draft() {
       {/* header: phase + win probability */}
       <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6 border-b hair bg-ink-deep px-6 py-3">
         <div>
-          <div className="kicker">Champ select · {d.tier.replace('_plus', '+')} data · patch {d.patch}</div>
+          <div className="kicker">Champ select<span className="hidden min-[1200px]:inline"> · {d.tier.replace('_plus', '+')} data · patch {d.patch}</span></div>
           <div className="font-display text-[22px] font-extrabold leading-tight">{d.myTurn ? (d.myAction === 'ban' ? 'Your ban' : 'Your pick') : d.phase === 'FINALIZATION' ? 'Finalization' : d.phase === 'PLANNING' ? 'Planning' : 'Picks and bans'}{lane && <span className="ml-2 text-[14px] font-semibold text-ash">you are {LANE_LABEL[lane]}</span>}</div>
         </div>
-        <div className="w-[420px]">
+        <div className="w-[300px] min-[1400px]:w-[420px]">
           {wp ? (
             <>
-              <div className="flex items-end justify-between"><span className="num font-display text-[26px] font-extrabold leading-none text-side-blue">{pct(wp.p, 0)}</span><span className="kicker">Draft win chance · {wp.picked[0]} vs {wp.picked[1]} picks</span><span className="num font-display text-[26px] font-extrabold leading-none text-side-red">{pct(1 - wp.p, 0)}</span></div>
+              <div className="flex items-end justify-between"><span className="num font-display text-[26px] font-extrabold leading-none text-side-blue">{pct(wp.p, 0)}</span><span className="kicker whitespace-nowrap">Draft win chance</span><span className="num font-display text-[26px] font-extrabold leading-none text-side-red">{pct(1 - wp.p, 0)}</span></div>
               <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-ink"><div className="bg-side-blue transition-[width] duration-500" style={{ width: `${wp.p * 100}%` }} /><div className="flex-1 bg-side-red" /></div>
-              <div className="num mt-1 flex justify-center gap-4 text-[11.5px] text-ash">{Object.entries(wp.parts as Record<string, number>).map(([k, v]) => <span key={k}>{PART_LABEL[k]} <b className={v > 0.005 ? 'text-win' : v < -0.005 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}</div>
+              <div className="num mt-1 flex flex-wrap justify-center gap-x-4 text-meta text-ash">{Object.entries(wp.parts as Record<string, number>).map(([k, v]) => <span key={k} className="whitespace-nowrap">{PART_LABEL[k]} <b className={v > 0.005 ? 'text-win' : v < -0.005 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}<span className="whitespace-nowrap text-dim">{wp.picked[0]} vs {wp.picked[1]} picks</span></div>
             </>
-          ) : <div className="text-center text-[12.5px] text-dim">{d.loading ? 'Reading the draft…' : 'Win chance appears once both sides have a pick.'}</div>}
+          ) : <div className="text-center text-label text-dim">{d.loading ? 'Reading the draft…' : 'Win chance appears once both sides have a pick.'}</div>}
         </div>
-        <div className="text-right text-[11.5px] text-dim">Estimate from public win rates.<br />Not a guarantee, a second opinion.</div>
+        <div className="hidden text-right text-meta text-dim min-[1400px]:block">Estimate from public win rates.<br />Not a guarantee, a second opinion.</div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[250px_minmax(0,1fr)_250px] gap-0">
+      <div className="grid min-h-0 flex-1 grid-cols-[184px_minmax(0,1fr)_184px] gap-0 min-[1300px]:grid-cols-[250px_minmax(0,1fr)_250px]">
         {/* my team */}
         <div className="overflow-y-auto border-r hair">
           <TeamColumn title="Your team" tone="text-side-blue" team={my} bans={d.bans.my} comp={d.comp?.my} />
@@ -66,27 +66,27 @@ export default function Draft() {
 
         {/* centre: recommendations + build */}
         <div className="min-w-0 overflow-y-auto p-4">
-          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <Section title="Picks for this lobby" kicker={lane ? `${LANE_LABEL[lane]} · scored against their comp` : 'Candidates'} right={d.loading ? <span className="text-[11.5px] text-dim">scoring…</span> : <span className="text-[11.5px] text-dim">{d.candidates.length} scored</span>}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <Section title="Picks for this lobby" note={lane ? `${LANE_LABEL[lane]} · scored against their comp` : 'Candidates'} right={d.loading ? <span className="text-meta text-dim">scoring…</span> : <span className="text-meta text-dim">{d.candidates.length} scored</span>}>
               <CandidateFilters value={filters} onChange={setFilters} hidden={d.candidates.length - shown.length} />
               {shown.length === 0 && d.candidates.length > 0 ? <Empty>Every scored champion is hidden by the filters.</Empty> : d.candidates.length === 0 ? (d.loading ? <Spinner label="Scoring champions" /> : <Empty>No candidates. Is your position set?</Empty>) : (
                 <div>
                   {shown.slice(0, 14).map((c: any, i: number) => (
                     <div key={c.key} className={`border-b hair last:border-b-0 ${c.current ? 'bg-rune-wash' : ''}`}>
                       <button className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-ink-high/60" onClick={() => setOpen(open === c.key ? null : c.key)} aria-expanded={open === c.key}>
-                        <span className="num w-5 text-[12px] text-dim">{i + 1}</span>
+                        <span className="num w-5 text-label text-dim">{i + 1}</span>
                         <ChampIcon id={c.id} size={36} />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-[13px] font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-[10.5px] font-bold text-rune">MAIN</span>}{c.mastery && <span className="num rounded-[4px] bg-ink-deep px-1.5 text-[10.5px] font-semibold text-ash" title={num(c.mastery.points) + ' mastery points'}>M{c.mastery.level}</span>}{c.offMeta && <span className="rounded-[4px] bg-ink-deep px-1.5 text-[10.5px] font-semibold text-warn">off-meta</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
-                          <div className="num flex flex-wrap gap-x-3 text-[11.5px] text-ash">{Object.entries(c.parts as Record<string, number>).map(([k, v]) => <span key={k}>{PART_LABEL[k]} <b className={v > 0.01 ? 'text-win' : v < -0.01 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}{c.personal && <span className="text-dim">{c.personal.games} games, {pct(c.personal.wins / c.personal.games, 0)}</span>}</div>
+                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-[13px] font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">MAIN</span>}{c.mastery && <span className="num rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-ash" title={num(c.mastery.points) + ' mastery points'}>M{c.mastery.level}</span>}{c.offMeta && <span className="rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-warn">off-meta</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
+                          <div className="num flex flex-wrap gap-x-3 text-meta text-ash">{Object.entries(c.parts as Record<string, number>).map(([k, v]) => <span key={k}>{PART_LABEL[k]} <b className={v > 0.01 ? 'text-win' : v < -0.01 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}{c.personal && <span className="text-dim">{c.personal.games} games, {pct(c.personal.wins / c.personal.games, 0)}</span>}</div>
                         </div>
-                        <div className="num text-right"><div className={`font-display text-[20px] font-bold leading-none ${c.expectedWr >= 0.52 ? 'text-win' : c.expectedWr < 0.49 ? 'text-loss' : 'text-bone'}`}>{pct(c.expectedWr)}</div><div className="text-[10.5px] text-dim">expected</div></div>
+                        <div className="num text-right"><div className={`font-display text-[20px] font-bold leading-none ${c.expectedWr >= 0.52 ? 'text-win' : c.expectedWr < 0.49 ? 'text-loss' : 'text-bone'}`}>{pct(c.expectedWr)}</div><div className="text-micro text-dim">expected</div></div>
                       </button>
                       {open === c.key && (
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t hair bg-ink-deep px-4 py-2 text-[12px]">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t hair bg-ink-deep px-4 py-2 text-label">
                           {c.details.length === 0 && <span className="text-dim">No matchup data against the champions picked so far.</span>}
                           {c.details.slice(0, 8).map((x: any) => <span key={x.kind + x.key} className="flex items-center gap-1.5"><span className="text-dim">{x.kind}</span><ChampIcon k={x.key} size={18} /><Wr v={x.wr} n={x.n} /></span>)}
-                          <button className="btn !h-6 !px-2 !text-[11.5px]" onClick={() => go('builds', { champion: c.key, lane })}>Full build</button>
+                          <button className="btn !h-6 !px-2 !text-meta" onClick={() => go('builds', { champion: c.key, lane })}>Full build</button>
                         </div>
                       )}
                     </div>
@@ -97,8 +97,8 @@ export default function Draft() {
 
             <div className="flex min-w-0 flex-col gap-4">
               {d.build ? (
-                <Section title={`${champName(champs, d.build.key)} ${LANE_LABEL[d.build.lane]}`} kicker={d.build.forIntent ? 'Build for your hover' : 'Build for your pick'} right={<ImportBar champion={d.build.key} lane={d.build.lane} />}>
-                  {d.build.matchup?.key && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-[12.5px]"><span className="text-ash">Lane vs</span><ChampIcon k={d.build.matchup.key} size={20} /><b>{champName(champs, d.build.matchup.key)}</b>{d.build.matchup.wr != null ? <><Wr v={d.build.matchup.wr} n={d.build.matchup.n} base={d.build.baseWr} />{d.build.matchup.gold15 != null && <span className="num text-ash">gold@15 <b className={d.build.matchup.gold15 >= 0 ? 'text-win' : 'text-loss'}>{d.build.matchup.gold15 >= 0 ? '+' : '−'}{num(Math.abs(d.build.matchup.gold15))}</b></span>}</> : <span className="text-dim">no data for this matchup</span>}</div>}
+                <Section title={`${champName(champs, d.build.key)} ${LANE_LABEL[d.build.lane]}`} note={d.build.forIntent ? 'Build for your hover' : 'Build for your pick'} right={<ImportBar champion={d.build.key} lane={d.build.lane} />}>
+                  {d.build.matchup?.key && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-label"><span className="text-ash">Lane vs</span><ChampIcon k={d.build.matchup.key} size={20} /><b>{champName(champs, d.build.matchup.key)}</b>{d.build.matchup.wr != null ? <><Wr v={d.build.matchup.wr} n={d.build.matchup.n} base={d.build.baseWr} />{d.build.matchup.gold15 != null && <span className="num text-ash">gold@15 <b className={d.build.matchup.gold15 >= 0 ? 'text-win' : 'text-loss'}>{d.build.matchup.gold15 >= 0 ? '+' : '−'}{num(Math.abs(d.build.matchup.gold15))}</b></span>}</> : <span className="text-dim">no data for this matchup</span>}</div>}
                   <div className="p-4"><RunePage runes={d.build.runes} compact /></div>
                   <div className="flex flex-wrap items-center gap-5 border-t hair px-4 py-3">
                     <div><div className="kicker mb-1">Spells</div><div className="flex gap-1.5">{(d.build.spells || []).map((s: number) => <SpellIcon key={s} id={s} size={26} />)}</div></div>
@@ -108,13 +108,13 @@ export default function Draft() {
                   </div>
                   <div className="border-t hair"><CorePaths core={d.build.core} /></div>
                 </Section>
-              ) : <Section title="Build" kicker="Hover a champion"><Empty>{d.loading ? 'Loading…' : 'Hover or pick a champion to get its runes and build.'}</Empty></Section>}
+              ) : <Section title="Build" note="Hover a champion"><Empty>{d.loading ? 'Loading…' : 'Hover or pick a champion to get its runes and build.'}</Empty></Section>}
 
-              <Section title="Ban ideas" kicker={d.build ? `What beats ${champName(champs, d.build.key)} in lane` : 'For your pick'}>
-                {d.banIdeas?.length ? <div className="flex flex-wrap gap-3 p-4">{d.banIdeas.map((b: any) => <div key={b.key} className="flex items-center gap-2 rounded-[6px] border border-line-soft bg-ink-deep px-2 py-1.5"><ChampIcon id={b.id} size={28} /><div className="num text-[12px] leading-tight"><b>{champName(champs, b.key)}</b><div><span className="text-loss">{pct(b.wr)}</span> <span className="text-dim">for you · {b.pickrate.toFixed(1)}% picked</span></div></div></div>)}</div> : <Empty>{d.loading ? 'Loading…' : 'Nothing dangerous left unbanned in the data.'}</Empty>}
+              <Section title="Ban ideas" note={d.build ? `What beats ${champName(champs, d.build.key)} in lane` : 'For your pick'}>
+                {d.banIdeas?.length ? <div className="flex flex-wrap gap-3 p-4">{d.banIdeas.map((b: any) => <div key={b.key} className="flex items-center gap-2 rounded-[6px] border border-line-soft bg-ink-deep px-2 py-1.5"><ChampIcon id={b.id} size={28} /><div className="num text-label leading-tight"><b>{champName(champs, b.key)}</b><div><span className="text-loss">{pct(b.wr)}</span> <span className="text-dim">for you · {b.pickrate.toFixed(1)}% picked</span></div></div></div>)}</div> : <Empty>{d.loading ? 'Loading…' : 'Nothing dangerous left unbanned in the data.'}</Empty>}
               </Section>
 
-              {wp?.pairs?.length > 0 && <Section title="Matchups that decide this draft" kicker="Strongest pairs">
+              {wp?.pairs?.length > 0 && <Section title="Matchups that decide this draft" note="Strongest pairs">
                 <table className="grid-table"><thead><tr><th>Yours</th><th>Theirs</th><th>Win</th><th>Effect</th></tr></thead><tbody>{wp.pairs.slice(0, 6).map((p: any, i: number) => <tr key={i}><td><span className="flex items-center gap-2"><ChampIcon k={p.a} size={20} />{champName(champs, p.a)}</span></td><td><span className="flex items-center gap-2"><ChampIcon k={p.e} size={20} />{champName(champs, p.e)}</span></td><td><Wr v={p.wr} n={p.n} /></td><td className={p.effect >= 0 ? 'font-semibold text-win' : 'font-semibold text-loss'}>{p.effect >= 0 ? '+' : '−'}{Math.abs(pts(p.effect)).toFixed(1)}</td></tr>)}</tbody></table>
               </Section>}
             </div>
@@ -136,17 +136,17 @@ function TeamColumn({ title, tone, team, bans, enemy, comp }: { title: string; t
     <div>
       <div className="border-b hair px-4 py-2.5"><div className={`font-display text-[15px] font-bold ${tone}`}>{title}</div></div>
       {team.map((p) => (
-        <div key={p.cellId} className={`flex items-center gap-3 border-b hair px-4 py-2.5 ${p.isMe ? 'bg-rune-wash' : ''}`}>
-          <ChampIcon id={p.championId || null} size={44} dim={p.intent} />
+        <div key={p.cellId} className={`flex items-center gap-2.5 border-b hair px-3 py-2.5 min-[1300px]:gap-3 min-[1300px]:px-4 ${p.isMe ? 'bg-rune-wash' : ''}`}>
+          <span className="shrink-0 origin-left scale-[0.82] min-[1300px]:scale-100"><ChampIcon id={p.championId || null} size={44} dim={p.intent} /></span>
           <div className="min-w-0">
-            <div className="truncate text-[13.5px] font-bold">{p.key ? champName(champs, p.key) : <span className="font-normal text-dim">picking…</span>}{p.isMe && <span className="ml-1.5 text-[11px] font-semibold text-rune">you</span>}</div>
-            <div className="flex items-center gap-1.5 text-[11.5px] text-ash"><LanePicker seat={p} />{enemy && p.laneGuessed && p.key && <span className="text-dim">guessed</span>}{p.intent && <span className="text-dim">hover</span>}{p.locked && <span className="text-win">locked</span>}</div>
+            <div className="truncate text-[13.5px] font-bold">{p.key ? champName(champs, p.key) : <span className="font-normal text-dim">picking…</span>}{p.isMe && <span className="ml-1.5 text-meta font-semibold text-rune">you</span>}</div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-meta text-ash"><LanePicker seat={p} />{enemy && p.laneGuessed && p.key && <span className="text-dim">guessed</span>}{p.intent && <span className="text-dim">hover</span>}{p.locked && <span className="text-win">locked</span>}</div>
           </div>
-          {!enemy && (p.spells?.[0] > 0) && <div className="ml-auto flex gap-1"><SpellIcon id={p.spells[0]} size={18} /><SpellIcon id={p.spells[1]} size={18} /></div>}
+          {!enemy && (p.spells?.[0] > 0) && <div className="ml-auto hidden shrink-0 flex-col gap-1 min-[1300px]:flex"><SpellIcon id={p.spells[0]} size={18} /><SpellIcon id={p.spells[1]} size={18} /></div>}
         </div>
       ))}
       <CompBar comp={comp} />
-      <div className="px-4 py-3"><div className="kicker mb-1.5">Bans</div><div className="flex flex-wrap gap-1.5">{bans.length ? bans.map((b, i) => <ChampIcon key={i} id={b} size={26} dim />) : <span className="text-[12px] text-dim">none yet</span>}</div></div>
+      <div className="px-4 py-3"><div className="kicker mb-1.5">Bans</div><div className="flex flex-wrap gap-1.5">{bans.length ? bans.map((b, i) => <ChampIcon key={i} id={b} size={26} dim />) : <span className="text-label text-dim">none yet</span>}</div></div>
     </div>
   );
 }

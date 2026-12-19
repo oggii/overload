@@ -37,10 +37,10 @@ export default function PostGame() {
           <div>
             <div className="kicker">{queueName(g.queue)} · {clock(g.duration)} · {timeAgo(g.start)}{!params.id ? ' · latest game on record' : ''}</div>
             <h1 className={`font-display text-[38px] font-extrabold leading-none ${me?.win ? 'text-win' : 'text-loss'}`}>{me ? (me.win ? 'Victory' : 'Defeat') : 'Game'}<span className="ml-3 text-[22px] font-semibold text-bone">{me ? champName(champs, me.champion) : ''}{me?.opponent && <span className="text-ash"> vs {champName(champs, me.opponent)}</span>}</span></h1>
-            {fresh && <div className="mt-1 text-[12.5px] text-ash">{post.lp?.before ? <>Client LP: <b className="text-bone">{rankLabel(post.lp.before.tier, post.lp.before.division)} {post.lp.before.lp}</b> → <b className="text-bone">{rankLabel(post.lp.now.tier, post.lp.now.division)} {post.lp.now.lp}</b></> : 'Game just ended.'} {post.refreshed ? 'DPM has re-read your account.' : 'Waiting for DPM to pick up the game (about a minute)…'}</div>}
+            {fresh && <div className="mt-1 text-label text-ash">{post.lp?.before ? <>Client LP: <b className="text-bone">{rankLabel(post.lp.before.tier, post.lp.before.division)} {post.lp.before.lp}</b> → <b className="text-bone">{rankLabel(post.lp.now.tier, post.lp.now.division)} {post.lp.now.lp}</b></> : 'Game just ended.'} {post.refreshed ? 'DPM has re-read your account.' : 'Waiting for DPM to pick up the game (about a minute)…'}</div>}
           </div>
           <div className="flex-1" />
-          {me && <div className="text-right"><div className="kicker">DPM score</div><div className={`num font-display text-[52px] font-extrabold leading-none ${scoreTone(me.score)}`}>{me.score?.toFixed(0) ?? '–'}</div><div className="text-[12.5px] text-ash">{me.scoreRank === 1 ? 'MVP of the lobby' : `#${me.scoreRank} of 10`}</div></div>}
+          {me && <div className="text-right"><div className="kicker">DPM score</div><div className={`num font-display text-[52px] font-extrabold leading-none ${scoreTone(me.score)}`}>{me.score?.toFixed(0) ?? '–'}</div><div className="text-label text-ash">{me.scoreRank === 1 ? 'MVP of the lobby' : `#${me.scoreRank} of 10`}</div></div>}
         </div>
         {me && (
           <div className="relative grid grid-cols-2 border-t hair md:grid-cols-4 xl:grid-cols-7 [&>*]:border-r [&>*]:border-line-soft">
@@ -58,14 +58,14 @@ export default function PostGame() {
       <div className="grid gap-4 p-4 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <TeamCompare g={g} />
-          <Section title="Scoreboard" kicker="MVP: best score of the winners. ACE: best of the losers">
+          <Section title="Scoreboard" note="MVP: best score of the winners. ACE: best of the losers">
             {g.teams.map((t: any) => <TeamTable key={t.id} team={t} duration={g.duration} />)}
           </Section>
-          {me?.itemActions?.length > 0 && <Section title="Your item path" kicker="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
+          {me?.itemActions?.length > 0 && <Section title="Your item path" note="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          {me?.scoreDetails && <Section title="Where the score came from" kicker="Points per area"><ScoreParts details={me.scoreDetails} /></Section>}
-          {me && g.benchmark?.stats && <Section title={`You vs the average ${champName(champs, me.champion)}`} kicker={`${LANE_LABEL[me.lane] || ''} · ${g.benchmark.tier?.replace('_plus', '+')} benchmark`}><Benchmark me={me} b={g.benchmark} duration={g.duration} /></Section>}
+          {me?.scoreDetails && <Section title="Where the score came from" note="Points per area"><ScoreParts details={me.scoreDetails} /></Section>}
+          {me && g.benchmark?.stats && <Section title={`You vs the average ${champName(champs, me.champion)}`} note={`${LANE_LABEL[me.lane] || ''} · ${g.benchmark.tier?.replace('_plus', '+')} benchmark`}><Benchmark me={me} b={g.benchmark} duration={g.duration} /></Section>}
         </div>
       </div>
     </div>
@@ -79,19 +79,19 @@ function TeamTable({ team, duration }: { team: any; duration: number }) {
   const maxDmg = Math.max(...team.players.map((p: any) => p.damage || 0), 1);
   return (
     <div className="border-b hair last:border-b-0">
-      <div className={`flex items-center gap-2 px-4 py-1.5 text-[12px] font-bold ${team.win ? 'bg-win-wash text-win' : 'bg-loss-wash text-loss'}`}>{team.win ? 'Victory' : 'Defeat'} <span className="font-normal text-ash">· {team.id === 100 ? 'Blue side' : 'Red side'} · {team.players.reduce((s: number, p: any) => s + p.kills, 0)} kills</span></div>
+      <div className={`flex items-center gap-2 px-4 py-1.5 text-label font-bold ${team.win ? 'bg-win-wash text-win' : 'bg-loss-wash text-loss'}`}>{team.win ? 'Victory' : 'Defeat'} <span className="font-normal text-ash">· {team.id === 100 ? 'Blue side' : 'Red side'} · {team.players.reduce((s: number, p: any) => s + p.kills, 0)} kills</span></div>
       <table className="grid-table">
         <thead><tr><th>Player</th><th>Score</th><th>KDA</th><th>CS</th><th>Damage</th><th>@15</th><th>Items</th></tr></thead>
         <tbody>
           {players.map((p: any) => (
             <tr key={p.puuid} className={p.isMe ? '[&>td]:!bg-rune-wash' : ''}>
               <td><span className="flex items-center gap-2"><ChampIcon k={p.champion} size={30} /><span className="flex flex-col gap-0.5"><span className="flex gap-0.5"><SpellIcon id={p.spells[0]} size={14} /><SpellIcon id={p.spells[1]} size={14} /></span><span className="flex gap-0.5"><RuneIcon id={p.runes.primary[0]} size={14} /></span></span>
-                <span className="min-w-0"><span className="selectable flex items-center gap-1.5"><b className="max-w-[150px] truncate">{p.proName || p.name}</b>{p.role === 'PRO' && <span className="rounded-[3px] bg-loss px-1 text-[10px] font-black text-ink-deep" title={p.proTeam || 'Pro'}>P</span>}{p.isMe && <span className="text-[11px] font-semibold text-rune">you</span>}</span><span className="text-[11px] text-dim">{p.tier ? `${rankLabel(p.tier, p.division)}${p.leaguePoints != null ? ` ${p.leaguePoints} LP` : ''}` : 'unranked'}</span></span></span></td>
-              <td><span className={`font-display text-[16px] font-bold ${scoreTone(p.score)}`}>{p.score?.toFixed(0) ?? '–'}</span> <span className={p.puuid === team.best ? 'rounded-[3px] bg-rune-wash px-1 text-[10.5px] font-bold text-rune' : 'text-[11px] text-dim'}>{p.puuid === team.best ? (team.win ? 'MVP' : 'ACE') : `#${p.scoreRank}`}</span></td>
-              <td><b>{p.kills}/{p.deaths}/{p.assists}</b><div className="text-[11px] text-dim">{p.kp?.toFixed(0)}% KP</div></td>
-              <td>{p.cs}<div className="text-[11px] text-dim">{p.csm?.toFixed(1)}/m</div></td>
+                <span className="min-w-0"><span className="selectable flex items-center gap-1.5"><b className="max-w-[150px] truncate">{p.proName || p.name}</b>{p.role === 'PRO' && <span className="rounded-[3px] bg-loss px-1 text-micro font-black text-ink-deep" title={p.proTeam || 'Pro'}>P</span>}{p.isMe && <span className="text-meta font-semibold text-rune">you</span>}</span><span className="text-meta text-dim">{p.tier ? `${rankLabel(p.tier, p.division)}${p.leaguePoints != null ? ` ${p.leaguePoints} LP` : ''}` : 'unranked'}</span></span></span></td>
+              <td><span className={`font-display text-[16px] font-bold ${scoreTone(p.score)}`}>{p.score?.toFixed(0) ?? '–'}</span> <span className={p.puuid === team.best ? 'rounded-[3px] bg-rune-wash px-1 text-micro font-bold text-rune' : 'text-meta text-dim'}>{p.puuid === team.best ? (team.win ? 'MVP' : 'ACE') : `#${p.scoreRank}`}</span></td>
+              <td><b>{p.kills}/{p.deaths}/{p.assists}</b><div className="text-meta text-dim">{p.kp?.toFixed(0)}% KP</div></td>
+              <td>{p.cs}<div className="text-meta text-dim">{p.csm?.toFixed(1)}/m</div></td>
               <td><div>{num(p.damage)}</div><div className="mt-0.5 h-1 w-20 overflow-hidden rounded-full bg-ink-deep"><div className={team.id === 100 ? 'h-full bg-side-blue' : 'h-full bg-side-red'} style={{ width: `${((p.damage || 0) / maxDmg) * 100}%` }} /></div></td>
-              <td className="text-[12px]"><Delta v={p.gold15} /> <span className="text-dim">g</span><div className="text-[11px]"><Delta v={p.cs15} /> <span className="text-dim">cs</span></div></td>
+              <td className="text-label"><Delta v={p.gold15} /> <span className="text-dim">g</span><div className="text-meta"><Delta v={p.cs15} /> <span className="text-dim">cs</span></div></td>
               <td><span className="flex gap-0.5">{[0, 1, 2, 3, 4, 5, 6].map((i) => <ItemIcon key={i} id={p.items[i]} size={22} />)}</span></td>
             </tr>
           ))}
@@ -114,10 +114,10 @@ function ScoreParts({ details }: { details: Record<string, { score: number; deta
             <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-ink-deep"><div className={`absolute top-0 h-full ${v.score >= 0 ? 'bg-rune-mid' : 'bg-loss'}`} style={{ width: `${(Math.abs(v.score) / max) * 100}%` }} /></div>
             <span className={`num w-12 text-right font-bold ${v.score >= 0 ? 'text-bone' : 'text-loss'}`}>{signed(v.score, 1)}</span>
           </button>
-          {open === k && <div className="num grid grid-cols-2 gap-x-6 gap-y-0.5 bg-ink-deep px-4 py-2 text-[12px]">{Object.entries(v.details || {}).sort((a, b) => b[1] - a[1]).map(([dk, dv]) => <div key={dk} className="flex justify-between"><span className="text-ash">{DETAIL_LABEL[dk] || dk}</span><b className={dv > 0 ? 'text-win' : dv < 0 ? 'text-loss' : 'text-dim'}>{signed(dv, 1)}</b></div>)}</div>}
+          {open === k && <div className="num grid grid-cols-2 gap-x-6 gap-y-0.5 bg-ink-deep px-4 py-2 text-label">{Object.entries(v.details || {}).sort((a, b) => b[1] - a[1]).map(([dk, dv]) => <div key={dk} className="flex justify-between"><span className="text-ash">{DETAIL_LABEL[dk] || dk}</span><b className={dv > 0 ? 'text-win' : dv < 0 ? 'text-loss' : 'text-dim'}>{signed(dv, 1)}</b></div>)}</div>}
         </div>
       ))}
-      <div className="px-4 pb-2 pt-1 text-[11.5px] text-dim">Click an area for its parts. Points are DPM's own scoring.</div>
+      <div className="px-4 pb-2 pt-1 text-meta text-dim">Click an area for its parts. Points are DPM's own scoring.</div>
     </div>
   );
 }
@@ -132,7 +132,7 @@ function Benchmark({ me, b, duration }: { me: any; b: any; duration: number }) {
   ];
   return (
     <>
-      {b.matchup?.wr != null && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-[12.5px]"><span className="text-ash">This matchup usually goes</span><Wr v={b.matchup.wr} n={b.matchup.n} base={b.baseWr} /><span className="text-ash">for your champion{b.matchup.gold15 != null && <>, gold@15 <Delta v={b.matchup.gold15} /></>}</span></div>}
+      {b.matchup?.wr != null && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-label"><span className="text-ash">This matchup usually goes</span><Wr v={b.matchup.wr} n={b.matchup.n} base={b.baseWr} /><span className="text-ash">for your champion{b.matchup.gold15 != null && <>, gold@15 <Delta v={b.matchup.gold15} /></>}</span></div>}
       <table className="grid-table"><thead><tr><th>Stat</th><th>You</th><th>Average</th><th>Difference</th></tr></thead><tbody>
         {rows.filter((r) => r[1] != null).map(([label, mine, bench, digits, higher]) => { const d = bench != null && mine != null ? mine - bench : null; return <tr key={label}><td className="text-ash">{label}</td><td><b>{num(mine, digits)}</b></td><td className="text-ash">{num(bench, digits)}</td><td>{d == null ? '–' : <Delta v={d} digits={digits} invert={!higher} />}</td></tr>; })}
       </tbody></table>
@@ -148,5 +148,5 @@ function ItemPath({ actions }: { actions: { timestamp: number; id: number; actio
     for (const a of buys) { const minute = Math.floor(a.timestamp / 60000); const last = out[out.length - 1]; if (last && minute - last.minute <= 0) last.ids.push(a.id); else out.push({ minute, ids: [a.id] }); }
     return out;
   }, [actions, sd]);
-  return <div className="flex flex-wrap items-start gap-x-2 gap-y-3 p-4">{groups.map((gr, i) => <div key={i} className="flex items-start gap-2"><div className="text-center"><div className="flex gap-0.5 rounded-[6px] bg-ink-deep p-1">{gr.ids.map((id, j) => <ItemIcon key={j} id={id} size={26} />)}</div><div className="num mt-0.5 text-[11px] text-dim">{gr.minute} min</div></div>{i < groups.length - 1 && <span className="mt-2 text-dim">›</span>}</div>)}</div>;
+  return <div className="flex flex-wrap items-start gap-x-2 gap-y-3 p-4">{groups.map((gr, i) => <div key={i} className="flex items-start gap-2"><div className="text-center"><div className="flex gap-0.5 rounded-[6px] bg-ink-deep p-1">{gr.ids.map((id, j) => <ItemIcon key={j} id={id} size={26} />)}</div><div className="num mt-0.5 text-meta text-dim">{gr.minute} min</div></div>{i < groups.length - 1 && <span className="mt-2 text-dim">›</span>}</div>)}</div>;
 }

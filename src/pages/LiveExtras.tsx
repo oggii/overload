@@ -9,7 +9,7 @@ type BenchRow = { label: string; mine: number; target: number | null; digits: nu
 export function BenchmarkPanel({ rows, time }: { rows?: BenchRow[]; time: number }) {
   if (!rows?.length) return null;
   return (
-    <Section title="Benchmark" kicker="You / the average on your champion" right={time < 180 ? <span className="text-[11.5px] text-dim">settles after a few minutes</span> : undefined}>
+    <Section title="Benchmark" note="You / the average on your champion" right={time < 180 ? <span className="text-meta text-dim">settles after a few minutes</span> : undefined}>
       <div className="grid grid-cols-3 [&>*]:border-b [&>*]:border-r [&>*]:border-line-soft">
         {rows.map((r) => {
           const d = r.target != null ? r.mine - r.target : null;
@@ -17,8 +17,8 @@ export function BenchmarkPanel({ rows, time }: { rows?: BenchRow[]; time: number
           return (
             <div key={r.label} className="px-4 py-2.5">
               <div className="kicker">{r.label}</div>
-              <div className="num flex items-baseline gap-1.5"><span className={`font-display text-[20px] font-bold ${even ? 'text-bone' : d! > 0 ? 'text-win' : 'text-loss'}`}>{r.mine.toFixed(r.digits)}</span><span className="text-[12.5px] text-ash">/ {r.target != null ? r.target.toFixed(r.digits) : '–'}</span></div>
-              <div className="text-[11px] text-dim">{d == null ? 'no target yet' : even ? `level with ${r.against}` : `${d > 0 ? 'ahead of' : 'behind'} ${r.against}`}</div>
+              <div className="num flex items-baseline gap-1.5 whitespace-nowrap"><span className={`font-display text-[20px] font-bold ${even ? 'text-bone' : d! > 0 ? 'text-win' : 'text-loss'}`}>{r.mine.toFixed(r.digits)}</span><span className="text-label text-ash">/ {r.target != null ? r.target.toFixed(r.digits) : '–'}</span></div>
+              <div className="text-meta text-dim">{d == null ? 'no target yet' : even ? `level with ${r.against}` : `${d > 0 ? 'ahead of' : 'behind'} ${r.against}`}</div>
             </div>
           );
         })}
@@ -37,9 +37,9 @@ export function ObjectiveBoard({ up, buffs, time }: { up?: any[]; buffs?: any[];
           <div className="font-display text-[15px] font-bold">Up now</div>
           <div className="mt-1.5 flex flex-col gap-1">
             {up.map((o) => (
-              <div key={o.id} className="flex items-center justify-between rounded-[6px] border border-line-soft bg-ink-deep px-2.5 py-1.5">
-                <span className="font-semibold text-warn">{o.label}{o.left ? ` · ${o.left} left` : ''}</span>
-                <span className="num text-[12px] text-ash">{o.leaves ? `leaves in ${clock(o.leaves - time)}` : `up for ${clock(time - o.since)}`}</span>
+              <div key={o.id} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[6px] border border-line-soft bg-ink-deep px-2.5 py-1.5">
+                <span className="whitespace-nowrap font-semibold text-warn">{o.label}{o.left ? ` · ${o.left} left` : ''}</span>
+                <span className="num whitespace-nowrap text-label text-ash">{o.leaves ? `leaves in ${clock(o.leaves - time)}` : `up for ${clock(time - o.since)}`}</span>
               </div>
             ))}
           </div>
@@ -52,11 +52,11 @@ export function ObjectiveBoard({ up, buffs, time }: { up?: any[]; buffs?: any[];
             {b.holders.map((h: any) => (
               <div key={h.key} title={`${h.champion}: ${h.state}`} className="text-center">
                 <ChampIcon k={h.key} size={30} dim={!h.has} />
-                <div className={`text-[10px] font-semibold ${h.has ? 'text-win' : 'text-dim'}`}>{h.has ? 'buff' : h.state === 'died since' ? 'lost it' : 'was dead'}</div>
+                <div className={`text-micro font-semibold ${h.has ? 'text-win' : 'text-dim'}`}>{h.has ? 'buff' : h.state === 'died since' ? 'lost it' : 'was dead'}</div>
               </div>
             ))}
           </div>
-          {!b.known && <div className="mt-1 text-[11px] text-dim">Overload was not watching when it fell, so who was dead at that moment is unknown.</div>}
+          {!b.known && <div className="mt-1 text-meta text-dim">Overload was not watching when it fell, so who was dead at that moment is unknown.</div>}
         </div>
       ))}
     </>
@@ -80,8 +80,8 @@ export function Scout({ ally, enemy }: { ally: any[]; enemy: any[] }) {
       <div className={`flex items-center gap-2.5 px-3 py-1.5 ${right ? 'flex-row-reverse text-right' : ''}`}>
         <ChampIcon k={p.key} size={28} />
         <div className="min-w-0 flex-1">
-          <div className={`flex items-center gap-1.5 ${right ? 'flex-row-reverse' : ''}`}><b className="selectable truncate text-[12.5px]">{p.name}</b>{tag && <span className={`rounded-[3px] px-1 text-[10px] font-bold ${tag === 'one-trick' ? 'bg-rune-wash text-rune' : 'bg-ink-deep text-ash'}`}>{tag}</span>}</div>
-          <div className="num text-[11.5px] text-ash">
+          <div className={`flex items-center gap-1.5 ${right ? 'flex-row-reverse' : ''}`}><b className="selectable truncate text-label">{p.name}</b>{tag && <span className={`rounded-[3px] px-1 text-micro font-bold ${tag === 'one-trick' ? 'bg-rune-wash text-rune' : 'bg-ink-deep text-ash'}`}>{tag}</span>}</div>
+          <div className="num text-meta text-ash">
             {!s ? (r.loading ? 'looking up…' : '–') : !s.found ? <span className="text-dim">not found on DPM</span> : (
               <>
                 {solo ? <><span className={tierTone(solo.tier)}>{rankLabel(solo.tier, solo.division)} {solo.lp} LP</span>{games > 0 && <> · {pct(solo.wins / games, 0)} of {games}</>}</> : <span className="text-dim">unranked</span>}
@@ -94,7 +94,7 @@ export function Scout({ ally, enemy }: { ally: any[]; enemy: any[] }) {
     );
   };
   return (
-    <Section title="Players" kicker="Solo queue rank and record on the champion they play" className="mt-4" right={r.loading ? <span className="text-[11.5px] text-dim">looking up…</span> : undefined}>
+    <Section title="Players" note="Solo queue rank and record on the champion they play" className="mt-4" right={r.loading ? <span className="text-meta text-dim">looking up…</span> : undefined}>
       {r.loading && !r.data ? <Spinner label="Looking up the ten players" /> : (
         <div className="grid grid-cols-2 [&>*:nth-child(odd)]:border-r [&>*]:border-b [&>*]:border-line-soft">
           {ally.map((p, i) => [<div key={`a${i}`}>{cell(p)}</div>, <div key={`e${i}`}>{enemy[i] ? cell(enemy[i], true) : null}</div>])}

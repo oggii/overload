@@ -13,6 +13,7 @@ export function previewHost(): Window['overload'] {
       const f = await fixtures;
       if (!f) return { ok: false, error: 'Preview: no fixtures. Record them with tools/record-fixtures.mjs (see README).' };
       if (name === 'state') return f.state[step] ?? f.state['0'];
+      if (name === 'window:displays') return { ok: true, data: f.state['0']?.data?.displays ?? [] };
       if (/^(mock|settings|import|notes|draft|window|open|dpm|spectate:launch|refresh)\b/.test(name)) return { ok: true, data: name === 'settings:set' ? f.state['0']?.data?.settings : true };
       const exact = f.calls[`${name} ${JSON.stringify(args ?? null)}`];
       if (exact) return exact;
