@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
-import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr } from '../components/ui';
+import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr, LaneIcon } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { CoachPanel } from './Coach';
 import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
@@ -89,7 +89,7 @@ export default function Live() {
               <tbody>
                 {d.lanes.map((l: any) => (
                   <tr key={l.lane} className={l.ally?.isMe ? '[&>td]:!bg-rune-wash' : ''}>
-                    <td className="text-ash">{LANE_LABEL[l.lane]}</td>
+                    <td className="text-ash"><LaneIcon lane={l.lane} /></td>
                     <td>{l.ally && <span className="flex items-center gap-2"><ChampIcon k={l.ally.key} size={30} dim={l.ally.dead} /><span><b>{l.ally.champion}</b><span className="num ml-1.5 text-meta text-dim">lv {l.ally.level}</span><div className="flex gap-0.5">{l.ally.items.slice(0, 6).map((it: any, i: number) => <ItemIcon key={i} id={it.id} size={16} />)}</div><div className="num text-meta text-ash min-[1500px]:hidden">{l.ally.kills}/{l.ally.deaths}/{l.ally.assists} · {l.ally.cs} CS</div></span></span>}</td>
                     <td className="hidden min-[1500px]:table-cell">{l.ally && `${l.ally.kills}/${l.ally.deaths}/${l.ally.assists}`}</td>
                     <td className="hidden min-[1500px]:table-cell">{l.ally?.cs}</td>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
-import { ChampIcon, RankEmblem, useChamps } from '../components/ui';
+import { ChampIcon, LaneIcon, RankEmblem, useChamps } from '../components/ui';
 import { LANE_LABEL, LANES, num, pct, rankLabel, tierTone } from '../lib/format';
 
 interface Player { side: 'ally' | 'enemy'; riotId: string; name: string; key: string | null; champion: string | null; lane: string | null; party?: number | null; isMe?: boolean; bot?: boolean }
@@ -36,7 +36,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
         <ChampIcon k={p.key} size={38} />
         <div className="min-w-0 flex-1">
           <div className="selectable truncate text-[13.5px] font-bold" title={p.riotId}>{p.name || p.champion || 'Hidden'}{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}</div>
-          <div className="text-meta text-ash">{p.champion}{p.lane ? ` · ${LANE_LABEL[p.lane]}` : ''}</div>
+          <div className="flex items-center gap-1.5 text-meta text-ash"><LaneIcon lane={p.lane} size={15} />{p.champion}</div>
         </div>
         {group && <span className={`rounded-[4px] bg-ink-deep px-1.5 py-0.5 text-micro font-bold ${GROUP_TONE[group.index % GROUP_TONE.length]}`} title={`Plays together with ${group.names.join(', ')}`}>DUO {String.fromCharCode(65 + group.index)}</span>}
       </header>
@@ -73,7 +73,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
             </div>
             <div title={roles.map((x) => `${LANE_LABEL[x.lane] || x.lane}: ${roleTotal ? Math.round((x.games / roleTotal) * 100) : 0}% played, ${Math.round(x.winrate)}% won`).join('\n')}>
               <div className="kicker mb-1">Main role</div>
-              {main ? <><div className="text-label font-semibold">{LANE_LABEL[main.lane] || main.lane}<span className="num ml-1.5 text-meta font-normal text-ash">{roleTotal ? Math.round((main.games / roleTotal) * 100) : 0}%</span></div><div className="num text-meta"><b className={wrTone(main.winrate / 100)}>{Math.round(main.winrate)}%</b> <span className="text-ash">won there</span></div></> : <div className="text-meta text-dim">unknown</div>}
+              {main ? <><div className="flex items-center text-label font-semibold"><LaneIcon lane={main.lane} size={22} className="text-bone" /><span className="num ml-1.5 text-meta font-normal text-ash">{roleTotal ? Math.round((main.games / roleTotal) * 100) : 0}%</span></div><div className="num text-meta"><b className={wrTone(main.winrate / 100)}>{Math.round(main.winrate)}%</b> <span className="text-ash">won there</span></div></> : <div className="text-meta text-dim">unknown</div>}
               {s.top?.length > 0 && <div className="mt-1.5 flex gap-1">{s.top.map((c: any) => <ChampIcon key={c.champion} k={c.champion} size={20} title={`${c.champion}: ${c.games} games, ${c.games ? Math.round((c.wins / c.games) * 100) : 0}% won`} />)}</div>}
             </div>
           </div>

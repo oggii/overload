@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
-import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps } from '../components/ui';
+import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps } from '../components/ui';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, pointsToRank, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo } from '../lib/format';
 
 export interface MatchRow {
@@ -121,7 +121,7 @@ export default function Dashboard() {
             <div className="flex flex-col gap-2 p-4">
               {(p.roles || []).length === 0 && <span className="text-ash">No role data.</span>}
               {(p.roles || []).map((r: any) => { const total = p.roles.reduce((s: number, x: any) => s + x.games, 0) || 1; return (
-                <div key={r.lane} className="flex items-center gap-3 text-[13px]"><span className="w-16 font-semibold">{LANE_LABEL[r.lane] || r.lane}</span>
+                <div key={r.lane} className="flex items-center gap-3 text-[13px]"><span className="w-8"><LaneIcon lane={r.lane} size={20} /></span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-deep"><div className="h-full bg-rune-mid" style={{ width: `${(r.games / total) * 100}%` }} /></div>
                   <span className="num w-16 text-right text-ash">{r.games} games</span><span className={`num w-10 text-right font-semibold ${r.winrate >= 50 ? 'text-win' : 'text-loss'}`}>{r.winrate.toFixed(0)}%</span></div>
               ); })}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
 import { ProBuilds } from './ProBuilds';
-import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
+import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 
 // values DPM accepts (checked 19.12.2026); 'all' is rejected
@@ -59,7 +59,7 @@ export default function Builds() {
             <div className="kicker">Build · patch {d?.patch || '…'}</div>
             <h1 className="font-display text-[36px] font-extrabold leading-none">{c?.name || champion}{d?.letter && <span className={`ml-3 text-[24px] ${letterTone(d.letter)}`}>{d.letter}</span>}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {(d?.lanes?.length ? d.lanes : LANES).map((l: string) => <button key={l} onClick={() => setLane(l)} className={`btn !h-7 ${d?.lane === l ? '!border-rune !text-rune' : ''}`}>{LANE_LABEL[l]}</button>)}
+              {(d?.lanes?.length ? d.lanes : LANES).map((l: string) => <button key={l} onClick={() => setLane(l)} className={`btn !h-7 ${d?.lane === l ? '!border-rune !text-rune' : ''}`} aria-label={LANE_LABEL[l]}><LaneIcon lane={l} size={16} /></button>)}
               <select className="input !h-7" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function Builds() {
             </div>
             <Section title="Best teammates" note="Win rate together">
               <div className="grid grid-cols-2 gap-0 md:grid-cols-4 [&>*]:border-r [&>*]:border-line-soft">
-                {Object.entries(d.synergies as Record<string, any[]>).map(([l, rows]) => <div key={l} className="p-3"><div className="kicker mb-2">{LANE_LABEL[l]}</div><div className="flex flex-col gap-1.5">{rows.map((r) => <div key={r.key} className="flex items-center gap-2 text-label"><ChampIcon k={r.key} size={22} /><span className="flex-1 truncate">{champName(champs, r.key)}</span><Wr v={r.wr} base={d.baseWr} /></div>)}{rows.length === 0 && <span className="text-dim">no data</span>}</div></div>)}
+                {Object.entries(d.synergies as Record<string, any[]>).map(([l, rows]) => <div key={l} className="p-3"><div className="mb-2 text-ash"><LaneIcon lane={l} /></div><div className="flex flex-col gap-1.5">{rows.map((r) => <div key={r.key} className="flex items-center gap-2 text-label"><ChampIcon k={r.key} size={22} /><span className="flex-1 truncate">{champName(champs, r.key)}</span><Wr v={r.wr} base={d.baseWr} /></div>)}{rows.length === 0 && <span className="text-dim">no data</span>}</div></div>)}
               </div>
             </Section>
             <Section title="Win rate by game length" note="When this pick is strong"><LengthCurve points={d.winrateOverTime} /></Section>

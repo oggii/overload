@@ -1,6 +1,11 @@
 import { type KeyboardEvent, type ReactNode, useMemo } from 'react';
 import { useApp } from '../lib/api';
 import { LANE_LABEL, num, pct, signed } from '../lib/format';
+import laneTop from '../assets/lanes/top.svg';
+import laneJungle from '../assets/lanes/jungle.svg';
+import laneMiddle from '../assets/lanes/middle.svg';
+import laneBottom from '../assets/lanes/bottom.svg';
+import laneUtility from '../assets/lanes/utility.svg';
 
 const CDRAGON = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1';
 export const champIconUrl = (id: number) => `${CDRAGON}/champion-icons/${id}.png`;
@@ -94,7 +99,16 @@ export function Wr({ v, n, base = 0.5 }: { v: number | null | undefined; n?: num
   const d = v - base;
   return <span className="num" title={n != null ? `${num(n)} games` : undefined}><span className={`font-semibold ${d > 0.012 ? 'text-win' : d < -0.012 ? 'text-loss' : 'text-bone'}`}>{pct(v)}</span>{n != null && <span className="ml-1.5 text-meta text-dim">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span>}</span>;
 }
-export function LaneTag({ lane }: { lane?: string | null }) { return lane ? <span className="kicker !tracking-[0.08em]">{LANE_LABEL[lane] || lane}</span> : null; }
+const LANE_SVG: Record<string, string> = { TOP: laneTop, JUNGLE: laneJungle, MIDDLE: laneMiddle, BOTTOM: laneBottom, UTILITY: laneUtility };
+/** The role as the game's own position icon, in the text colour around it. The name stays as tooltip and for screen readers. */
+export function LaneIcon({ lane, size = 18, className = '' }: { lane?: string | null; size?: number; className?: string }) {
+  const src = lane ? LANE_SVG[lane] : null;
+  if (!lane) return null;
+  if (!src) return <span className={className}>{LANE_LABEL[lane] || lane}</span>;
+  const mask = `url("${src}") center / contain no-repeat`;
+  return <span role="img" aria-label={LANE_LABEL[lane]} title={LANE_LABEL[lane]} className={`inline-block shrink-0 bg-current align-middle ${className}`} style={{ width: size, height: size, WebkitMask: mask, mask }} />;
+}
+export function LaneTag({ lane }: { lane?: string | null }) { return lane ? <LaneIcon lane={lane} size={16} className="text-ash" /> : null; }
 export function Spinner({ label = 'Loading' }: { label?: string }) { return <div className="flex items-center gap-2 px-4 py-6 text-ash"><span className="pip-live inline-block h-2 w-2 rounded-full bg-rune" />{label}…</div>; }
 export function ErrorNote({ error, retry }: { error: { message: string; status?: number | null } | null; retry?: () => void }) {
   if (!error) return null;

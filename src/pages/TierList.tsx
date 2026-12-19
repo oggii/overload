@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp, useCall } from '../lib/api';
-import { ChampIcon, champName, ErrorNote, rowLink, Section, Spinner, useChamps } from '../components/ui';
+import { ChampIcon, champName, ErrorNote, rowLink, Section, Spinner, useChamps, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { TIERS } from './Builds';
 
@@ -22,7 +22,7 @@ export default function TierList() {
       <Section title={`Tier list · patch ${t.data?.patch || '…'}`} note={t.data ? `${num(t.data.total)} games analysed` : 'Meta'}
         right={<div className="flex flex-wrap items-center gap-1.5">
           <button className={`btn !h-7 ${lane === '' ? '!border-rune !text-rune' : ''}`} onClick={() => setLane('')}>All</button>
-          {LANES.map((l) => <button key={l} className={`btn !h-7 ${lane === l ? '!border-rune !text-rune' : ''}`} onClick={() => setLane(l)}>{LANE_LABEL[l]}</button>)}
+          {LANES.map((l) => <button key={l} className={`btn !h-7 ${lane === l ? '!border-rune !text-rune' : ''}`} onClick={() => setLane(l)} aria-label={LANE_LABEL[l]}><LaneIcon lane={l} size={16} /></button>)}
           <select className="input !h-7" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>}>
         {t.loading && !t.data && <Spinner label="Loading tier list" />}
@@ -35,7 +35,7 @@ export default function TierList() {
                 <tr key={r.key + r.lane} {...rowLink(() => go('builds', { champion: r.key, lane: r.lane }), i === 0)}>
                   <td className="text-dim">{i + 1}</td>
                   <td><span className="flex items-center gap-2"><ChampIcon id={r.id} size={26} /><b>{champName(champs, r.key)}</b>{mains.has(r.key.toLowerCase()) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">MAIN</span>}</span></td>
-                  <td className="text-ash">{LANE_LABEL[r.lane]}</td>
+                  <td className="text-ash"><LaneIcon lane={r.lane} /></td>
                   <td className={`font-display text-[15px] font-bold ${letterTone(r.tier)}`}>{r.tier}</td>
                   <td>{r.score.toFixed(1)}</td>
                   <td className={r.winrate >= 0.5 ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(r.winrate)}</td>

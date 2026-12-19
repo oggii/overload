@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
-import { ChampIcon, Empty, ErrorNote, Pill, Section, Spinner } from '../components/ui';
+import { ChampIcon, Empty, ErrorNote, Pill, Section, Spinner, LaneIcon } from '../components/ui';
 import { LANE_LABEL, num, tierTone } from '../lib/format';
 
 export default function Spectate() {
@@ -20,7 +20,7 @@ export default function Spectate() {
       <td><b>{p.name}</b>{p.team && <Pill className="ml-2" tone="text-rune">{p.team}</Pill>}</td>
       <td className="selectable text-ash">{p.riotId}</td>
       <td>{p.platform}</td>
-      <td className="text-ash">{p.lane ? LANE_LABEL[p.lane] : ''}</td>
+      <td className="text-ash"><LaneIcon lane={p.lane} /></td>
       <td><span className="flex gap-1">{p.champions.slice(0, 4).map((c: number) => <ChampIcon key={c} id={c} size={22} />)}</span></td>
       <td className={tierTone(p.tier)}>{num(p.lp)} LP</td>
       <td className="text-right">{live ? <button className="btn btn-primary !h-7" disabled={busy === p.puuid || !status.lcu.connected} onClick={() => watch(p)}>{busy === p.puuid ? 'Starting…' : 'Watch'}</button> : <span className="text-meta text-dim">not in game</span>}</td>

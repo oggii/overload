@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp, useCall } from '../lib/api';
-import { ChampIcon, champName, Delta, Empty, ErrorNote, Pill, Section, Spark, Spinner, Stat, useChamps } from '../components/ui';
+import { ChampIcon, champName, Delta, Empty, ErrorNote, Pill, Section, Spark, Spinner, Stat, useChamps, LaneIcon } from '../components/ui';
 import { LANE_LABEL, num, pct, scoreTone } from '../lib/format';
 
 const PART_LABEL: Record<string, string> = { global: 'Fighting and farming', lane: 'Lane phase', objectives: 'Objectives', team: 'Team play', gameState: 'Result', top: 'Role: top', jungle: 'Role: jungle', middle: 'Role: mid', bottom: 'Role: bot', utility: 'Role: support' };
@@ -25,7 +25,7 @@ export default function Lens() {
       {d.groups.length === 0 && <Empty>No ranked games with lane data in that window.</Empty>}
       <div className="flex flex-col gap-4">
         {d.groups.map((g: any) => (
-          <Section key={g.champion + g.lane} title={<span className="flex items-center gap-2.5"><ChampIcon k={g.champion} size={30} />{champName(champs, g.champion)} <span className="text-[13px] font-semibold text-ash">{LANE_LABEL[g.lane]}</span></span>} note={`${g.games} games`}
+          <Section key={g.champion + g.lane} title={<span className="flex items-center gap-2.5"><ChampIcon k={g.champion} size={30} />{champName(champs, g.champion)} <LaneIcon lane={g.lane} className="text-ash" /></span>} note={`${g.games} games`}
             right={<div className="flex items-center gap-3"><Spark values={g.trend.map((t: any) => t.score).filter((x: any) => x != null)} /><span className="text-meta text-dim">score, oldest → newest</span></div>}>
             <div className="grid grid-cols-2 border-b hair md:grid-cols-4 [&>*]:border-r [&>*]:border-line-soft">
               <Stat label="Win rate" value={pct(g.winrate, 0)} tone={g.winrate >= 0.5 ? 'text-win' : 'text-loss'} sub={g.benchWr != null ? `champion average ${pct(g.benchWr)}` : `${g.wins}W ${g.games - g.wins}L`} />
