@@ -186,7 +186,8 @@ pub fn derive_live_with(raw: &Value, ctx: &Ctx) -> Option<Value> {
     let my_team: &str = me.map(|m| m.team.as_str()).filter(|t| *t == "ORDER" || *t == "CHAOS").unwrap_or("ORDER");
     let their_team = other(my_team);
     // Events name the killer by game name; bots appear there under their summoner name ("Corki Bot").
-    let team_of: HashMap<&str, &str> = all.iter().flat_map(|p| [(s(&p["riotIdGameName"]), s(&p["team"])), (s(&p["summonerName"]), s(&p["team"]))]).filter(|(name, _)| !name.is_empty()).collect();
+    let team_of: HashMap<&str, &str> =
+        all.iter().flat_map(|p| [(s(&p["riotIdGameName"]), s(&p["team"])), (s(&p["summonerName"]), s(&p["team"]))]).filter(|(name, _)| !name.is_empty()).collect();
 
     let mut teams: HashMap<&str, Team> = HashMap::from([("ORDER", Team::default()), ("CHAOS", Team::default())]);
     for p in &players {
@@ -299,7 +300,13 @@ pub fn derive_live_with(raw: &Value, ctx: &Ctx) -> Option<Value> {
         let kt = team_of.get(s(&e["KillerName"])).copied();
         let ends = e["EventTime"].as_f64().unwrap_or(0.0) + ELDER_BUFF;
         if ends > t {
-            timers.push(Timer { id: "elder-buff".into(), label: format!("{} Elder buff ends", if kt == Some(my_team) { "Our" } else { "Enemy" }), at: ends, team: kt.map(String::from), minor: false });
+            timers.push(Timer {
+                id: "elder-buff".into(),
+                label: format!("{} Elder buff ends", if kt == Some(my_team) { "Our" } else { "Enemy" }),
+                at: ends,
+                team: kt.map(String::from),
+                minor: false,
+            });
         }
     }
     for p in &players {

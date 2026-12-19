@@ -150,8 +150,12 @@ pub fn scout_row(id: &str, key: &str, lane: &str, a: &Value, champs: Option<&Val
     }
     if !key.is_empty() && total >= 10.0 {
         match on {
-            Some(c) if games(c) >= 15.0 && won(c) / games(c) >= 0.58 => tag("Strong on it".into(), "good", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c))),
-            Some(c) if games(c) >= 15.0 && won(c) / games(c) <= 0.42 => tag("Weak on it".into(), "bad", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c))),
+            Some(c) if games(c) >= 15.0 && won(c) / games(c) >= 0.58 => {
+                tag("Strong on it".into(), "good", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c)))
+            }
+            Some(c) if games(c) >= 15.0 && won(c) / games(c) <= 0.42 => {
+                tag("Weak on it".into(), "bad", format!("{:.0}% won in {:.0} games on this champion", won(c) / games(c) * 100.0, games(c)))
+            }
             Some(c) if games(c) < 5.0 => tag("New on it".into(), "bad", format!("{:.0} games on this champion this season", games(c))),
             None => tag("New on it".into(), "bad", "no game on this champion this season".into()),
             _ => {}
@@ -1208,8 +1212,10 @@ mod tests {
     fn scout_row_reads_form_roles_and_tags() {
         let now = 1_800_000_000_000.0;
         let game = |win: bool, hours_ago: f64, gold15: f64, csm: f64| json!({ "win": win, "remake": false, "start": now - hours_ago * 3_600_000.0, "duration": 1800, "kills": 5, "deaths": 9, "assists": 4, "gold15": gold15, "csm": csm, "vision": 0.3, "gpm": 400, "dpm": 600 });
-        let rows: Vec<Value> = vec![game(false, 2.0, -600.0, 5.0), game(false, 4.0, -500.0, 5.0), game(false, 6.0, -700.0, 5.2), game(true, 30.0, -300.0, 5.1), game(true, 50.0, -400.0, 5.0)];
-        let champs = json!([{ "championName": "Talon", "gamesPlayed": 40, "win": 26, "kills": 8, "deaths": 5, "assists": 4 }, { "championName": "Zed", "gamesPlayed": 10, "win": 4 }]);
+        let rows: Vec<Value> =
+            vec![game(false, 2.0, -600.0, 5.0), game(false, 4.0, -500.0, 5.0), game(false, 6.0, -700.0, 5.2), game(true, 30.0, -300.0, 5.1), game(true, 50.0, -400.0, 5.0)];
+        let champs =
+            json!([{ "championName": "Talon", "gamesPlayed": 40, "win": 26, "kills": 8, "deaths": 5, "assists": 4 }, { "championName": "Zed", "gamesPlayed": 10, "win": 4 }]);
         let roles = json!([{ "lane": "MIDDLE", "games": 45, "winrate": 60.0 }, { "lane": "TOP", "games": 5, "winrate": 20.0 }]);
         let with = json!([{ "gameName": "Kidda", "tagLine": "EUW", "games": 19, "wins": 11 }]);
         let a = json!({ "solo": { "tier": "GOLD", "division": "II", "lp": 40, "wins": 30, "losses": 20 }, "level": 100 });
