@@ -37,7 +37,8 @@ browser profile, so it can run next to the real app.
 
 - **Tauri 2 (Rust) + React.** `src-tauri/src/app.rs` owns the window (placed on the non-primary display, changeable
   under Settings) and routes one request channel (`call`) and one event channel to the React UI in `src/`
-  (`src/lib/host.ts` is the UI's end of it). Version 0.1.0 was Electron; 0.2.0 is the same app ported to Rust.
+  (`src/lib/host.ts` is the UI's end of it). Version 0.1.0 was Electron; 0.2.0 is the same app ported to Rust; 0.3.0 adds our own versions of the DPM app
+  features that need no premium data (see `CHECKLIST.md`).
 - **Stats: dpm.lol's own API through a bridge window** (`bridge.rs`). dpm.lol sits behind a Cloudflare bot wall, so
   plain HTTP gets 403. A hidden WebView2 window is parked on dpm.lol and every `/v1/...` call runs as a same-origin
   `fetch` inside that page, evaluated through WebView2's DevTools call. One call at a time, cached on disk. If you sign

@@ -10,12 +10,22 @@ use serde_json::{json, Value};
 
 use crate::draft::{Lane, LANES};
 
-// Respawn intervals (seconds). Spawn times change between seasons, so only respawns after a kill are shown as facts.
+// Respawn intervals and first spawns (seconds), season 2026: Baron is back at 20:00, grubs and Herald spawn once.
+// They change between seasons: check them against the patch notes when a new season starts.
 pub const DRAGON_RESPAWN: f64 = 300.0;
 pub const BARON_RESPAWN: f64 = 360.0;
 pub const INHIBITOR_RESPAWN: f64 = 300.0;
 pub const BARON_BUFF: f64 = 180.0;
 pub const ELDER_RESPAWN: f64 = 360.0;
+pub const ELDER_BUFF: f64 = 150.0;
+pub const DRAGON_FIRST: f64 = 300.0;
+pub const GRUBS_FIRST: f64 = 480.0;
+pub const GRUBS_LEAVE: f64 = 885.0;
+pub const HERALD_FIRST: f64 = 900.0;
+pub const HERALD_LEAVE: f64 = 1185.0;
+pub const BARON_FIRST: f64 = 1200.0;
+/// A first spawn goes on the clock this long before it happens.
+pub const SPAWN_NOTICE: f64 = 300.0;
 
 /// "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" → "Spell_SummonerFlash" (the UI matches on the spell name inside).
 fn spell_key(s: &Value) -> String {
@@ -119,7 +129,21 @@ fn credit(teams: &mut HashMap<&str, Team>, team: Option<&str>, f: impl FnOnce(&m
     }
 }
 
+/// What the snapshot alone cannot tell: the champion's average numbers, and who was alive when a buff was taken.
+#[derive(Default)]
+pub struct Ctx<'a> {
+    pub stats: Option<&'a Value>,
+    /// Event id of a Baron or Elder kill → names of the players alive at that moment (recorded by the poller).
+    pub alive_at: Option<&'a HashMap<i64, Vec<String>>>,
+}
+
 pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
+    let stats = cs_benchmark.map(|c| json!({ "csPerMin": c }));
+    derive_live_with(raw, &Ctx { stats: stats.as_ref(), alive_at: None })
+}
+
+pub fn derive_live_with(raw: &Value, ctx: &Ctx) -> Option<Value> {
+    let cs_benchmark = ctx.stats.and_then(|st| st["csPerMin"].as_f64());
     let all = raw["allPlayers"].as_array().filter(|a| !a.is_empty())?;
     let t = raw["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
     let minutes = (t / 60.0).max(0.5);
@@ -174,6 +198,7 @@ pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
     let mut feed: Vec<Feed> = Vec::new();
     let mut last_dragon: Option<&Value> = None;
     let mut last_baron: Option<&Value> = None;
+    let mut last_elder: Option<&Value> = None;
     for e in raw["events"]["Events"].as_array().into_iter().flatten() {
         let kt: Option<&str> = team_of.get(s(&e["KillerName"])).copied();
         let et = e["EventTime"].as_f64().unwrap_or(0.0);
@@ -183,6 +208,9 @@ pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
                 let kind = e["DragonType"].as_str().filter(|x| !x.is_empty());
                 credit(&mut teams, kt, |t| t.dragons.push(kind.unwrap_or("Dragon").to_string()));
                 last_dragon = Some(e);
+                if kind == Some("Elder") {
+                    last_elder = Some(e);
+                }
                 push(kt, format!("{} dragon{}", kind.unwrap_or(""), if e["Stolen"] == "True" { " (stolen)" } else { "" }).trim().to_string(), false);
             }
             "BaronKill" => {
@@ -271,6 +299,81 @@ pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
         }
     }
 
+    // First spawns, and what is alive right now. Kills come from the event list, so "up" is a fact, not a guess.
+    let mut up: Vec<Value> = Vec::new();
+    if matches!(s(&raw["gameData"]["gameMode"]), "CLASSIC" | "") {
+        let total = |f: &dyn Fn(&Team) -> i64| teams.values().map(f).sum::<i64>();
+        let mut soon = |id: &str, label: &str, at: f64| {
+            if at > t && at - t <= SPAWN_NOTICE {
+                timers.push(Timer { id: id.into(), label: label.into(), at, team: None, minor: false });
+            }
+        };
+        let soul = teams.values().any(|team| team.dragons.iter().filter(|d| *d != "Elder").count() >= 4);
+        let dragon_at = match last_dragon {
+            Some(e) => e["EventTime"].as_f64().unwrap_or(0.0) + if soul { ELDER_RESPAWN } else { DRAGON_RESPAWN },
+            None => {
+                soon("dragon", "First dragon", DRAGON_FIRST);
+                DRAGON_FIRST
+            }
+        };
+        if t >= dragon_at {
+            up.push(json!({ "id": "dragon", "label": if soul { "Elder dragon" } else { "Dragon" }, "since": dragon_at }));
+        }
+        soon("grubs", "Voidgrubs", GRUBS_FIRST);
+        if (GRUBS_FIRST..GRUBS_LEAVE).contains(&t) && total(&|team| team.grubs) < 3 {
+            up.push(json!({ "id": "grubs", "label": "Voidgrubs", "since": GRUBS_FIRST, "leaves": GRUBS_LEAVE, "left": 3 - total(&|team| team.grubs) }));
+        }
+        soon("herald", "Rift Herald", HERALD_FIRST);
+        if (HERALD_FIRST..HERALD_LEAVE).contains(&t) && total(&|team| team.heralds) == 0 {
+            up.push(json!({ "id": "herald", "label": "Rift Herald", "since": HERALD_FIRST, "leaves": HERALD_LEAVE }));
+        }
+        let baron_at = match last_baron {
+            Some(e) => e["EventTime"].as_f64().unwrap_or(0.0) + BARON_RESPAWN,
+            None => {
+                soon("baron", "First Baron", BARON_FIRST);
+                BARON_FIRST
+            }
+        };
+        if t >= baron_at {
+            up.push(json!({ "id": "baron", "label": "Baron", "since": baron_at }));
+        }
+    }
+
+    // Who holds Baron or Elder: the killer's team, minus who was dead when it fell, minus who died since.
+    let died_since = |name: &str, since: f64| {
+        raw["events"]["Events"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|e| s(&e["EventName"]) == "ChampionKill" && s(&e["VictimName"]) == name && e["EventTime"].as_f64().unwrap_or(0.0) > since)
+    };
+    let mut buffs: Vec<Value> = Vec::new();
+    for (id, label, e, lasts) in [("baron", "Baron buff", last_baron, BARON_BUFF), ("elder", "Elder buff", last_elder, ELDER_BUFF)] {
+        let Some(e) = e else { continue };
+        let killed = e["EventTime"].as_f64().unwrap_or(0.0);
+        let Some(team) = team_of.get(s(&e["KillerName"])).copied() else { continue };
+        if killed + lasts <= t {
+            continue;
+        }
+        let alive = ctx.alive_at.and_then(|m| m.get(&e["EventID"].as_i64().unwrap_or(-1)));
+        let holders: Vec<Value> = players
+            .iter()
+            .filter(|p| p.team == team)
+            .map(|p| {
+                let state = if alive.is_some_and(|a| !a.contains(&p.name)) {
+                    "dead when it fell"
+                } else if died_since(&p.name, killed) {
+                    "died since"
+                } else {
+                    "has it"
+                };
+                json!({ "key": p.key, "champion": p.champion, "has": state == "has it", "state": state })
+            })
+            .collect();
+        // known = false: the app was not watching when it fell, so "dead when it fell" cannot be told
+        buffs.push(json!({ "id": id, "label": label, "team": team, "mine": team == my_team, "ends": killed + lasts, "known": alive.is_some(), "holders": holders }));
+    }
+
     // lane pairs (same position on both sides); falls back to list order when positions are missing
     let mine: Vec<&Player> = players.iter().filter(|p| p.team == my_team).collect();
     let theirs: Vec<&Player> = players.iter().filter(|p| p.team == their_team).collect();
@@ -307,6 +410,39 @@ pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
         + 0.2 * (a.inhibitors - b.inhibitors) as f64;
     let win_probability = (1.0 / (1.0 + (-x).exp())).clamp(0.05, 0.95);
 
+    // Me against the average player of my champion (same numbers the post-game page compares).
+    let opp_level = my_row.as_ref().and_then(|r| r.0.as_ref()).map(|p| p.level as f64);
+    let benchmark: Vec<Value> = me
+        .map(|me| {
+            let st = |k: &str| ctx.stats.and_then(|x| x[k].as_f64());
+            let held = raw["activePlayer"]["currentGold"].as_f64();
+            let ratio = |k: f64, d: f64, a: f64| (k + a) / d.max(1.0);
+            let rows = [
+                ("CS / min", Some(me.cs_per_min), st("csPerMin"), 1, "average"),
+                ("Gold / min", held.map(|h| (me.item_gold as f64 + h) / minutes), st("goldPerMin"), 0, "average"),
+                (
+                    "KDA",
+                    Some(ratio(me.kills as f64, me.deaths as f64, me.assists as f64)),
+                    st("kills").zip(st("deaths")).zip(st("assists")).map(|((k, d), a)| ratio(k, d, a)),
+                    1,
+                    "average",
+                ),
+                (
+                    "Kill part. %",
+                    if a.kills != 0 { Some((me.kills + me.assists) as f64 / a.kills as f64 * 100.0) } else { None },
+                    st("killParticipation").map(|x| x * 100.0),
+                    0,
+                    "average",
+                ),
+                ("Vision / min", Some(me.ward / minutes), st("visionPerMin"), 2, "average"),
+                ("Level", Some(me.level as f64), opp_level, 0, "lane opponent"),
+            ];
+            rows.into_iter()
+                .filter_map(|(label, mine, target, digits, against)| Some(json!({ "label": label, "mine": mine?, "target": target, "digits": digits, "against": against })))
+                .collect()
+        })
+        .unwrap_or_default();
+
     let my_lane = me.map(|me| {
         let (opponent, gold, cs, level) = my_row.unwrap_or((None, Value::Null, Value::Null, Value::Null));
         json!({
@@ -324,7 +460,7 @@ pub fn derive_live(raw: &Value, cs_benchmark: Option<f64>) -> Option<Value> {
         "time": t, "mode": s(&raw["gameData"]["gameMode"]), "myTeam": my_team, "me": me, "myLane": my_lane,
         "teams": { "ally": a, "enemy": b }, "goldDiff": gold_diff, "winProbability": win_probability,
         "players": { "ally": mine, "enemy": theirs }, "lanes": lanes,
-        "timers": timers, "feed": feed,
+        "timers": timers, "feed": feed, "up": up, "buffs": buffs, "benchmark": benchmark,
         "active": if ap.is_object() { json!({ "level": ap["level"], "gold": ap["currentGold"], "abilities": ap["abilities"], "stats": ap["championStats"] }) } else { Value::Null },
     }))
 }
@@ -386,6 +522,53 @@ mod tests {
         assert!(d["goldDiff"].as_i64().unwrap() > 0);
         let p = d["winProbability"].as_f64().unwrap();
         assert!(p > 0.5 && p <= 0.95);
+    }
+
+    #[test]
+    fn first_spawns_go_on_the_clock_five_minutes_ahead_and_alive_objectives_are_listed() {
+        let d = derive_live(&mock_live(852.0), None).unwrap();
+        let ids = |v: &Value, k: &str| v[k].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert!(ids(&d, "timers").contains(&"herald".to_string()), "Herald at 15:00 is 48 s away");
+        assert!(!ids(&d, "timers").contains(&"baron".to_string()), "Baron at 20:00 is still more than 5 min away");
+        assert_eq!(ids(&d, "up"), ["grubs"], "one grub taken, two left until 14:45; the dragon is on its respawn timer");
+        assert_eq!(d["up"][0]["left"], 2);
+        let later = derive_live(&mock_live(1010.0), None).unwrap();
+        assert_eq!(ids(&later, "up"), ["dragon", "herald"]);
+        assert!(ids(&later, "timers").contains(&"baron".to_string()));
+    }
+
+    #[test]
+    fn buff_holders_exclude_who_was_dead_when_it_fell_and_who_died_since() {
+        let mut raw = mock_live(1300.0);
+        let events = raw["events"]["Events"].as_array_mut().unwrap();
+        events.push(json!({ "EventID": 20, "EventName": "BaronKill", "EventTime": 1260, "KillerName": "Jungle Diff", "Stolen": "False", "Assisters": [] }));
+        events.push(json!({ "EventID": 21, "EventName": "ChampionKill", "EventTime": 1280, "KillerName": "Insec", "VictimName": "Kidda", "Assisters": [] }));
+        let alive: HashMap<i64, Vec<String>> = HashMap::from([(20, vec!["Kidda".to_string(), "Jungle Diff".to_string(), "Cyber Wombat".to_string()])]);
+        let d = derive_live_with(&raw, &Ctx { stats: None, alive_at: Some(&alive) }).unwrap();
+        let b = &d["buffs"][0];
+        assert_eq!((b["id"].as_str(), b["mine"].as_bool(), b["ends"].as_f64(), b["known"].as_bool()), (Some("baron"), Some(true), Some(1440.0), Some(true)));
+        let state = |champ: &str| b["holders"].as_array().unwrap().iter().find(|h| h["champion"] == champ).unwrap()["state"].as_str().unwrap().to_string();
+        assert_eq!(state("Ryze"), "has it");
+        assert_eq!(state("Vi"), "has it");
+        assert_eq!(state("Darius"), "died since");
+        assert_eq!(b["holders"].as_array().unwrap().iter().filter(|h| h["state"] == "dead when it fell").count(), 2, "the two bot laners were not in the alive list");
+        // not watched when it fell: nobody can be called dead at the kill
+        let blind = derive_live(&raw, None).unwrap();
+        assert_eq!(blind["buffs"][0]["known"], false);
+        assert_eq!(blind["buffs"][0]["holders"].as_array().unwrap().iter().filter(|h| h["has"] == true).count(), 4);
+        assert!(!d["up"].as_array().unwrap().iter().any(|x| x["id"] == "baron"), "Baron is on its respawn timer");
+    }
+
+    #[test]
+    fn benchmark_compares_me_with_the_champion_average_and_my_lane_opponent() {
+        let stats = json!({ "csPerMin": 7.9, "goldPerMin": 433.0, "kills": 6.2, "deaths": 5.6, "assists": 6.6, "killParticipation": 0.42, "visionPerMin": 0.77 });
+        let d = derive_live_with(&mock_live(852.0), &Ctx { stats: Some(&stats), alive_at: None }).unwrap();
+        let row = |label: &str| d["benchmark"].as_array().unwrap().iter().find(|r| r["label"] == label).unwrap().clone();
+        assert_eq!(row("CS / min")["target"], 7.9);
+        assert!((row("Gold / min")["mine"].as_f64().unwrap() - (5150.0 + 742.5) / 14.2).abs() < 0.01, "item gold plus held gold per minute");
+        assert_eq!(row("KDA")["mine"], 9.0);
+        assert_eq!(row("Level")["against"], "lane opponent");
+        assert!(row("Level")["target"].is_number());
     }
 
     #[test]

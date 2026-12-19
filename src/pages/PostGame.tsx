@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RuneIcon, Section, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
+import { TeamCompare } from './PostGameExtras';
 import { clock, kda, LANE_LABEL, LANES, num, pct, queueName, rankLabel, scoreTone, signed, timeAgo } from '../lib/format';
 
 const PART_LABEL: Record<string, string> = { global: 'Fighting and farming', lane: 'Lane phase', objectives: 'Objectives', team: 'Team play', gameState: 'Result', top: 'Top lane role', jungle: 'Jungle role', middle: 'Mid lane role', bottom: 'Bot lane role', utility: 'Support role' };
@@ -56,7 +57,8 @@ export default function PostGame() {
 
       <div className="grid gap-4 p-4 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title="Scoreboard" kicker="Ranked by DPM score">
+          <TeamCompare g={g} />
+          <Section title="Scoreboard" kicker="MVP: best score of the winners. ACE: best of the losers">
             {g.teams.map((t: any) => <TeamTable key={t.id} team={t} duration={g.duration} />)}
           </Section>
           {me?.itemActions?.length > 0 && <Section title="Your item path" kicker="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
@@ -85,7 +87,7 @@ function TeamTable({ team, duration }: { team: any; duration: number }) {
             <tr key={p.puuid} className={p.isMe ? '[&>td]:!bg-rune-wash' : ''}>
               <td><span className="flex items-center gap-2"><ChampIcon k={p.champion} size={30} /><span className="flex flex-col gap-0.5"><span className="flex gap-0.5"><SpellIcon id={p.spells[0]} size={14} /><SpellIcon id={p.spells[1]} size={14} /></span><span className="flex gap-0.5"><RuneIcon id={p.runes.primary[0]} size={14} /></span></span>
                 <span className="min-w-0"><span className="selectable flex items-center gap-1.5"><b className="max-w-[150px] truncate">{p.proName || p.name}</b>{p.role === 'PRO' && <span className="rounded-[3px] bg-loss px-1 text-[10px] font-black text-ink-deep" title={p.proTeam || 'Pro'}>P</span>}{p.isMe && <span className="text-[11px] font-semibold text-rune">you</span>}</span><span className="text-[11px] text-dim">{p.tier ? `${rankLabel(p.tier, p.division)}${p.leaguePoints != null ? ` ${p.leaguePoints} LP` : ''}` : 'unranked'}</span></span></span></td>
-              <td><span className={`font-display text-[16px] font-bold ${scoreTone(p.score)}`}>{p.score?.toFixed(0) ?? '–'}</span> <span className="text-[11px] text-dim">{p.scoreRank === 1 ? 'MVP' : `#${p.scoreRank}`}</span></td>
+              <td><span className={`font-display text-[16px] font-bold ${scoreTone(p.score)}`}>{p.score?.toFixed(0) ?? '–'}</span> <span className={p.puuid === team.best ? 'rounded-[3px] bg-rune-wash px-1 text-[10.5px] font-bold text-rune' : 'text-[11px] text-dim'}>{p.puuid === team.best ? (team.win ? 'MVP' : 'ACE') : `#${p.scoreRank}`}</span></td>
               <td><b>{p.kills}/{p.deaths}/{p.assists}</b><div className="text-[11px] text-dim">{p.kp?.toFixed(0)}% KP</div></td>
               <td>{p.cs}<div className="text-[11px] text-dim">{p.csm?.toFixed(1)}/m</div></td>
               <td><div>{num(p.damage)}</div><div className="mt-0.5 h-1 w-20 overflow-hidden rounded-full bg-ink-deep"><div className={team.id === 100 ? 'h-full bg-side-blue' : 'h-full bg-side-red'} style={{ width: `${((p.damage || 0) / maxDmg) * 100}%` }} /></div></td>

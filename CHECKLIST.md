@@ -1,6 +1,7 @@
 # Overload checklist
 
-Status 19.12.2026, version 0.2.0 (Rust / Tauri port of 0.1.0). Built and tested on the office PC, which has no League
+Status 19.12.2026, version 0.3.0 (0.2.0 = Rust / Tauri port of 0.1.0; 0.3.0 adds the features rebuilt from DPM's
+changelog, see "Rebuilt in 0.3.0"). Built and tested on the office PC, which has no League
 installed. Every line under "Done" was re-checked on the Rust build.
 
 ## Done and verified (real dpm.lol data, mock League client)
@@ -18,8 +19,23 @@ installed. Every line under "Done" was re-checked on the Rust build.
 - [x] Collection value (mock inventory)
 - [x] Window lands on the non-primary display; Settings can move it
 - [x] The dpm.lol page in the bridge window cannot call into the app (`tools/dpm-guard-test.mjs`)
-- [x] 38 Rust unit tests (draft model, live derivation, stats shaping, mock client, store, client discovery)
+- [x] 41 Rust unit tests (draft model, live derivation, stats shaping, mock client, store, client discovery)
 - [x] Release build: installer and standalone exe start
+
+## Rebuilt in 0.3.0 (our own versions of DPM app features, from free data; checked on the mock client)
+
+- [x] Draft: filters (my pool, off-meta, minimum mastery), "score a champion" search, lane picker per seat for swaps
+      (recomputes), damage mix physical / magic per side
+- [x] Builds: pro builds (recent solo-queue games of pros) with "Use runes" for any of their pages
+- [x] Live: benchmark (CS, gold, KDA, kill participation, vision per minute against the champion average; level against
+      the lane opponent), first spawns five minutes ahead (dragon 5:00, grubs 8:00, Herald 15:00, Baron 20:00),
+      "Up now" list, Baron / Elder buff holders (who was dead when it fell, who died since)
+- [x] Live: Players, solo-queue rank and record on the played champion for all ten (names come from the game)
+- [x] Post-game: teams side by side (totals, objectives, bans), MVP and ACE badges
+- [x] Collection: owned of all skins in the game, completion, Owned / Missing / All, rarity, legacy, in-store filters
+
+Not the same as DPM's: the draft score and win chance are our model, the benchmark target is the champion average
+in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn over the game.
 
 ## Not tested yet: needs the home PC with League
 
@@ -29,15 +45,15 @@ installed. Every line under "Done" was re-checked on the Rust build.
 - [ ] LP sampling after a real game, post-game hand-over
 - [ ] Spectate launch (the `/live` shape while a pro is in game is not captured, so the spectator key lookup is a guess)
 - [ ] Skin collection against the real inventory and store catalogue
+- [ ] Champion mastery read from the real client (draft filter); Baron / Elder holders in a real game
 - [ ] Release build on the home PC
 - [ ] Signing in to DPM inside the bridge window (the login pop-up is WebView2's default behaviour, never exercised)
 - [ ] Dragging the window by its title strip and double-click to maximize (wired, only the buttons were machine-tested)
 
 ## Open
 
-- [ ] Capture the premium / `/app` calls with oggi's DPM login (`tools\re\capture-dpm.cmd`), then: real DPM Lens,
-      "popular games" for Spectate, the app's own draft scores for comparison
+- [ ] Optional, only with the login of the premium account: capture the `/app` calls (`tools\re\capture-dpm.cmd`) to
+      compare DPM's Lens and draft scores with ours. Decision 19.12.2026: features are rebuilt, not fetched.
 - [ ] Yi kill check in Live: wire the cowsep damage engine to the live enemy items and levels
-- [ ] Objective first-spawn times (only respawns after a kill are shown; spawn times change per season)
 - [ ] Fallback stats source (u.gg static JSON, endpoints verified on 16.24) if the DPM bridge ever breaks
 - [ ] Tray icon, start with Windows, global hotkeys

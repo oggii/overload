@@ -200,6 +200,10 @@ impl MockLcu {
             "/lol-gameflow/v1/session" => json!({ "phase": self.phase(), "gameData": { "gameId": 7000000001i64, "queue": { "id": 420, "description": "Ranked Solo/Duo" } } }),
             "/lol-champ-select/v1/session" if self.in_champ_select() => self.session(),
             "/lol-perks/v1/pages" => json!(*self.pages.lock().unwrap()),
+            "/lol-champion-mastery/v1/local-player/champion-mastery" => json!([(13, 24, 412_300), (11, 18, 301_050), (103, 6, 48_200), (61, 4, 21_400), (134, 7, 96_800), (4, 5, 33_900), (245, 2, 6_100)]
+                .iter()
+                .map(|(id, level, points)| json!({ "championId": id, "championLevel": level, "championPoints": points }))
+                .collect::<Vec<_>>()),
             "/lol-perks/v1/inventory" => json!({ "ownedPageCount": 3 }),
             "/lol-ranked/v1/current-ranked-stats" => json!({ "queueMap": {
                 "RANKED_SOLO_5x5": { "tier": "PLATINUM", "division": "IV", "leaguePoints": if eog { 81 } else { 60 }, "wins": if eog { 21 } else { 20 }, "losses": 24, "queueType": "RANKED_SOLO_5x5" },

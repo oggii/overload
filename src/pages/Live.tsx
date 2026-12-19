@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
+import { BenchmarkPanel, ObjectiveBoard, Scout } from './LiveExtras';
 
 // Base cooldowns (seconds). Haste from boots or runes is not visible from outside, so timers are upper bounds.
 const SPELLS: Record<string, { name: string; cd: number }> = {
@@ -119,6 +120,7 @@ export default function Live() {
               ))}
             </div>
           </Section>
+          <Scout ally={d.players.ally} enemy={d.players.enemy} />
         </div>
 
         {/* me */}
@@ -133,6 +135,8 @@ export default function Live() {
                 </div>
                 {g?.matchup?.key && <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-2 text-[12.5px]"><span className="text-ash">This matchup in {g.lane ? LANE_LABEL[g.lane] : 'lane'}:</span>{g.matchup.wr != null ? <><Wr v={g.matchup.wr} n={g.matchup.n} base={g.baseWr} />{g.matchup.gold15 != null && <span className="num text-ash">typical gold@15 <Delta v={g.matchup.gold15} /></span>}{g.matchup.cs15 != null && <span className="num text-ash">CS@15 <Delta v={g.matchup.cs15} digits={1} /></span>}</> : <span className="text-dim">no data</span>}</div>}
               </Section>
+
+              <BenchmarkPanel rows={d.benchmark} time={d.time} />
 
               <Section title="Build path" kicker={g ? `Most winning core for ${champName(champs, g.key)}` : 'Loading'}>
                 {g ? (
@@ -151,8 +155,9 @@ export default function Live() {
 
         {/* timers + feed */}
         <div className="overflow-y-auto border-l hair">
+          <ObjectiveBoard up={d.up} buffs={d.buffs} time={d.time} />
           <div className="border-b hair px-4 py-2.5"><div className="font-display text-[15px] font-bold">Timers</div></div>
-          {d.timers.length === 0 && <div className="px-4 py-3 text-[12.5px] text-dim">Nothing on the clock. Respawn timers start with the first objective kill.</div>}
+          {d.timers.length === 0 && <div className="px-4 py-3 text-[12.5px] text-dim">Nothing on the clock. Spawns show up five minutes ahead.</div>}
           {d.timers.map((t: any) => { const left = t.at - d.time; return (
             <div key={t.id} className={`flex items-center justify-between border-b hair px-4 ${t.minor ? 'py-1.5 text-[12px] text-ash' : 'py-2.5'}`}>
               <span className={t.minor ? '' : 'font-semibold'}>{t.label}</span>

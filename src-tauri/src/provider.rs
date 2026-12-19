@@ -320,6 +320,11 @@ impl Provider {
         Ok(Arc::new(shape_build(&sd, champion_key, lane, &tier, &raw, &variants, tl.get(champion_key, lane))))
     }
 
+    /// Recent solo-queue games of pros on this champion, each with its full rune page and items.
+    pub async fn pro_builds(&self, champion_key: &str, lane: &str) -> Res<Value> {
+        Ok(self.bridge.get(&format!("/v1/builds/{}/pro?lane={}", enc(champion_key), lane.to_lowercase()), Opts::ttl(H)).await?)
+    }
+
     // ---------- pros ----------
     pub async fn pro_leaderboard(&self, platform: &str, page: u64) -> Res<Value> {
         Ok(self.bridge.get(&format!("/v1/leaderboards/soloq?page={page}&platform={platform}&isPro=true"), Opts::ttl(60)).await?)

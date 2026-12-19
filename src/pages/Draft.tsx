@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
-import { ChampIcon, champName, Empty, ItemIcon, LaneTag, Pill, RunePage, Section, SkillOrder, SpellIcon, Spinner, useChamps, Wr } from '../components/ui';
+import { ChampIcon, champName, Empty, ItemIcon, Pill, RunePage, Section, SkillOrder, SpellIcon, Spinner, useChamps, Wr } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { CorePaths, ImportBar } from './Builds';
+import { applyFilters, CandidateFilters, CompBar, DEFAULT_FILTERS, LanePicker } from './DraftExtras';
 
 const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', synergy: 'Team', comfort: 'You' };
 /** log-odds → rough win-rate points, for display */
@@ -13,6 +14,7 @@ export default function Draft() {
   const champs = useChamps();
   const [d, setD] = useState<any>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
   useEffect(() => { call('state').then((s) => setD(s.draft)); }, []);
   useEvent('draft', setD);
 
@@ -33,6 +35,7 @@ export default function Draft() {
   const lane = d.lane as string | null;
   const laneOrder = (l: string | null) => (l ? LANES.indexOf(l as any) : 9);
   const my = d.my.slice().sort((a: any, b: any) => laneOrder(a.lane) - laneOrder(b.lane));
+  const shown = applyFilters(d.candidates, filters);
   const their = d.their.slice().sort((a: any, b: any) => laneOrder(a.lane) - laneOrder(b.lane));
 
   return (
@@ -58,22 +61,23 @@ export default function Draft() {
       <div className="grid min-h-0 flex-1 grid-cols-[250px_minmax(0,1fr)_250px] gap-0">
         {/* my team */}
         <div className="overflow-y-auto border-r hair">
-          <TeamColumn title="Your team" tone="text-side-blue" team={my} bans={d.bans.my} />
+          <TeamColumn title="Your team" tone="text-side-blue" team={my} bans={d.bans.my} comp={d.comp?.my} />
         </div>
 
         {/* centre: recommendations + build */}
         <div className="min-w-0 overflow-y-auto p-4">
           <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section title="Picks for this lobby" kicker={lane ? `${LANE_LABEL[lane]} · scored against their comp` : 'Candidates'} right={d.loading ? <span className="text-[11.5px] text-dim">scoring…</span> : <span className="text-[11.5px] text-dim">{d.candidates.length} scored</span>}>
-              {d.candidates.length === 0 ? (d.loading ? <Spinner label="Scoring champions" /> : <Empty>No candidates. Is your position set?</Empty>) : (
+              <CandidateFilters value={filters} onChange={setFilters} hidden={d.candidates.length - shown.length} />
+              {shown.length === 0 && d.candidates.length > 0 ? <Empty>Every scored champion is hidden by the filters.</Empty> : d.candidates.length === 0 ? (d.loading ? <Spinner label="Scoring champions" /> : <Empty>No candidates. Is your position set?</Empty>) : (
                 <div>
-                  {d.candidates.slice(0, 12).map((c: any, i: number) => (
+                  {shown.slice(0, 14).map((c: any, i: number) => (
                     <div key={c.key} className={`border-b hair last:border-b-0 ${c.current ? 'bg-rune-wash' : ''}`}>
                       <button className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-ink-high/60" onClick={() => setOpen(open === c.key ? null : c.key)} aria-expanded={open === c.key}>
                         <span className="num w-5 text-[12px] text-dim">{i + 1}</span>
                         <ChampIcon id={c.id} size={36} />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-[13px] font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-[10.5px] font-bold text-rune">MAIN</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
+                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-[13px] font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-[10.5px] font-bold text-rune">MAIN</span>}{c.mastery && <span className="num rounded-[4px] bg-ink-deep px-1.5 text-[10.5px] font-semibold text-ash" title={num(c.mastery.points) + ' mastery points'}>M{c.mastery.level}</span>}{c.offMeta && <span className="rounded-[4px] bg-ink-deep px-1.5 text-[10.5px] font-semibold text-warn">off-meta</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
                           <div className="num flex flex-wrap gap-x-3 text-[11.5px] text-ash">{Object.entries(c.parts as Record<string, number>).map(([k, v]) => <span key={k}>{PART_LABEL[k]} <b className={v > 0.01 ? 'text-win' : v < -0.01 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}{c.personal && <span className="text-dim">{c.personal.games} games, {pct(c.personal.wins / c.personal.games, 0)}</span>}</div>
                         </div>
                         <div className="num text-right"><div className={`font-display text-[20px] font-bold leading-none ${c.expectedWr >= 0.52 ? 'text-win' : c.expectedWr < 0.49 ? 'text-loss' : 'text-bone'}`}>{pct(c.expectedWr)}</div><div className="text-[10.5px] text-dim">expected</div></div>
@@ -119,14 +123,14 @@ export default function Draft() {
 
         {/* enemy team */}
         <div className="overflow-y-auto border-l hair">
-          <TeamColumn title="Enemy team" tone="text-side-red" team={their} bans={d.bans.their} enemy />
+          <TeamColumn title="Enemy team" tone="text-side-red" team={their} bans={d.bans.their} comp={d.comp?.their} enemy />
         </div>
       </div>
     </div>
   );
 }
 
-function TeamColumn({ title, tone, team, bans, enemy }: { title: string; tone: string; team: any[]; bans: number[]; enemy?: boolean }) {
+function TeamColumn({ title, tone, team, bans, enemy, comp }: { title: string; tone: string; team: any[]; bans: number[]; enemy?: boolean; comp?: { ad: number; ap: number } | null }) {
   const champs = useChamps();
   return (
     <div>
@@ -136,11 +140,12 @@ function TeamColumn({ title, tone, team, bans, enemy }: { title: string; tone: s
           <ChampIcon id={p.championId || null} size={44} dim={p.intent} />
           <div className="min-w-0">
             <div className="truncate text-[13.5px] font-bold">{p.key ? champName(champs, p.key) : <span className="font-normal text-dim">picking…</span>}{p.isMe && <span className="ml-1.5 text-[11px] font-semibold text-rune">you</span>}</div>
-            <div className="flex items-center gap-1.5 text-[11.5px] text-ash"><LaneTag lane={p.lane} />{enemy && p.laneGuessed && p.key && <span className="text-dim">guessed</span>}{p.intent && <span className="text-dim">hover</span>}{p.locked && <span className="text-win">locked</span>}</div>
+            <div className="flex items-center gap-1.5 text-[11.5px] text-ash"><LanePicker seat={p} />{enemy && p.laneGuessed && p.key && <span className="text-dim">guessed</span>}{p.intent && <span className="text-dim">hover</span>}{p.locked && <span className="text-win">locked</span>}</div>
           </div>
           {!enemy && (p.spells?.[0] > 0) && <div className="ml-auto flex gap-1"><SpellIcon id={p.spells[0]} size={18} /><SpellIcon id={p.spells[1]} size={18} /></div>}
         </div>
       ))}
+      <CompBar comp={comp} />
       <div className="px-4 py-3"><div className="kicker mb-1.5">Bans</div><div className="flex flex-wrap gap-1.5">{bans.length ? bans.map((b, i) => <ChampIcon key={i} id={b} size={26} dim />) : <span className="text-[12px] text-dim">none yet</span>}</div></div>
     </div>
   );

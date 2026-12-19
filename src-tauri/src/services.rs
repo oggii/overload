@@ -115,6 +115,9 @@ struct Seat {
     spells: [Value; 2],
     #[serde(skip_serializing_if = "Option::is_none")]
     lane_guessed: Option<bool>,
+    /// Lane set by hand on the Draft page (a swap the client does not report).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    lane_set: bool,
 }
 
 pub struct Services {
@@ -126,12 +129,27 @@ pub struct Services {
     pub draft_gen: AtomicU64,
     client_summoner: Mutex<Option<(String, String)>>,
     http: reqwest::Client,
+    /// Hand-made changes to the running champ select: seat → lane, and champions added to the candidates.
+    draft_lanes: Mutex<HashMap<i64, Lane>>,
+    draft_extra: Mutex<Vec<String>>,
+    last_session: Mutex<Option<Value>>,
 }
 
 impl Services {
     pub fn new(provider: Arc<Provider>, lcu: Client, store: Arc<Store>, sd: Arc<StaticData>) -> Self {
         let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().unwrap_or_default();
-        Self { provider, lcu, store, sd, draft_gen: AtomicU64::new(0), client_summoner: Mutex::new(None), http }
+        Self {
+            provider,
+            lcu,
+            store,
+            sd,
+            draft_gen: AtomicU64::new(0),
+            client_summoner: Mutex::new(None),
+            http,
+            draft_lanes: Mutex::new(HashMap::new()),
+            draft_extra: Mutex::new(Vec::new()),
+            last_session: Mutex::new(None),
+        }
     }
 
     // ---------- accounts ----------
@@ -229,7 +247,9 @@ impl Services {
                     "tier": x["tier"], "division": x["rank"], "leaguePoints": x["leaguePoints"], "lp": x["lp"], "role": x["role"], "proName": x["displayName"], "proTeam": x["team"],
                     "itemActions": arr(&x["itemActions"]), "skillOrder": arr(&x["skillLevelUps"]), "isMe": x["puuid"] == puuid, "opponent": x["opponentChampionName"],
                     "pings": { "missing": x["enemyMissingPings"], "omw": x["onMyWayPings"], "assist": x["assistMePings"], "vision": x["enemyVisionPings"], "push": x["pushPings"] },
-                    "casts": [x["spell1Casts"], x["spell2Casts"], x["spell3Casts"], x["spell4Casts"]], "controlWards": x["controlWardsPlaced"], "damageShare": x["teamDamagePercentage"],
+                    "casts": [x["spell1Casts"], x["spell2Casts"], x["spell3Casts"], x["spell4Casts"]], "controlWards": x["controlWardsPlaced"], "damageShare": x["teamDamagePercentage"], "towers": x["turretTakedowns"],
+                    // these five are the team's totals, repeated on every player
+                    "teamObj": { "barons": x["baron"], "dragons": x["dragon"], "heralds": x["riftHerald"], "grubs": x["horde"], "towers": x["tower"] },
                 })
             })
             .collect();
@@ -245,7 +265,11 @@ impl Services {
             .iter()
             .map(|id| {
                 let players: Vec<&Value> = ps.iter().filter(|p| p["team"] == *id).collect();
-                json!({ "id": id, "win": players.first().map(|p| p["win"] == true).unwrap_or(false), "players": players })
+                let sum = |k: &str| players.iter().map(|p| p[k].as_f64().unwrap_or(0.0)).sum::<f64>();
+                let best = players.iter().max_by(|x, y| x["score"].as_f64().unwrap_or(0.0).total_cmp(&y["score"].as_f64().unwrap_or(0.0))).map(|p| p["puuid"].clone());
+                json!({ "id": id, "win": players.first().map(|p| p["win"] == true).unwrap_or(false), "players": players, "best": best,
+                    "objectives": players.first().map(|p| p["teamObj"].clone()),
+                    "totals": { "kills": sum("kills"), "gold": sum("gold"), "damage": sum("damage"), "taken": sum("taken"), "vision": sum("vision") * m["gameDuration"].as_f64().unwrap_or(0.0) / 60.0 } })
             })
             .collect();
         Ok(
@@ -303,6 +327,28 @@ impl Services {
     }
 
     // ---------- draft ----------
+    /// Champ select is over: forget the hand-made changes.
+    pub fn reset_draft(&self) {
+        self.draft_lanes.lock().unwrap().clear();
+        self.draft_extra.lock().unwrap().clear();
+        *self.last_session.lock().unwrap() = None;
+    }
+    /// Put a seat on a lane (None = back to what the client says). Returns the session to recompute, if one is running.
+    pub fn set_draft_lane(&self, cell: i64, lane: Option<Lane>) -> Option<Value> {
+        match lane {
+            Some(l) => self.draft_lanes.lock().unwrap().insert(cell, l),
+            None => self.draft_lanes.lock().unwrap().remove(&cell),
+        };
+        self.last_session.lock().unwrap().clone()
+    }
+    pub fn add_draft_candidate(&self, key: &str) -> Option<Value> {
+        let mut extra = self.draft_extra.lock().unwrap();
+        if !key.is_empty() && !extra.iter().any(|k| k.eq_ignore_ascii_case(key)) {
+            extra.push(key.to_string());
+        }
+        self.last_session.lock().unwrap().clone()
+    }
+
     async fn cached_build(&self, cache: &mut HashMap<String, Option<Arc<Build>>>, key: &str, lane: &str) -> Option<Arc<Build>> {
         let k = format!("{key}|{lane}");
         if !cache.contains_key(&k) {
@@ -316,6 +362,7 @@ impl Services {
     /// through `emit`; returns the final state, or None when a newer session took over.
     pub async fn compute_draft(&self, session: &Value, emit: &(dyn Fn(Value) + Send + Sync)) -> Res<Option<Value>> {
         let gen = self.draft_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        *self.last_session.lock().unwrap() = Some(session.clone());
         let current = || self.draft_gen.load(Ordering::SeqCst) == gen;
         let sd = self.sd.load().await?;
         let tl = self.provider.tierlist(None).await?;
@@ -347,12 +394,28 @@ impl Services {
                         is_me: mine && Some(cell) == local,
                         spells: [p["spell1Id"].clone(), p["spell2Id"].clone()],
                         lane_guessed: None,
+                        lane_set: false,
                     }
                 })
                 .collect()
         };
         let mut my = side(&session["myTeam"], true);
         let mut their = side(&session["theirTeam"], false);
+        // lanes set by hand: the seat takes the lane, and whoever had it takes the seat's old one
+        let over = self.draft_lanes.lock().unwrap().clone();
+        let apply = |list: &mut Vec<Seat>| {
+            for (cell, lane) in &over {
+                let Some(i) = list.iter().position(|c| c.cell_id == *cell) else { continue };
+                let old = list[i].lane;
+                if let Some(j) = list.iter().position(|c| c.cell_id != *cell && c.lane == Some(*lane) && !over.contains_key(&c.cell_id)) {
+                    list[j].lane = old;
+                }
+                list[i].lane = Some(*lane);
+                list[i].lane_set = true;
+            }
+        };
+        apply(&mut my);
+        apply(&mut their);
         let lane_of = |list: &[Seat]| -> HashMap<i64, LaneGuess> {
             let keyed: Vec<&Seat> = list.iter().filter(|c| c.key.is_some()).collect();
             let input: Vec<(&str, Option<Lane>)> = keyed.iter().map(|c| (c.key.as_deref().unwrap_or(""), c.lane)).collect();
@@ -410,6 +473,13 @@ impl Services {
             .iter()
             .map(|c| (s(&c["championName"]).to_lowercase(), Personal { games: c["gamesPlayed"].as_f64().unwrap_or(0.0), wins: c["win"].as_f64().unwrap_or(0.0) }))
             .collect();
+        let mastery_raw = self.lcu.get("/lol-champion-mastery/v1/local-player/champion-mastery").await;
+        let mastery: HashMap<i64, (i64, i64)> = mastery_raw
+            .iter()
+            .flat_map(arr)
+            .filter_map(|m| Some((m["championId"].as_i64()?, (m["championLevel"].as_i64().unwrap_or(0), m["championPoints"].as_i64().unwrap_or(0)))))
+            .collect();
+        let extra: Vec<String> = self.draft_extra.lock().unwrap().clone();
         let mains: Vec<String> = self.store.mains();
         let is_main = |key: &str| mains.iter().any(|m| m.eq_ignore_ascii_case(key));
         let lane: Lane = me.lane.or_else(|| me.key.as_deref().and_then(|k| tl.main_lane(k))).unwrap_or("MIDDLE");
@@ -428,14 +498,15 @@ impl Services {
         if let Some(k) = &me.key {
             add(k);
         }
-        for m in &mains {
+        for m in mains.iter().chain(&extra) {
             add(m);
         }
         let mut most_played: Vec<&Value> = personal_list.iter().collect();
         most_played.sort_by(|a, b| b["gamesPlayed"].as_f64().unwrap_or(0.0).total_cmp(&a["gamesPlayed"].as_f64().unwrap_or(0.0)));
         for c in most_played.iter().take(8) {
             let name = s(&c["championName"]);
-            if tl.lane_share(name, lane) >= 5.0 || is_main(name) {
+            // champions I play a lot stay in, even off their usual lane: the page can hide off-meta picks
+            if tl.lane_share(name, lane) >= 5.0 || is_main(name) || c["gamesPlayed"].as_f64().unwrap_or(0.0) >= 10.0 {
                 add(name);
             }
         }
@@ -475,7 +546,11 @@ impl Services {
                 is_main: is_main(key),
             });
             let mut c = obj(serde_json::to_value(&scored).unwrap_or_default());
-            c.extend(obj(json!({ "id": id, "letter": row.map(|r| r.tier).unwrap_or("?"), "pickrate": row.map(|r| r.pickrate), "isMain": is_main(key), "current": me.key.as_deref().is_some_and(|k| k.eq_ignore_ascii_case(key)) })));
+            c.extend(obj(json!({ "id": id, "letter": row.map(|r| r.tier).unwrap_or("?"), "pickrate": row.map(|r| r.pickrate), "isMain": is_main(key), "current": me.key.as_deref().is_some_and(|k| k.eq_ignore_ascii_case(key)),
+                "mastery": mastery.get(id).map(|(level, points)| json!({ "level": level, "points": points })),
+                "offMeta": row.map(|r| r.lane_share < 15.0 || r.pickrate < 0.8).unwrap_or(true),
+                "inPool": is_main(key) || personal.get(&key.to_lowercase()).is_some_and(|p| p.games >= 3.0),
+                "added": extra.iter().any(|k| k.eq_ignore_ascii_case(key)) })));
             candidates.push(Value::Object(c));
             candidates.sort_by(|x, y| y["total"].as_f64().unwrap_or(0.0).total_cmp(&x["total"].as_f64().unwrap_or(0.0)));
             emit(with(json!({ "candidates": candidates })));
@@ -520,6 +595,17 @@ impl Services {
         if !current() {
             return Ok(None);
         }
+        // physical against magic damage of each side, from what the picked champions deal on average
+        let split = |v: &[Picked]| {
+            let dmg = |k: &str| v.iter().filter_map(|p| p.3.as_ref()).map(|b| b.json["stats"][k].as_f64().unwrap_or(0.0)).sum::<f64>();
+            let (ad, ap) = (dmg("physicalDamage"), dmg("magicDamage"));
+            if ad + ap > 0.0 {
+                json!({ "ad": ad / (ad + ap), "ap": ap / (ad + ap) })
+            } else {
+                Value::Null
+            }
+        };
+        let comp = json!({ "my": split(&sides[0]), "their": split(&sides[1]) });
         let (my_t, their_t) = (members(&sides[0]), members(&sides[1]));
         let wp = if !my_t.is_empty() && !their_t.is_empty() {
             let wp = team_win_probability(&my_t, &their_t);
@@ -527,7 +613,7 @@ impl Services {
         } else {
             Value::Null
         };
-        let state = with(json!({ "candidates": candidates, "build": build, "banIdeas": ban_ideas, "loading": false, "winProbability": wp }));
+        let state = with(json!({ "candidates": candidates, "build": build, "banIdeas": ban_ideas, "loading": false, "winProbability": wp, "comp": comp }));
         emit(state.clone());
         Ok(Some(state))
     }
@@ -535,12 +621,20 @@ impl Services {
     // ---------- one-click imports (the only writes into the client) ----------
     pub async fn import_runes(&self, champion: &str, lane: &str) -> Res<Value> {
         let b = self.provider.build(champion, lane, None).await?;
-        let runes = &b.json["runes"];
-        if !runes.is_object() {
+        self.import_rune_page(champion, &b.json["runes"], None).await
+    }
+
+    /// Writes one rune page ({ primaryStyle, subStyle, perks[9] }) into the client, replacing Overload's previous page.
+    pub async fn import_rune_page(&self, champion: &str, runes: &Value, label: Option<&str>) -> Res<Value> {
+        if !runes.is_object() || arr(&runes["perks"]).len() != 9 {
             return Err(Fail::new("No complete rune page in the data for this champion and lane"));
         }
         let sd = self.sd.load().await?;
-        let name = format!("Overload: {}", sd.champ_by_key(champion).map(|c| c.name.as_str()).unwrap_or(champion));
+        let champ = sd.champ_by_key(champion).map(|c| c.name.as_str()).unwrap_or(champion);
+        let name = match label.filter(|l| !l.is_empty()) {
+            Some(l) => format!("Overload: {champ} ({l})"),
+            None => format!("Overload: {champ}"),
+        };
         let pages = self.lcu.get("/lol-perks/v1/pages").await.and_then(|v| v.as_array().cloned()).unwrap_or_default();
         let editable = |p: &&Value| p["isEditable"] == true;
         let mine = pages
@@ -712,6 +806,56 @@ impl Services {
     }
 
     // ---------- skin collection ----------
+    // ---------- pro builds / scouting ----------
+    /// What pros built on this champion in their last solo-queue games; each row carries an importable rune page.
+    pub async fn pro_builds(&self, args: &Value) -> Res<Value> {
+        let champion = s(&args["champion"]);
+        let lane = norm_lane(s(&args["lane"])).unwrap_or("MIDDLE");
+        let sd = self.sd.load().await?;
+        let raw = self.provider.pro_builds(champion, lane).await?;
+        let rows: Vec<Value> = arr(&raw["matches"])
+            .iter()
+            .take(40)
+            .map(|m| {
+                let d = &m["details"];
+                let perks: Vec<i64> = ["primaryRuneId", "primaryRuneId2", "primaryRuneId3", "primaryRuneId4", "secondaryRuneId2", "secondaryRuneId3", "perksStat1", "perksStat2", "perksStat3"]
+                    .iter()
+                    .filter_map(|k| d[*k].as_i64().filter(|id| *id != 0))
+                    .collect();
+                let page = match (perks.len() == 9, perks.first().and_then(|p| sd.perk_style.get(p)), d["secondaryRuneId"].as_i64()) {
+                    (true, Some(primary), Some(sub)) => json!({ "primaryStyle": primary, "subStyle": sub, "perks": perks }),
+                    _ => Value::Null,
+                };
+                json!({ "pro": m["displayName"], "team": m["team"], "platform": m["platform"], "at": m["gameCreation"], "duration": m["gameDuration"], "opponent": m["opponentChampionName"],
+                    "win": truthy(&d["win"]), "kills": d["kills"], "deaths": d["deaths"], "assists": d["assists"], "score": d["dpmScore"], "riotId": format!("{}#{}", s(&d["gameName"]), s(&d["tagLine"])),
+                    "runes": page, "spells": [d["summoner1Id"], d["summoner2Id"]], "items": arr(&m["itemIds"]), "start": arr(&d["startItems"]), "skills": arr(&d["skillLevelUps"]) })
+            })
+            .collect();
+        Ok(json!({ "champion": champion, "lane": lane, "total": raw["total"], "matches": rows }))
+    }
+
+    /// Rank and record on the played champion for the players of a running game (their names come from the game itself).
+    pub async fn scout(&self, args: &Value) -> Res<Value> {
+        let mut out: Vec<Value> = Vec::new();
+        for p in arr(&args["players"]).iter().take(10) {
+            let (id, key) = (s(&p["riotId"]), s(&p["key"]));
+            let row = match self.account(id).await {
+                Ok(a) => {
+                    let champs = self.provider.champions(s(&a["puuid"])).await.ok();
+                    let list = || champs.iter().flat_map(arr);
+                    let games = |c: &Value| c["gamesPlayed"].as_f64().unwrap_or(0.0);
+                    let on = list().find(|c| s(&c["championName"]).eq_ignore_ascii_case(key));
+                    let total: f64 = list().map(games).sum();
+                    json!({ "riotId": id, "found": true, "solo": a["solo"], "level": a["level"], "games": total,
+                        "champ": on.map(|c| json!({ "games": games(c), "wins": c["win"], "share": if total > 0.0 { games(c) / total } else { 0.0 } })) })
+                }
+                Err(e) => json!({ "riotId": id, "found": false, "error": e.to_string() }),
+            };
+            out.push(row);
+        }
+        Ok(json!(out))
+    }
+
     pub async fn collection(&self) -> Res<Value> {
         if !self.lcu.connected() {
             return Err(Fail::new("League client is not running. The skin list comes from your own client."));
@@ -743,6 +887,27 @@ impl Services {
             })
             .collect();
         let rp_of = |r: &Value| r["rp"].as_i64().unwrap_or(0);
+        // everything in the game that is not owned, and how many skins each champion has
+        let owned: HashSet<i64> = rows.iter().filter_map(|r| r["id"].as_i64()).collect();
+        let mut per_champ: HashMap<i64, i64> = HashMap::new();
+        let mut missing: Vec<Value> = Vec::new();
+        for (id, sk) in skins.as_object().into_iter().flatten() {
+            let Ok(id) = id.parse::<i64>() else { continue };
+            if sk["isBase"] == true || !truthy(&sk["name"]) {
+                continue;
+            }
+            let champ = sd.champ_by_id(sk["champId"].as_i64().unwrap_or(id / 1000));
+            let Some(champ) = champ else { continue };
+            *per_champ.entry(champ.id).or_default() += 1;
+            if !owned.contains(&id) {
+                let rarity = sk["rarity"].as_str().filter(|r| !r.is_empty());
+                let rp = price.get(&id).copied();
+                missing.push(json!({ "id": id, "name": sk["name"], "champion": champ.name, "championId": champ.id, "rarity": rarity.unwrap_or("kNoRarity").trim_start_matches('k'), "legacy": truthy(&sk["legacy"]), "tile": sk["tile"],
+                    "rp": rp.unwrap_or_else(|| rarity.map(rarity_rp).unwrap_or(0)), "estimated": rp.is_none(), "inStore": rp.is_some(), "owned": false }));
+            }
+        }
+        missing.sort_by(|x, y| s(&x["champion"]).cmp(s(&y["champion"])).then(rp_of(y).cmp(&rp_of(x))));
+        let in_game: i64 = per_champ.values().sum();
         let total: i64 = rows.iter().map(rp_of).sum();
         let rate = self.store.get("chfPer1000Rp").as_f64().unwrap_or(0.0);
         let mut by_champ: Vec<Value> = Vec::new();
@@ -751,7 +916,9 @@ impl Services {
             let e = match by_champ.iter().position(|e| e["champion"] == r["champion"]) {
                 Some(i) => &mut by_champ[i],
                 None => {
-                    by_champ.push(json!({ "champion": r["champion"], "championId": r["championId"], "count": 0, "rp": 0 }));
+                    by_champ.push(
+                        json!({ "champion": r["champion"], "championId": r["championId"], "count": 0, "rp": 0, "of": r["championId"].as_i64().and_then(|id| per_champ.get(&id)) }),
+                    );
                     by_champ.last_mut().unwrap()
                 }
             };
@@ -765,7 +932,8 @@ impl Services {
         by_champ.sort_by_key(|r| std::cmp::Reverse(rp_of(r)));
         Ok(
             json!({ "count": rows.len(), "totalRp": total, "estimatedCount": rows.iter().filter(|r| r["estimated"] == true).count(), "chf": (total as f64 / 1000.0) * rate, "rate": rate,
-            "skins": rows, "byChampion": by_champ, "byRarity": by_rarity, "mock": self.lcu.is_mock() }),
+            "skins": rows, "missing": missing, "inGame": in_game, "completion": if in_game > 0 { rows.len() as f64 / in_game as f64 } else { 0.0 },
+            "byChampion": by_champ, "byRarity": by_rarity, "mock": self.lcu.is_mock() }),
         )
     }
 

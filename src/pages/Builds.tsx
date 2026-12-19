@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
+import { ProBuilds } from './ProBuilds';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 
@@ -96,6 +97,7 @@ export default function Builds() {
               </div>
             </Section>
             <Section title="Core paths" kicker="Item order by win rate"><CorePaths core={d.core} /></Section>
+            <ProBuilds champion={d.key} lane={d.lane} />
             <Section title="Item options by slot" kicker="Most bought">
               <div className="grid grid-cols-5 gap-0 [&>*]:border-r [&>*]:border-line-soft">
                 {[1, 2, 3, 4, 5].map((slot) => <div key={slot} className="p-3"><div className="kicker mb-2">Item {slot}</div><div className="flex flex-col gap-1.5">{(d.options.items[slot] || []).slice(0, 5).map((it: any) => <div key={it.id} className="flex items-center gap-2 text-[12px]"><ItemIcon id={it.id} size={24} /><div className="num leading-tight"><div className={it.winrate >= d.baseWr ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(it.winrate)}</div><div className="text-dim">{it.pickrate.toFixed(0)}%</div></div></div>)}</div></div>)}

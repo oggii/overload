@@ -15,7 +15,7 @@ use crate::bridge::Bridge;
 use crate::draft::norm_lane;
 use crate::lcu::{Client, Lcu, LcuEvent};
 use crate::live::{LiveEvent, LivePoller};
-use crate::live_derive::{champ_key, derive_live};
+use crate::live_derive::{champ_key, derive_live_with, Ctx};
 use crate::mock::{steps_json, MockLcu};
 use crate::provider::Provider;
 use crate::services::Services;
@@ -34,6 +34,8 @@ struct State {
     live: Value,
     live_guide: Value,
     guide_for: Option<String>,
+    /// Baron / Elder kill event id → who was alive when it fell (read off the first snapshot that shows the kill).
+    buff_alive: HashMap<i64, Vec<String>>,
     postgame: Value,
     last_import: HashMap<&'static str, String>,
     /// None = not checked yet, Some(Null) = anonymous, Some(user) = signed in inside the bridge window.
@@ -313,6 +315,7 @@ impl App {
     fn on_champ_select(self: &Arc<Self>, session: Option<Value>) {
         let seq = self.draft_seq.fetch_add(1, Ordering::SeqCst) + 1;
         let Some(session) = session else {
+            self.services.reset_draft();
             self.st.lock().unwrap().draft = Value::Null;
             self.services.draft_gen.fetch_add(1, Ordering::SeqCst);
             self.send("draft", Value::Null);
@@ -494,6 +497,7 @@ impl App {
                         st.live = Value::Null;
                         st.live_guide = Value::Null;
                         st.guide_for = None;
+                        st.buff_alive.clear();
                     }
                     self.send("live", Value::Null);
                     self.push_status();
@@ -530,7 +534,21 @@ impl App {
                 }
             }
             let guide = self.st.lock().unwrap().live_guide.clone();
-            let Some(mut d) = derive_live(&raw, guide["csBenchmark"].as_f64()) else { continue };
+            let now = raw["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
+            let alive_at = {
+                let mut st = self.st.lock().unwrap();
+                for e in raw["events"]["Events"].as_array().into_iter().flatten() {
+                    let buff = s(&e["EventName"]) == "BaronKill" || (s(&e["EventName"]) == "DragonKill" && s(&e["DragonType"]) == "Elder");
+                    let (Some(id), Some(at)) = (e["EventID"].as_i64(), e["EventTime"].as_f64()) else { continue };
+                    // only a kill seen within seconds counts: later the dead have respawned
+                    if buff && now - at < 6.0 && !st.buff_alive.contains_key(&id) {
+                        let name = |p: &Value| p["riotIdGameName"].as_str().filter(|x| !x.is_empty()).unwrap_or_else(|| s(&p["summonerName"])).to_string();
+                        st.buff_alive.insert(id, players.iter().filter(|p| p["isDead"] != true).map(name).collect());
+                    }
+                }
+                st.buff_alive.clone()
+            };
+            let Some(mut d) = derive_live_with(&raw, &Ctx { stats: Some(&guide["stats"]).filter(|x| x.is_object()), alive_at: Some(&alive_at) }) else { continue };
             d["guide"] = guide;
             let (first, phase) = {
                 let mut st = self.st.lock().unwrap();
@@ -575,6 +593,23 @@ impl App {
             "refresh" => sv.refresh(&riot_id()).await?,
             "tierlist" => sv.tierlist(a).await?,
             "build" => sv.build(a).await?,
+            "draft:lane" => {
+                let session = sv.set_draft_lane(a["cellId"].as_i64().unwrap_or(-1), a["lane"].as_str().and_then(norm_lane));
+                if session.is_some() {
+                    self.on_champ_select(session);
+                }
+                json!(true)
+            }
+            "draft:add" => {
+                let session = sv.add_draft_candidate(s(&a["champion"]));
+                if session.is_some() {
+                    self.on_champ_select(session);
+                }
+                json!(true)
+            }
+            "probuilds" => sv.pro_builds(a).await?,
+            "scout" => sv.scout(a).await?,
+            "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,
             "import:itemset" => sv.write_item_set(s(&a["champion"]), s(&a["lane"])).await?,
