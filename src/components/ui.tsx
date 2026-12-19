@@ -1,0 +1,160 @@
+import { type ReactNode, useMemo } from 'react';
+import { useApp } from '../lib/api';
+import { LANE_LABEL, num, pct, signed } from '../lib/format';
+
+const CDRAGON = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1';
+export const champIconUrl = (id: number) => `${CDRAGON}/champion-icons/${id}.png`;
+export const champTileUrl = (id: number) => `${CDRAGON}/champion-tiles/${id}/${id}000.jpg`;
+export const champSplashUrl = (id: number) => `https://cdn.communitydragon.org/latest/champion/${id}/splash-art/centered`;
+export const profileIconUrl = (id: number, version: string) => `https://ddragon.leagueoflegends.com/cdn/${version}/img/profileicon/${id}.png`;
+export const rankEmblemUrl = (tier: string) => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${tier.toLowerCase()}.png`;
+
+/** Champion lookup by id or by key/name (case-insensitive: Riot's match data says "FiddleSticks"). */
+export function useChamps() {
+  const { sd } = useApp();
+  return useMemo(() => {
+    const byId = new Map(sd.champions.map((c) => [c.id, c]));
+    const byKey = new Map<string, (typeof sd.champions)[number]>();
+    for (const c of sd.champions) { byKey.set(c.key.toLowerCase(), c); byKey.set(c.name.toLowerCase(), c); byKey.set(c.name.toLowerCase().replace(/[^a-z]/g, ''), c); }
+    return { byId: (id: number) => byId.get(id) || null, byKey: (k?: string | null) => (k ? byKey.get(k.toLowerCase()) || byKey.get(k.toLowerCase().replace(/[^a-z]/g, '')) || null : null), all: sd.champions };
+  }, [sd]);
+}
+
+export function ChampIcon({ id, k, size = 32, ring, dim, title }: { id?: number | null; k?: string | null; size?: number; ring?: string; dim?: boolean; title?: string }) {
+  const champs = useChamps();
+  const c = id ? champs.byId(id) : champs.byKey(k);
+  const box = { width: size, height: size };
+  if (!c) return <span style={box} className="inline-block shrink-0 rounded-[4px] border border-dashed border-line bg-ink-deep" title={title || 'Not picked'} />;
+  return <img src={champIconUrl(c.id)} alt={c.name} title={title || c.name} style={box} className={`inline-block shrink-0 rounded-[4px] bg-ink-deep object-cover ${ring ? `ring-1 ${ring}` : ''} ${dim ? 'opacity-40 grayscale' : ''}`} loading="lazy" draggable={false} />;
+}
+export function champName(champs: ReturnType<typeof useChamps>, k?: string | null) { return champs.byKey(k)?.name || k || '–'; }
+
+export function ItemIcon({ id, size = 26 }: { id?: number | null; size?: number }) {
+  const { sd } = useApp();
+  const box = { width: size, height: size };
+  if (!id) return <span style={box} className="inline-block shrink-0 rounded-[4px] bg-ink-deep" />;
+  const it = sd.items[String(id)];
+  return <img src={`https://ddragon.leagueoflegends.com/cdn/${sd.version}/img/item/${id}.png`} alt={it?.name || `Item ${id}`} title={it ? `${it.name}${it.gold ? ` · ${it.gold} g` : ''}` : `Item ${id}`} style={box} className="inline-block shrink-0 rounded-[4px] bg-ink-deep" loading="lazy" draggable={false} onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')} />;
+}
+export function RuneIcon({ id, size = 26, dim }: { id?: number | null; size?: number; dim?: boolean }) {
+  const { sd } = useApp();
+  const p = id ? sd.perks[String(id)] : null;
+  const box = { width: size, height: size };
+  if (!p) return <span style={box} className="inline-block shrink-0 rounded-full bg-ink-deep" />;
+  return <img src={p.icon} alt={p.name} title={`${p.name}${p.short ? `: ${p.short}` : ''}`} style={box} className={`inline-block shrink-0 rounded-full bg-ink-deep ${dim ? 'opacity-30 grayscale' : ''}`} loading="lazy" draggable={false} />;
+}
+export function StyleIcon({ id, size = 18 }: { id?: number | null; size?: number }) {
+  const { sd } = useApp();
+  const s = sd.styles.find((x) => x.id === id);
+  if (!s) return null;
+  return <img src={s.icon} alt={s.name} title={s.name} style={{ width: size, height: size }} className="inline-block shrink-0" draggable={false} />;
+}
+export function SpellIcon({ id, size = 22 }: { id?: number | null; size?: number }) {
+  const { sd } = useApp();
+  const s = id ? sd.spells[String(id)] : null;
+  const box = { width: size, height: size };
+  if (!s) return <span style={box} className="inline-block shrink-0 rounded-[4px] bg-ink-deep" />;
+  return <img src={s.icon} alt={s.name} title={s.name} style={box} className="inline-block shrink-0 rounded-[4px] bg-ink-deep" loading="lazy" draggable={false} />;
+}
+
+export function Section({ title, kicker, right, children, className = '' }: { title?: ReactNode; kicker?: string; right?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`card ${className}`}>
+      {(title || right) && (
+        <header className="flex items-center justify-between gap-3 border-b hair px-4 py-2.5">
+          <div>{kicker && <div className="kicker">{kicker}</div>}<h2 className="font-display text-[15px] font-bold leading-tight">{title}</h2></div>
+          {right}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+export function Stat({ label, value, sub, tone = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) {
+  return (
+    <div className="min-w-0 px-4 py-3">
+      <div className="kicker">{label}</div>
+      <div className={`num font-display text-[22px] font-bold leading-tight ${tone}`}>{value}</div>
+      {sub != null && <div className="num truncate text-[12px] text-ash">{sub}</div>}
+    </div>
+  );
+}
+export function Pill({ children, tone = 'text-ash', className = '' }: { children: ReactNode; tone?: string; className?: string }) {
+  return <span className={`inline-flex items-center gap-1 rounded-[4px] border border-line-soft bg-ink-deep px-1.5 py-[1px] text-[11px] font-semibold ${tone} ${className}`}>{children}</span>;
+}
+export function Delta({ v, digits = 0, unit = '', invert = false }: { v: number | null | undefined; digits?: number; unit?: string; invert?: boolean }) {
+  if (v == null || !Number.isFinite(v)) return <span className="num text-dim">–</span>;
+  const good = invert ? v < 0 : v > 0;
+  return <span className={`num font-semibold ${v === 0 ? 'text-ash' : good ? 'text-win' : 'text-loss'}`}>{signed(v, digits)}{unit}</span>;
+}
+/** Win-rate cell: number plus sample size, tinted around 50 %. */
+export function Wr({ v, n, base = 0.5 }: { v: number | null | undefined; n?: number | null; base?: number }) {
+  if (v == null) return <span className="num text-dim">–</span>;
+  const d = v - base;
+  return <span className="num" title={n != null ? `${num(n)} games` : undefined}><span className={`font-semibold ${d > 0.012 ? 'text-win' : d < -0.012 ? 'text-loss' : 'text-bone'}`}>{pct(v)}</span>{n != null && <span className="ml-1.5 text-[11px] text-dim">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span>}</span>;
+}
+export function LaneTag({ lane }: { lane?: string | null }) { return lane ? <span className="kicker !tracking-[0.08em]">{LANE_LABEL[lane] || lane}</span> : null; }
+export function Spinner({ label = 'Loading' }: { label?: string }) { return <div className="flex items-center gap-2 px-4 py-6 text-ash"><span className="pip-live inline-block h-2 w-2 rounded-full bg-rune" />{label}…</div>; }
+export function ErrorNote({ error, retry }: { error: { message: string; status?: number | null } | null; retry?: () => void }) {
+  if (!error) return null;
+  return <div className="m-3 flex items-center justify-between gap-3 rounded-[6px] border border-loss/40 bg-loss-wash px-3 py-2 text-[13px]"><span className="selectable"><b className="text-loss">Could not load.</b> {error.message}</span>{retry && <button className="btn" onClick={retry}>Retry</button>}</div>;
+}
+export function Empty({ children }: { children: ReactNode }) { return <div className="px-4 py-8 text-center text-ash">{children}</div>; }
+
+/** Horizontal two-sided bar: my side vs theirs. */
+export function SplitBar({ left, right, leftLabel, rightLabel }: { left: number; right: number; leftLabel?: ReactNode; rightLabel?: ReactNode }) {
+  const total = Math.max(left + right, 1e-9);
+  return (
+    <div>
+      <div className="flex h-2 overflow-hidden rounded-full bg-ink-deep"><div className="bg-side-blue" style={{ width: `${(left / total) * 100}%` }} /><div className="bg-side-red" style={{ width: `${(right / total) * 100}%` }} /></div>
+      {(leftLabel || rightLabel) && <div className="num mt-1 flex justify-between text-[12px]"><span className="text-side-blue">{leftLabel}</span><span className="text-side-red">{rightLabel}</span></div>}
+    </div>
+  );
+}
+/** Tiny sparkline for a series of numbers. */
+export function Spark({ values, width = 120, height = 28, color = 'var(--color-rune)' }: { values: number[]; width?: number; height?: number; color?: string }) {
+  if (values.length < 2) return <svg width={width} height={height} />;
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * (width - 4) + 2},${height - 3 - ((v - min) / span) * (height - 6)}`).join(' ');
+  return <svg width={width} height={height} role="img" aria-label="trend"><polyline points={pts} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></svg>;
+}
+
+/** Full rune page: two trees + shards, picked ones lit. */
+export function RunePage({ runes, compact }: { runes: { primaryStyle: number; subStyle: number; perks: number[] } | null; compact?: boolean }) {
+  const { sd } = useApp();
+  if (!runes) return <div className="text-ash">No complete rune page in the data.</div>;
+  const picked = new Set(runes.perks);
+  const size = compact ? 22 : 28;
+  const tree = (styleId: number, secondary: boolean) => {
+    const s = sd.styles.find((x) => x.id === styleId);
+    if (!s) return null;
+    const rows = s.slots.filter((sl) => sl.type !== 'kStatMod');
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ash"><StyleIcon id={styleId} />{s.name}</div>
+        {(secondary ? rows.slice(1) : rows).map((sl, i) => <div key={i} className="flex gap-1.5">{sl.perks.map((p) => <RuneIcon key={p} id={p} size={!secondary && i === 0 ? size + 6 : size} dim={!picked.has(p)} />)}</div>)}
+      </div>
+    );
+  };
+  return (
+    <div className="flex flex-wrap gap-6">
+      {tree(runes.primaryStyle, false)}
+      <div className="flex flex-col gap-3">{tree(runes.subStyle, true)}<div className="flex gap-1.5">{runes.perks.slice(6).map((p, i) => <RuneIcon key={i} id={p} size={20} />)}</div></div>
+    </div>
+  );
+}
+export function SkillOrder({ skills }: { skills: number[] | null }) {
+  if (!skills) return null;
+  const L = ['', 'Q', 'W', 'E'];
+  return <div className="flex items-center gap-1.5">{skills.map((s, i) => <span key={i} className="flex items-center gap-1.5"><span className="num grid h-7 w-7 place-items-center rounded-[4px] border border-rune-deep bg-rune-wash font-display text-[14px] font-bold text-rune">{L[s] || '?'}</span>{i < skills.length - 1 && <span className="text-dim">›</span>}</span>)}</div>;
+}
+
+/** Rank crest. Riot's emblem art is a 2560×1440 canvas with the crest in the middle (x 990..1571, y 436..906): crop to it. */
+export function RankEmblem({ tier, width = 96 }: { tier: string; width?: number }) {
+  const f = width / 581;
+  return (
+    <span className="relative inline-block shrink-0 overflow-hidden" style={{ width, height: 470 * f }} aria-hidden>
+      <img src={rankEmblemUrl(tier)} alt="" draggable={false} className="absolute max-w-none" style={{ width: 2560 * f, height: 1440 * f, left: -990 * f, top: -436 * f }} onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />
+    </span>
+  );
+}

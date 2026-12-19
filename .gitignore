@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+captures/
+bundles/
+probes/
+data/
+*.log
+.brave-profile/
