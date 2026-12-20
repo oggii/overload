@@ -7,7 +7,6 @@ import { buyPlanArgs, buyTarget, nextSkill } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 
-// the minimap frame starts over the default minimap (bottom right) of a 16:9 screen
 const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
 
@@ -113,7 +112,9 @@ export default function Overlay() {
   const samples = moving || Date.now() < previewUntil;
   // a widget that is switched off stays off, also in the previews and in move mode
   const banners = o.alerts === false ? [] : samples ? sample : visible;
-  const place = (id: string) => ({ ...DEFAULTS[id], ...(o.widgets?.[id] || {}) });
+  // the minimap frame's first place: 6 px inside the bottom right corner, whatever the window's shape
+  const mapCorner = { x: 1 - (innerHeight * 0.1 + 6) / innerWidth, y: 1 - (innerHeight * 0.2 + 6) / innerHeight };
+  const place = (id: string) => ({ ...(id === 'map' ? mapCorner : DEFAULTS[id]), ...(o.widgets?.[id] || {}) });
   // each widget has its own size; one that was never set follows the old single size
   const scale = (id: string) => o.scales?.[id] ?? o.scale ?? 1;
   const ready = sd && (live || samples);
