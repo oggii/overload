@@ -26,7 +26,7 @@ export default function Dashboard() {
 
   async function refresh() {
     setBusy(true);
-    try { await call('refresh', { riotId }); setMore([]); setPage(1); profile.reload(); toast('ok', 'Asked DPM to re-read the account from Riot.'); } catch (e: any) { toast('error', e.message); } finally { setBusy(false); }
+    try { await call('refresh', { riotId }); setMore([]); setPage(1); profile.reload(); toast('ok', 'Updated from Riot.'); } catch (e: any) { toast('error', e.message); } finally { setBusy(false); }
   }
   async function loadMore() {
     setBusy(true);

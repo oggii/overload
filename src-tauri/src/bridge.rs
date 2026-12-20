@@ -103,6 +103,21 @@ pub struct Bridge {
     stats: StdMutex<Stats>,
 }
 
+/// How a path is spelled in a cache file name.
+fn file_name(key: &str) -> String {
+    key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect()
+}
+
+/// Delete the cache files whose path contains `needle`.
+fn forget_files(dir: &std::path::Path, needle: &str) {
+    let needle = file_name(needle);
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().contains(&needle) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 impl Bridge {
     pub fn new(app: AppHandle, cache_dir: PathBuf, data_dir: Option<PathBuf>) -> Self {
         let _ = std::fs::create_dir_all(&cache_dir);
@@ -123,8 +138,25 @@ impl Bridge {
     }
 
     /// Forget cached answers whose path contains `needle` (after an account update).
+    /// Both the copies in memory and the files on disk: a fresh file would otherwise be served right after.
     pub fn forget(&self, needle: &str) {
         self.mem.lock().unwrap().retain(|k, _| !k.contains(needle));
+        forget_files(&self.cache_dir, needle);
+    }
+
+    /// The plain text of an answer that is not JSON (the account update streams "waiting", then "completed").
+    /// Never cached. Returns once the site has finished answering.
+    pub async fn get_text(&self, path: &str) -> Result<String, ApiError> {
+        let r = self.fetch_body(path).await;
+        let mut s = self.stats.lock().unwrap();
+        match &r {
+            Ok(_) => s.last_ok = Some(now_ms()),
+            Err(e) => {
+                s.errors += 1;
+                s.last_error = Some(e.message.clone());
+            }
+        }
+        r
     }
 
     fn window(&self) -> Result<WebviewWindow, ApiError> {
@@ -224,7 +256,7 @@ impl Bridge {
     }
 
     fn cache_file(&self, key: &str) -> PathBuf {
-        let mut name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+        let mut name = file_name(key);
         name.truncate(180);
         self.cache_dir.join(format!("{name}.json"))
     }
@@ -283,6 +315,13 @@ impl Bridge {
     }
 
     async fn fetch(&self, path: &str) -> Result<Value, ApiError> {
+        let body = self.fetch_body(path).await?;
+        let short = path.split('?').next().unwrap_or(path);
+        serde_json::from_str(&body).map_err(|e| ApiError { status: 200, message: format!("DPM {short}: unreadable answer ({e})") })
+    }
+
+    /// One call through the hidden window: the body of a 2xx answer, or the error.
+    async fn fetch_body(&self, path: &str) -> Result<String, ApiError> {
         let mut last = self.gate.lock().await;
         let win = self.ready().await?;
         let since = last.elapsed();
@@ -324,7 +363,7 @@ impl Bridge {
             }
             return Err(ApiError { status, message: format!("DPM {status} {short}: {message}") });
         }
-        serde_json::from_str(body).map_err(|e| ApiError { status, message: format!("DPM {short}: unreadable answer ({e})") })
+        Ok(body.to_string())
     }
 
     /// Who is logged in inside the bridge window (None = anonymous).
@@ -381,5 +420,29 @@ mod imp {
 
     pub fn call_devtools(_webview: &tauri::webview::PlatformWebview, _method: &str, _params: &str, done: Sender<Result<String, String>>) {
         let _ = done.send(Err("the DPM bridge is built for Windows (WebView2)".to_string()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forgetting_an_account_removes_its_cache_files_and_leaves_the_rest() {
+        let dir = std::env::temp_dir().join(format!("overload-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |path: &str| std::fs::write(dir.join(format!("{}.json", file_name(path))), "{}").unwrap();
+        write("/v1/players/abc-DEF_1/match-history?page=1");
+        write("/v1/players/abc-DEF_1/champions");
+        write("/v1/players/other/champions");
+        write("/v1/players/search?gameName=A&tagLine=B");
+        write("/v1/tierlist?tier=gold");
+        forget_files(&dir, "abc-DEF_1");
+        forget_files(&dir, "/players/search");
+        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        left.sort();
+        assert_eq!(left, ["_v1_players_other_champions.json", "_v1_tierlist_tier_gold.json"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

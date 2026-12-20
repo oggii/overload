@@ -522,8 +522,10 @@ impl Services {
     pub async fn refresh(&self, riot_id: &str) -> Res<Value> {
         let a = self.account(riot_id).await?;
         let r = self.provider.update(s(&a["puuid"])).await;
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        Ok(r)
+        match r["error"].as_str() {
+            Some(e) => Err(Fail::new(format!("DPM could not update the account: {e}"))),
+            None => Ok(r),
+        }
     }
 
     /// Full match with the ten players, grouped by team, plus my benchmark for the post-game page.

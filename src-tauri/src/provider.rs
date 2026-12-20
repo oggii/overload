@@ -263,7 +263,11 @@ impl Provider {
     }
     /// Ask DPM to re-read the account from Riot (what the site's "Update now" button does).
     pub async fn update(&self, puuid: &str) -> Value {
-        let r = self.bridge.get(&format!("/v1/players/{puuid}/update"), Opts::live()).await.unwrap_or_else(|e| json!({ "error": e.message }));
+        // the answer is text that ends with "completed" once DPM has re-read the account
+        let r = match self.bridge.get_text(&format!("/v1/players/{puuid}/update")).await {
+            Ok(body) => json!({ "done": body.contains("completed"), "answer": body.split_whitespace().last() }),
+            Err(e) => json!({ "error": e.message }),
+        };
         self.bridge.forget(puuid);
         self.bridge.forget("/players/search");
         r
