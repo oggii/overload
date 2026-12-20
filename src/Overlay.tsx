@@ -7,12 +7,13 @@ import { buyPlanArgs, buyTarget, nextSkill } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
+import { widgetOpacity } from './lib/overlay-look';
 
 const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
 
 /** A widget at a place given as a share of the game window. In move mode it shows a frame and follows the pointer. */
-function Widget({ id, pos, moving, scale, label, children }: { id: string; pos: { x: number; y: number }; moving: boolean; scale: number; label: string; children: ReactNode }) {
+function Widget({ id, pos, moving, scale, opacity = 1, label, children }: { id: string; pos: { x: number; y: number }; moving: boolean; scale: number; opacity?: number; label: string; children: ReactNode }) {
   const [at, setAt] = useState(pos);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const latest = useRef(at);
@@ -33,7 +34,8 @@ function Widget({ id, pos, moving, scale, label, children }: { id: string; pos: 
       className={`absolute ${moving ? 'cursor-move rounded-[8px] outline-dashed outline-2 outline-offset-8 outline-rune' : ''}`}
       style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, transform: `translate(-50%, 0) scale(${scale})`, transformOrigin: 'top center', touchAction: 'none' }}>
       {moving && <div className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-ink-deep px-2 py-0.5 text-micro font-bold text-rune">{label} · drag me</div>}
-      {children}
+      {/* the widget itself is see-through as set; the move-mode frame and label stay solid */}
+      <div data-widget-body={id} style={{ opacity }}>{children}</div>
     </div>
   );
 }
@@ -119,6 +121,7 @@ export default function Overlay() {
   const place = (id: string) => ({ ...(id === 'map' ? mapCorner : DEFAULTS[id]), ...(o.widgets?.[id] || {}) });
   // each widget has its own size; one that was never set follows the old single size
   const scale = (id: string) => o.scales?.[id] ?? o.scale ?? 1;
+  const opacity = (id: string) => widgetOpacity(o, id);
   const ready = sd && (live || samples);
   return (
     // the item icons read the game data from the app's context
@@ -132,12 +135,12 @@ export default function Overlay() {
             </div>
           </div>
         )}
-        <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale('alerts')} label="Objective alerts">
+        <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale('alerts')} opacity={opacity('alerts')} label="Objective alerts">
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
-        {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
-        {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={scale('map')} label="Minimap frame"><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} /></Widget>}
-        {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
+        {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} opacity={opacity('buy')} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
+        {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={scale('map')} opacity={opacity('map')} label="Minimap frame"><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} /></Widget>}
+        {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} opacity={opacity('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>
   );

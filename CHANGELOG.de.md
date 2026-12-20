@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.4 (2026-12-20)
+- In-Game-Overlay: ein Regler für die Deckkraft jedes Widgets (Banner, Buy now, Skill-Punkt, Minimap-Rahmen), von ganz deckend bis 20 %, damit das Spiel durchscheint. Eine Änderung zeigt die Widgets kurz über dem Spiel.
+
 ## 0.12.3 (2026-12-20)
 - Map-Training: zufällig alle 5 bis 10 Sekunden, und ein fester Abstand, bei dem du die Sekunden genau eingibst (3 bis 600), zum Beispiel alle 5 Sekunden wie im Video.
 

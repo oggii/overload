@@ -4,6 +4,7 @@ import { Section } from '../components/ui';
 import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
+import { widgetOpacity } from '../lib/overlay-look';
 import { fixedSeconds, frameThickness, loadMapVoice, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
@@ -37,12 +38,12 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactN
 const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
 
 /** The size slider. Keeps its own value while dragged, so it does not wait for the saved setting to come back. */
-function OverlaySize({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+function OverlaySize({ value, onChange, label, min = 0.7, max = 1.6 }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
     <>
-      <input type="range" min={0.7} max={1.6} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label={label} />
+      <input type="range" min={min} max={max} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label={label} />
       <span className="num w-10 text-right text-meta text-ash">{Math.round(v * 100)}%</span>
     </>
   );
@@ -156,7 +157,7 @@ export default function SettingsPage() {
             </Section>
           </Col>
           <Col>
-            <Section title="Widgets" note="Switch each one on or off and set its size. Changing a size shows the widgets on the game screen for a moment">
+            <Section title="Widgets" note="Switch each one on or off and set its size and opacity. A change shows the widgets on the game screen for a moment">
               {WIDGETS.map(([id, label, hint]) => {
                 const on = ov[id] !== false;
                 return (
@@ -168,6 +169,10 @@ export default function SettingsPage() {
                     <div className={`mt-2 flex items-center justify-end gap-2 ${on ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!on}>
                       <span className="text-meta text-dim">Size</span>
                       <OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} />
+                    </div>
+                    <div className={`mt-1.5 flex items-center justify-end gap-2 ${on ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!on}>
+                      <span className="text-meta text-dim">Opacity</span>
+                      <OverlaySize label={`Opacity of ${label}`} min={0.2} max={1} value={widgetOpacity(ov, id)} onChange={(v) => setOverlay({ opacities: { ...(ov.opacities || {}), [id]: v } })} />
                     </div>
                   </div>
                 );
