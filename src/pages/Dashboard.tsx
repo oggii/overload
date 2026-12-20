@@ -107,7 +107,7 @@ export default function Dashboard() {
       </div>
 
       {/* wide screens: the history column stops growing and the side boxes take two columns */}
-      <div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_380px] min-[1800px]:grid-cols-[minmax(0,1fr)_minmax(0,820px)]">
+      <div className="grid items-start gap-4 p-4 xl:max-[1999px]:grid-cols-[minmax(0,1fr)_380px] min-[2000px]:grid-cols-[minmax(0,1fr)_minmax(0,760px)]">
         <div className="flex min-w-0 flex-col gap-4">
           <ProfileOverview p={p} rows={analysed} />
           <Section title="LP over time" note="Climb" right={<span className="text-meta text-dim">daily points from DPM, exact points from your client</span>}>
@@ -123,9 +123,9 @@ export default function Dashboard() {
           </Section>
         </div>
 
-        <div className="grid min-w-0 items-start gap-4 min-[1800px]:grid-cols-2">
+        <div className="grid min-w-0 items-start gap-4 min-[2000px]:grid-cols-2">
           <BasicStats p={p} />
-          <Section title="Champions" note="This season, ranked" className="min-[1800px]:row-span-2">
+          <Section title="Champions" note="This season, ranked" className="min-[2000px]:row-span-2">
             {p.champions?.length ? (
               <table className="grid-table">
                 <thead><tr><th>Champion</th><th>Games</th><th>Win</th><th>KDA</th><th>Score</th></tr></thead>
