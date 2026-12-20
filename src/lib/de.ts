@@ -329,4 +329,20 @@ export const DE: Record<string, string> = {
   "The DPM window is open on another site (a sign-in?). Finish there or close the window, then try again.": "Das DPM-Fenster ist auf einer anderen Seite offen (eine Anmeldung?). Schliess das dort ab oder schliess das Fenster und versuch es nochmals.",
   "dpm.lol did not get past the bot wall in 45 s. Open the DPM window (Settings) and solve it by hand.": "dpm.lol kam in 45 s nicht an der Bot-Sperre vorbei. Öffne das DPM-Fenster (Einstellungen) und lös sie von Hand.",
   "the DPM page did not answer within 60 s": "die DPM-Seite hat innert 60 s nicht geantwortet",
+
+  // ── found by walking the running app (tools/i18n-walk.mjs) ─────────────────────────────────────────────────
+  "% max it this way": "% bauen so aus", "% of the ladder": "% der Rangliste", "% picked": "% gewählt", ", gold@15": ", Gold@15", "/ min": "/ Min.",
+  "{0}% banned": "{0}% gebannt", "{0} games": "{0} Spiele", "{0} RP est.": "{0} RP gesch.", "{0} plates": "{0} Platten", "{0} assassins": "{0} Assassinen", "{0} tanks": "{0} Tanks",
+  "{0} mages: magic resist is good value": "{0} Magier: Magieresistenz lohnt sich", "{0} min: {1}": "{0} Min.: {1}", "{0} mastery points": "{0} Meisterschaftspunkte",
+  "{0}% first to 6": "{0}% zuerst Level 6", "{0}% win rate": "{0}% Siegrate", "{0} champions": "{0} Champions", "{0} hours": "{0} Stunden", "{0} matchups": "{0}-Matchups",
+  "No games": "Keine Spiele", "{0} vs {1}": "{0} gegen {1}", "{0}: {1} games, {2}% won": "{0}: {1} Spiele, {2}% gewonnen", "{0}: {1}% played, {2}% won": "{0}: {1}% gespielt, {2}% gewonnen",
+  "mostly magic: magic resist is good value": "vor allem magisch: Magieresistenz lohnt sich", "mostly physical: armour is good value": "vor allem physisch: Rüstung lohnt sich",
+  "no mage: armour is good value": "kein Magier: Rüstung lohnt sich", "of {0} in the game": "von {0} im Spiel", "ranked games read (": "Ranked-Spiele gelesen (",
+  "skins are not in the store right now, so their price is estimated from their rarity.": "Skins sind zurzeit nicht im Shop, ihr Preis ist deshalb aus der Seltenheit geschätzt.",
+  "skins, worth about": "Skins, im Wert von etwa", "Built": "Gebaut", "Comp": "Aufstellung", "games": "Spiele", "won": "gewonnen", "played": "gespielt", "banned": "gebannt",
+  "Grandmaster {0} LP": "Grossmeister {0} LP", "Master {0} LP": "Meister {0} LP", "Iron": "Eisen",
 };
+// Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
+for (const [en, de] of [['Iron', 'Eisen'], ['Silver', 'Silber'], ['Platinum', 'Platin'], ['Emerald', 'Smaragd'], ['Diamond', 'Diamant']]) {
+  for (const d of ['I', 'II', 'III', 'IV']) { DE[`${en} ${d}`] = `${de} ${d}`; DE[`${en} ${d} {0} LP`] = `${de} ${d} {0} LP`; }
+}

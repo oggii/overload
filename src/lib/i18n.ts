@@ -24,7 +24,7 @@ if (lang === 'de') {
   for (const [from, to] of Object.entries(DE)) {
     if (!/\{\d\}/.test(from)) { exact.set(from, to); continue; }
     const order: string[] = [];
-    const src = from.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\d)\}/g, (_, n) => { order.push(n); return '(.+?)'; });
+    const src = from.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\d)\}/g, (_, n) => { order.push(n); return '(.*?)'; });
     // "{0}" in the German text means the value that stood at {0} in the English one, wherever it stands now
     const to2 = to.replace(/\{(\d)\}/g, (_, n) => `\u0001${order.indexOf(n)}\u0001`);
     patterns.push({ re: new RegExp(`^${src}$`, 's'), to: to2, weight: from.replace(/\{\d\}/g, '').length });
@@ -42,7 +42,8 @@ const WORDY = /[A-Za-z]{2}/;
 function core(s: string): string {
   const hit = exact.get(s);
   if (hit != null) return hit;
-  // "main · EUW1 · active now": parts joined by a dot are looked up one by one
+  // a tooltip of several lines, or "main · EUW1 · active now": the parts are looked up one by one
+  if (s.includes('\n')) { const lines = s.split('\n'); const t = lines.map((l) => (WORDY.test(l) ? tr(l) : l)); if (t.some((x, i) => x !== lines[i])) return t.join('\n'); }
   if (s.includes(' · ')) { const parts = s.split(' · '); const t = parts.map(part); if (t.some((x, i) => x !== parts[i])) return t.join(' · '); }
   for (const p of patterns) {
     const m = p.re.exec(s);
