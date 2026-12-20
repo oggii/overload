@@ -2,6 +2,10 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.10.2 (2026-12-20)
+- Textgrösse: die ganze App 10% bis 60% grösser machen (Einstellungen > Allgemein).
+- Overlay im Spiel: Jedes Widget wird direkt neben seiner Grösse ein- oder ausgeschaltet. Ausgeschaltete Widgets bleiben auch in der Vorschau und im Verschiebe-Modus verborgen.
+
 ## 0.10.1 (2026-12-20)
 - Overlay im Spiel: Alarm-Banner, «Jetzt kaufen» und der Skill-Punkt haben je eine eigene Grösse (Einstellungen > Overlay im Spiel).
 

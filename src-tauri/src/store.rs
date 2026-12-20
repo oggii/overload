@@ -18,6 +18,7 @@ pub fn defaults() -> Value {
         "tier": "platinum_plus",        // stats bracket for builds / tier list / draft
         "displayId": null,              // null = first non-primary display
         "language": "en",               // "en" or "de"; the UI lays German over its English text
+        "uiScale": 1.0,                 // text size of the app window, 1.0 to 1.6
         "alwaysOnTop": false,
         "followGameflow": true,         // jump to Draft / Live / Post-game on its own
         "autoImportRunes": false,

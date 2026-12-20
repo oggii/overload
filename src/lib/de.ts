@@ -348,6 +348,11 @@ export const DE: Record<string, string> = {
   "{0} hidden": "{0} verborgen", "{0} scored": "{0} bewertet", "games,": "Spiele,", "{0} games, {1}%": "{0} Spiele, {1}%", "picks": "Picks", "{0} vs {1} picks": "{0} gegen {1} Picks",
   "Each widget has its own size. The widgets show on the game screen while you change them": "Jedes Widget hat seine eigene Grösse. Die Widgets erscheinen auf dem Spielbildschirm, während du sie änderst",
   "Size of {0}": "Grösse von {0}",
+  "Widgets": "Widgets", "Switch each one on or off and set its size. Changing a size shows the widgets on the game screen for a moment": "Schalte jedes ein oder aus und stell seine Grösse ein. Eine geänderte Grösse zeigt die Widgets kurz auf dem Spielbildschirm",
+  "Dragon, Baron and the rest, the same as in this window. Which objectives and their colours: Alerts tab.": "Drache, Baron und der Rest, gleich wie in diesem Fenster. Welche Ziele und ihre Farben: Reiter «Alarme».",
+  "Shows the widgets that are on with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished.": "Zeigt die eingeschalteten Widgets mit einem Rahmen, damit du sie ziehen kannst. Solange das an ist, gehen Klicks auf dem Spielbildschirm ans Overlay; drück dort «Fertig», wenn du fertig bist.",
+  "Text size": "Textgrösse", "Makes the whole app bigger, text and layout together. The in-game overlay has its own sizes.": "Macht die ganze App grösser, Text und Layout zusammen. Das Overlay im Spiel hat eigene Grössen.",
+  "{0}% (normal)": "{0}% (normal)",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };

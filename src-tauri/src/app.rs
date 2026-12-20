@@ -223,6 +223,10 @@ impl App {
     fn toast(&self, kind: &str, text: &str) {
         self.send("toast", json!({ "kind": kind, "text": text }));
     }
+    /// Text size of the app window (Settings > General): the whole page is zoomed, so layout and text grow together.
+    fn ui_scale(&self) -> f64 {
+        self.store.get("uiScale").as_f64().unwrap_or(1.0).clamp(0.8, 2.0)
+    }
     fn main_window(&self) -> Option<WebviewWindow> {
         self.handle.get_webview_window(MAIN)
     }
@@ -266,6 +270,7 @@ impl App {
             builder = builder.data_directory(dir.clone());
         }
         let win = builder.build()?;
+        let _ = win.set_zoom(self.ui_scale());
         let handle = self.handle.clone();
         win.on_window_event(move |ev| {
             if matches!(ev, WindowEvent::Destroyed) {
@@ -648,6 +653,11 @@ impl App {
             "static" => self.sd.load().await?.json.clone(),
             "settings:set" => {
                 let settings = self.store.set(a);
+                if a.get("uiScale").is_some() {
+                    if let Some(w) = self.main_window() {
+                        let _ = w.set_zoom(self.ui_scale());
+                    }
+                }
                 if a.get("alwaysOnTop").is_some() {
                     if let Some(w) = self.main_window() {
                         let _ = w.set_always_on_top(self.store.flag("alwaysOnTop"));

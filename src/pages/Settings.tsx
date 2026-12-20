@@ -6,6 +6,24 @@ import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } fr
 import { ChangelogList } from '../lib/changelog';
 import { lang, setLang } from '../lib/i18n';
 
+/** The on/off switch alone, for rows that hold more than one control. */
+function Switch({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="cursor-pointer" title={label}>
+      <span className={`relative block h-5 w-9 shrink-0 rounded-full transition-colors ${value ? 'bg-rune' : 'bg-line'}`}><input type="checkbox" className="sr-only" checked={value} onChange={(e) => onChange(e.target.checked)} aria-label={label} /><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink-deep transition-[left] ${value ? 'left-[18px]' : 'left-0.5'}`} /></span>
+    </label>
+  );
+}
+
+const WIDGETS = [
+  ['alerts', 'Alert banners', 'Dragon, Baron and the rest, the same as in this window. Which objectives and their colours: Alerts tab.'],
+  ['buy', 'Buy now', 'What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes.'],
+  ['skill', 'Skill point', 'Which ability to level, while a point is open.'],
+] as const;
+
+// Text size of the app window. 100% is the size the app was designed at.
+const TEXT_SIZES = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6];
+
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0">
@@ -94,6 +112,7 @@ export default function SettingsPage() {
           <Col>
             <Section title="App" note="Language and behaviour">
               <Line label="Language" hint="Champion, item and rune names stay as the game data has them."><select className="input" value={lang} onChange={(e) => { const l = e.target.value as 'en' | 'de'; setSettings({ language: l }).then(() => setLang(l)); }} aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></Line>
+              <Line label="Text size" hint="Makes the whole app bigger, text and layout together. The in-game overlay has its own sizes."><select className="input" value={settings.uiScale ?? 1} onChange={(e) => setSettings({ uiScale: +e.target.value })} aria-label="Text size">{TEXT_SIZES.map((v) => <option key={v} value={v}>{Math.round(v * 100)}%{v === 1 ? ' (normal)' : ''}</option>)}</select></Line>
               <Toggle label="Follow the game" hint="Jumps to Draft in champ select, Live in game and Post-game after it." value={settings.followGameflow} onChange={(v) => setSettings({ followGameflow: v })} />
               <Toggle label="Always on top" hint="Keeps OG Overload above other windows on its screen." value={settings.alwaysOnTop} onChange={(v) => setSettings({ alwaysOnTop: v })} />
             </Section>
@@ -131,17 +150,26 @@ export default function SettingsPage() {
           <Col>
             <Section title="In-game overlay" note="Shows over the game itself. League must run in Borderless or Windowed mode (Esc, Video)">
               <Toggle label="Overlay" hint="A see-through layer over the game. It never takes a click: the mouse goes straight through to the game. Nothing is injected into the game." value={ov.enabled !== false} onChange={(v) => setOverlay({ enabled: v })} />
-              <Toggle label="Alert banners" hint="The same banners as in this window. Which objectives and their colours: Alerts tab. The sound still comes from this window." value={ov.alerts !== false} onChange={(v) => setOverlay({ alerts: v })} />
-              <Toggle label="Buy now" hint="What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes." value={ov.buy !== false} onChange={(v) => setOverlay({ buy: v })} />
-              <Toggle label="Skill point" hint="Which ability to level, while a point is open." value={ov.skill !== false} onChange={(v) => setOverlay({ skill: v })} />
+              <Line label="Place the widgets" hint="Shows the widgets that are on with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
             </Section>
           </Col>
           <Col>
-            <Section title="Size and place" note="Each widget has its own size. The widgets show on the game screen while you change them">
-              {([['alerts', 'Alert banners'], ['buy', 'Buy now'], ['skill', 'Skill point']] as const).map(([id, label]) => (
-                <Line key={id} label={label}><OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} /></Line>
-              ))}
-              <Line label="Place the widgets" hint="Shows the widgets with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
+            <Section title="Widgets" note="Switch each one on or off and set its size. Changing a size shows the widgets on the game screen for a moment">
+              {WIDGETS.map(([id, label, hint]) => {
+                const on = ov[id] !== false;
+                return (
+                  <div key={id} className="border-b hair px-4 py-2.5 last:border-b-0">
+                    <div className="flex items-center justify-between gap-4">
+                      <span><span className="block text-[13.5px] font-semibold">{label}</span><span className="block text-label text-ash">{hint}</span></span>
+                      <Switch label={label} value={on} onChange={(v) => setOverlay({ [id]: v })} />
+                    </div>
+                    <div className={`mt-2 flex items-center justify-end gap-2 ${on ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!on}>
+                      <span className="text-meta text-dim">Size</span>
+                      <OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} />
+                    </div>
+                  </div>
+                );
+              })}
             </Section>
           </Col>
         </Cols>
