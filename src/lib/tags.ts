@@ -118,8 +118,9 @@ export function gameTags(p: any, g: any, name: (k: string) => string): Tag[] {
   const top = (key: (x: any) => number) => all.every((x) => x === p || key(x) <= key(p));
   const support = p.lane === 'UTILITY', jungle = p.lane === 'JUNGLE';
   const out: Tag[] = [];
-  if ((isNum(p.gold15) && p.gold15 >= 500) || (p.soloKills ?? 0) >= 2) out.push({ label: 'Aggressive laner', tone: 'good', hint: `${signed(p.gold15)} gold and ${signed(p.cs15)} CS against the lane opponent at 15 minutes, ${p.soloKills ?? 0} solo kills.` });
-  else if (isNum(p.gold15) && p.gold15 <= -700) out.push({ label: 'Lost the lane', tone: 'bad', hint: `${signed(p.gold15)} gold against the lane opponent at 15 minutes.` });
+  // a lost lane outweighs solo kills; ahead, or even with two solo kills, reads as aggressive
+  if (isNum(p.gold15) && p.gold15 <= -700) out.push({ label: 'Lost the lane', tone: 'bad', hint: `${signed(p.gold15)} gold against the lane opponent at 15 minutes.` });
+  else if ((isNum(p.gold15) && p.gold15 >= 500) || ((p.soloKills ?? 0) >= 2 && (!isNum(p.gold15) || p.gold15 > -300))) out.push({ label: 'Aggressive laner', tone: 'good', hint: `${signed(p.gold15)} gold and ${signed(p.cs15)} CS against the lane opponent at 15 minutes, ${p.soloKills ?? 0} solo kills.` });
   const dmg = share(p.damageShare);
   if (dmg != null && dmg >= 0.3) out.push({ label: `High damage ${name(p.champion)}`, tone: 'good', hint: `${Math.round(dmg * 100)}% of the team's damage to champions.` });
   else if (top((x) => x.damage || 0)) out.push({ label: 'Most damage', tone: 'good', hint: `${num(p.damage)} damage to champions, the most in the game.` });
