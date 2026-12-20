@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.10.4 (2026-12-20)
+- Draft: Ein Pick oder Bann wirft dich nicht mehr nach oben. Die Listen bleiben stehen, während die neuen Zahlen berechnet werden, und werden dann an Ort und Stelle aktualisiert.
+
 ## 0.10.3 (2026-12-20)
 - Neues App-Icon: der OG-Magier, ein glatzköpfiger Magier im Spielzeug-Stil mit silbernem Bart und leuchtendem OG auf dem Kopf.
 

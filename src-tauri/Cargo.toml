@@ -1,6 +1,6 @@
 [package]
 name = "overload"
-version = "0.10.3"
+version = "0.10.4"
 description = "Personal League companion for the second monitor (Ryze theme). Private use only."
 authors = ["oggi"]
 edition = "2021"

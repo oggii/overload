@@ -12,6 +12,17 @@ const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', 
 /** log-odds → rough win-rate points, for display */
 const pts = (x: number) => x * 25;
 
+function keepWhileScoring(prev: any, next: any) {
+  if (!prev || !next || !next.loading || prev.lane !== next.lane) return next;
+  return {
+    ...next,
+    candidates: next.candidates?.length ? next.candidates : prev.candidates,
+    build: next.build ?? prev.build,
+    banIdeas: next.banIdeas?.length ? next.banIdeas : prev.banIdeas,
+    winProbability: next.winProbability ?? prev.winProbability,
+  };
+}
+
 export default function Draft() {
   const { status, settings, go, toast } = useApp();
   const champs = useChamps();
@@ -19,7 +30,10 @@ export default function Draft() {
   const [open, setOpen] = useState<string | null>(null);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   useEffect(() => { call('state').then((s) => setD(s.draft)); }, []);
-  useEvent('draft', setD);
+  // On every pick or ban the draft is scored again, and the first update of that round has no candidates and no build
+  // yet. Showing that would collapse the columns and throw the reader back to the top: keep what was there until the
+  // new numbers arrive, then they replace it in place.
+  useEvent('draft', (next) => setD((prev: any) => keepWhileScoring(prev, next)));
   // locked in: say once what to max
   const mine = d?.my?.find((p: any) => p.isMe);
   const lockedKey = mine?.locked && d?.build?.key === mine.key && d.build.skills ? mine.key : null;

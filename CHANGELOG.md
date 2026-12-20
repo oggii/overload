@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.10.4 (2026-12-20)
+- Draft: a pick or ban no longer throws you back to the top. The lists stay put while the new numbers are worked out, then update in place.
+
 ## 0.10.3 (2026-12-20)
 - New app icon: the OG mage, a toy-style bald mage with a silver beard and OG glowing on his head.
 
