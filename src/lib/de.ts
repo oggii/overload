@@ -467,6 +467,11 @@ export const DE: Record<string, string> = {
   "Reset": "Zurücksetzen",
   "Spoken: the \"Map\" from the map awareness video. Or a short tone, or a sound file of your own (up to 1 MB).": "Gesprochen: das «Map» aus dem Map-Awareness-Video. Oder ein kurzer Ton oder eine eigene Tondatei (bis 1 MB).",
   "A spoken Map (a Windows voice), a short tone, or a sound file of your own (up to 1 MB).": "Ein gesprochenes Map (Windows-Stimme), ein kurzer Ton oder eine eigene Tondatei (bis 1 MB).",
+  "Exactly this often, every time. The video calls every 5 seconds.": "Genau so oft, jedes Mal. Im Video kommt der Ruf alle 5 Sekunden.",
+  "Random: {0} to {1} seconds": "Zufällig: {0} bis {1} Sekunden",
+  "Fixed: every {0} seconds": "Fest: alle {0} Sekunden",
+  "Seconds between calls (3 to 600)": "Sekunden zwischen den Rufen (3 bis 600)",
+  "3 to 600 seconds": "3 bis 600 Sekunden",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };

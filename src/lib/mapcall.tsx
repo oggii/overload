@@ -5,14 +5,27 @@ import { useEffect, useRef } from 'react';
 import { call, useApp, useEvent } from './api';
 import { speak } from './alerts';
 
-export interface MapCall { enabled: boolean; volume: number; every: 'often' | 'normal' | 'rare'; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean; color: string; thickness: number }
+export interface MapCall { enabled: boolean; volume: number; every: 'fast' | 'often' | 'normal' | 'rare' | 'fixed'; seconds: number; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean; color: string; thickness: number }
 export const MAP_FRAME_COLOR = '#4cc2f5';
-export const MAP_DEFAULTS: MapCall = { enabled: false, volume: 0.7, every: 'normal', sound: 'voice', flash: true, color: MAP_FRAME_COLOR, thickness: 3 };
+export const MAP_DEFAULTS: MapCall = { enabled: false, volume: 0.7, every: 'normal', seconds: 5, sound: 'voice', flash: true, color: MAP_FRAME_COLOR, thickness: 3 };
 /** Frame thickness in pixels at widget size 100%. */
 export const frameThickness = (m: Partial<MapCall> | undefined) => Math.min(12, Math.max(1, Math.round(m?.thickness ?? 3)));
 /** Seconds between two calls: a random time in this range, so the call cannot be predicted. */
-export const MAP_EVERY: Record<MapCall['every'], [number, number]> = { often: [10, 20], normal: [20, 40], rare: [40, 70] };
-export const mapSettings = (s: any): MapCall => ({ ...MAP_DEFAULTS, ...(s?.mapCall || {}) });
+export const MAP_RANDOM = ['fast', 'often', 'normal', 'rare'] as const;
+export const MAP_EVERY: Record<(typeof MAP_RANDOM)[number], [number, number]> = { fast: [5, 10], often: [10, 20], normal: [20, 40], rare: [40, 70] };
+/** The fixed interval in whole seconds, 3 to 600. */
+export const fixedSeconds = (m: Partial<MapCall> | undefined) => Math.min(600, Math.max(3, Math.round(Number(m?.seconds) || 5)));
+/** Seconds until the next call: exactly the fixed interval, or a random time in the chosen range. */
+export function mapGap(m: MapCall, r = Math.random()) {
+  if (m.every === 'fixed') return fixedSeconds(m);
+  const [lo, hi] = MAP_EVERY[m.every as (typeof MAP_RANDOM)[number]] || MAP_EVERY.normal;
+  return lo + r * (hi - lo);
+}
+export const mapSettings = (s: any): MapCall => {
+  const m: MapCall = { ...MAP_DEFAULTS, ...(s?.mapCall || {}) };
+  if (m.every !== 'fixed' && !(m.every in MAP_EVERY)) m.every = 'normal';
+  return m;
+};
 
 let ctx: AudioContext | null = null;
 /** A short bright tone, unlike the objective chimes. */
@@ -47,22 +60,23 @@ export function MapCaller() {
   const { settings } = useApp();
   const cfg = useRef(mapSettings(settings));
   cfg.current = mapSettings(settings);
-  const state = useRef({ playing: false, alive: false, next: 0 });
+  const state = useRef({ playing: false, alive: false, next: 0, rule: '' });
   useEffect(() => { loadMapVoice(); }, []);
   useEvent('live', (d) => { state.current.playing = !!d && d.time >= 90; state.current.alive = !!d && !d.me?.dead; });
   useEffect(() => {
     const i = setInterval(() => {
       const m = cfg.current, st = state.current;
       if (!m.enabled || !st.playing) { st.next = 0; return; }
-      const [lo, hi] = MAP_EVERY[m.every] || MAP_EVERY.normal;
-      const later = () => Date.now() + (lo + Math.random() * (hi - lo)) * 1000;
-      if (!st.next) { st.next = later(); return; }
+      const later = () => Date.now() + mapGap(m) * 1000;
+      // a changed interval counts from now, not from the old schedule
+      const rule = m.every === 'fixed' ? `fixed:${fixedSeconds(m)}` : m.every;
+      if (!st.next || rule !== st.rule) { st.rule = rule; st.next = later(); return; }
       if (Date.now() < st.next) return;
       st.next = later();
       if (!st.alive) return; // dead: this call is skipped
       playMapCall(m);
       if (m.flash) call('overlay:flash', { id: 'map' }).catch(() => {});
-    }, 500);
+    }, 200);
     return () => clearInterval(i);
   }, []);
   return null;

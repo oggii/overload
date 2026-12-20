@@ -4,7 +4,7 @@ import { Section } from '../components/ui';
 import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
-import { frameThickness, loadMapVoice, MAP_EVERY, MAP_FRAME_COLOR, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
+import { fixedSeconds, frameThickness, loadMapVoice, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
 /** The on/off switch alone, for rows that hold more than one control. */
@@ -271,10 +271,12 @@ function MapTraining() {
   return (
     <Section title="Map training" note="A call to look at the minimap at random moments, so it becomes a habit">
       <Toggle label="Map calls" hint="In every game from 1:30 on. Paused while you are dead." value={mc.enabled} onChange={(v) => set({ enabled: v })} />
-      <Line label="How often" hint="A random time in this range, so you cannot see it coming.">
+      <Line label="How often" hint={mc.every === 'fixed' ? 'Exactly this often, every time. The video calls every 5 seconds.' : 'A random time in this range, so you cannot see it coming.'}>
         <select className="input" value={mc.every} onChange={(e) => set({ every: e.target.value as MapCall['every'] })} aria-label="How often">
-          {(['often', 'normal', 'rare'] as const).map((k) => <option key={k} value={k}>{`Every ${MAP_EVERY[k][0]} to ${MAP_EVERY[k][1]} seconds`}</option>)}
+          {MAP_RANDOM.map((k) => <option key={k} value={k}>{`Random: ${MAP_EVERY[k][0]} to ${MAP_EVERY[k][1]} seconds`}</option>)}
+          <option value="fixed">{`Fixed: every ${fixedSeconds(mc)} seconds`}</option>
         </select>
+        {mc.every === 'fixed' && <><SecondsInput value={fixedSeconds(mc)} onSave={(n) => set({ seconds: n })} /><span className="text-label text-ash">seconds</span></>}
       </Line>
       <Line label="Sound" hint={video ? 'Spoken: the "Map" from the map awareness video. Or a short tone, or a sound file of your own (up to 1 MB).' : 'A spoken Map (a Windows voice), a short tone, or a sound file of your own (up to 1 MB).'}>
         <select className="input" value={mc.sound} onChange={(e) => set({ sound: e.target.value as MapCall['sound'] })} aria-label="Sound">
@@ -298,5 +300,18 @@ function MapTraining() {
         </Line>
       </div>
     </Section>
+  );
+}
+
+/** Whole seconds, 3 to 600. Saved as soon as the number is valid; anything else goes back to the saved value. */
+function SecondsInput({ value, onSave }: { value: number; onSave: (n: number) => void }) {
+  const [v, setV] = useState(String(value));
+  useEffect(() => setV(String(value)), [value]);
+  const ok = (n: number) => Number.isInteger(n) && n >= 3 && n <= 600;
+  const commit = () => { const n = Math.round(Number(v)); if (ok(n)) onSave(n); else setV(String(value)); };
+  return (
+    <input type="number" min={3} max={600} step={1} inputMode="numeric" className="input num w-[76px] text-right" value={v}
+      onChange={(e) => { setV(e.target.value); const n = Number(e.target.value); if (e.target.value !== '' && ok(n)) onSave(n); }}
+      onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} aria-label="Seconds between calls (3 to 600)" title="3 to 600 seconds" />
   );
 }

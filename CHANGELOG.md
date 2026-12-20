@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.3 (2026-12-20)
+- Map training: a random 5 to 10 seconds, and a fixed interval where you type the exact seconds (3 to 600), for example every 5 seconds like the video.
+
 ## 0.12.2 (2026-12-20)
 - Map training: "Spoken: Map" plays the "Map" from the map awareness video when that sound lies in the app's sounds folder, otherwise a Windows voice.
 - Map training: your own sound file now plays. In 0.12.0 and 0.12.1 the app blocked it and fell back to a short tone.
