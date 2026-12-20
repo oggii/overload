@@ -346,6 +346,7 @@ export const DE: Record<string, string> = {
   "ahead of lane opponent": "vor dem Lane-Gegner", "behind lane opponent": "hinter dem Lane-Gegner", "level with lane opponent": "gleichauf mit dem Lane-Gegner",
   "locked": "gewählt", "guessed": "geschätzt", "you": "du", "hover": "Vorauswahl", "hovering": "vorgewählt", "expected": "erwartet", "any": "alle", "hidden": "verborgen", "scored": "bewertet",
   "{0} hidden": "{0} verborgen", "{0} scored": "{0} bewertet", "games,": "Spiele,", "{0} games, {1}%": "{0} Spiele, {1}%", "picks": "Picks", "{0} vs {1} picks": "{0} gegen {1} Picks",
+  "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };
 // Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
