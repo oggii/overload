@@ -139,7 +139,7 @@ export default function SettingsPage() {
           <Col>
             <Section title="Size and place" note="Each widget has its own size. The widgets show on the game screen while you change them">
               {([['alerts', 'Alert banners'], ['buy', 'Buy now'], ['skill', 'Skill point']] as const).map(([id, label]) => (
-                <Line key={id} label={label} hint="Size"><OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} /></Line>
+                <Line key={id} label={label}><OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} /></Line>
               ))}
               <Line label="Place the widgets" hint="Shows the widgets with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
             </Section>
