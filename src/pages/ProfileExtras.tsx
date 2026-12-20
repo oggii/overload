@@ -1,6 +1,6 @@
 // Profile and game overviews: tag pills with the numbers behind them, personal patterns, basic stats with a roles
 // ring, and the overview of one player in one game.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChampIcon, champName, Empty, LaneIcon, Section, useChamps } from '../components/ui';
 import { LANE_LABEL, num, pct, signed } from '../lib/format';
@@ -13,6 +13,12 @@ export function TagPill({ t }: { t: Tag }) {
   const [at, setAt] = useState<DOMRect | null>(null);
   const show = (e: React.SyntheticEvent<HTMLElement>) => setAt(e.currentTarget.getBoundingClientRect());
   const hide = () => setAt(null);
+  // the hint is placed once; a scroll or resize would leave it behind, so it closes
+  useEffect(() => {
+    if (!at) return;
+    addEventListener('scroll', hide, true); addEventListener('resize', hide);
+    return () => { removeEventListener('scroll', hide, true); removeEventListener('resize', hide); };
+  }, [at]);
   return (
     <span tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
       className={`inline-flex h-7 cursor-default items-center rounded-[4px] border bg-ink-deep px-2.5 text-label font-semibold outline-none focus-visible:ring-1 focus-visible:ring-rune ${TONE[t.tone]}`}>
