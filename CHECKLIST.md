@@ -71,6 +71,9 @@ in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn ov
 - [x] Never in front: the overlay was not the foreground window in any check; the app logs a warning if it ever is
 - [x] Move mode: takes the mouse only while on, widgets dragged with the real mouse, place kept; Done returns to click-through
 - [x] Hidden when no game runs; the overlay window may only ask for the state and report a widget's place
+- [x] 0.9.2: size slider shows the widgets as samples on the game screen for 4 seconds, still click-through; changing an overlay setting keeps the widget places
+- [x] 0.9.2: against a stand-in game window (`tools/fake-game.ps1`): the overlay lies exactly on its client area, and a real mouse click on a banner arrived in the game window
+- [x] 0.9.2: the overlay window is created hidden and is only shown once the window itself reports click-through (0.9.0 and 0.9.1 could lose that setting when two style changes crossed)
 - [ ] In a real game: sits on the game window in Borderless and Windowed mode, hides on Alt+Tab, keyboard stays with the game
 - Exclusive fullscreen cannot show it (Windows hides every other window there).
 
