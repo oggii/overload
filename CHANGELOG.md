@@ -5,7 +5,7 @@ entry as the release notes. One `## version (date)` heading per release, one `- 
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
 ## 0.10.3 (2026-12-20)
-- New app icon: the OG mage, with OG glowing on his head.
+- New app icon: the OG mage, a toy-style bald mage with a silver beard and OG glowing on his head.
 
 ## 0.10.2 (2026-12-20)
 - Text size: make the whole app 10% to 60% bigger (Settings > General).
