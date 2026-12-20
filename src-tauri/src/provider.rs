@@ -266,6 +266,8 @@ impl Provider {
         // the answer is text that ends with "completed" once DPM has re-read the account
         let r = match self.bridge.get_text(&format!("/v1/players/{puuid}/update")).await {
             Ok(body) => json!({ "done": body.contains("completed"), "answer": body.split_whitespace().last() }),
+            // DPM answers 400 when the account was updated a few minutes ago
+            Err(e) if e.status == 400 => json!({ "done": false, "recent": true }),
             Err(e) => json!({ "error": e.message }),
         };
         self.bridge.forget(puuid);
