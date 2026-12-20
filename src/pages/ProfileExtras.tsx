@@ -1,6 +1,6 @@
 // Profile and game overviews: tag pills with the numbers behind them, personal patterns, basic stats with a roles
 // ring, and the overview of one player in one game.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChampIcon, champName, Empty, LaneIcon, Section, useChamps } from '../components/ui';
 import { LANE_LABEL, num, pct, signed } from '../lib/format';
@@ -11,16 +11,18 @@ const TONE: Record<Tag['tone'], string> = { good: 'border-win/50 text-win', bad:
 /** A tag with its reason on hover or keyboard focus. The hint is drawn on top of the page, so no box clips it. */
 export function TagPill({ t }: { t: Tag }) {
   const [at, setAt] = useState<DOMRect | null>(null);
-  const show = (e: React.SyntheticEvent<HTMLElement>) => setAt(e.currentTarget.getBoundingClientRect());
+  const el = useRef<HTMLSpanElement>(null);
+  const show = () => el.current && setAt(el.current.getBoundingClientRect());
   const hide = () => setAt(null);
-  // the hint is placed once; a scroll or resize would leave it behind, so it closes
+  // while open, the hint follows the tag when the page scrolls or the window changes size
+  const open = !!at;
   useEffect(() => {
-    if (!at) return;
-    addEventListener('scroll', hide, true); addEventListener('resize', hide);
-    return () => { removeEventListener('scroll', hide, true); removeEventListener('resize', hide); };
-  }, [at]);
+    if (!open) return;
+    addEventListener('scroll', show, true); addEventListener('resize', show);
+    return () => { removeEventListener('scroll', show, true); removeEventListener('resize', show); };
+  }, [open]);
   return (
-    <span tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
+    <span ref={el} tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
       className={`inline-flex h-7 cursor-default items-center rounded-[4px] border bg-ink-deep px-2.5 text-label font-semibold outline-none focus-visible:ring-1 focus-visible:ring-rune ${TONE[t.tone]}`}>
       {t.label}
       {at && createPortal(
