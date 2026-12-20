@@ -5,7 +5,7 @@
 //! League has to run in Borderless or Windowed mode; exclusive fullscreen hides every other window.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::Relaxed};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -83,6 +83,8 @@ pub struct Overlay {
     preview: bool,
     /// Move mode: the overlay takes the mouse so widgets can be dragged.
     pub moving: AtomicBool,
+    /// Until when (clock time in ms) the widgets are shown as samples, so a changed size can be seen. Stays click-through.
+    pub preview_until: AtomicU64,
     own: AtomicIsize,
     interactive: AtomicBool,
     visible: AtomicBool,
@@ -96,6 +98,7 @@ impl Overlay {
             webview_dir,
             preview,
             moving: AtomicBool::new(false),
+            preview_until: AtomicU64::new(0),
             own: AtomicIsize::new(0),
             interactive: AtomicBool::new(false),
             visible: AtomicBool::new(false),
@@ -190,14 +193,14 @@ impl Overlay {
     }
 
     /// Where the overlay belongs right now, if anywhere.
-    fn target(&self, moving: bool, in_game: bool) -> Option<Rect> {
+    fn target(&self, samples: bool, in_game: bool) -> Option<Rect> {
         match find_game() {
             Some(game) => {
                 let front = foreground();
-                // over the game while it is the window in front; in move mode also when the app's own window is
-                (moving || front == game || front == self.own.load(Relaxed)).then(|| client_rect(game)).flatten()
+                // over the game while it is the window in front; with samples also when the app's own window is
+                (samples || front == game || front == self.own.load(Relaxed)).then(|| client_rect(game)).flatten()
             }
-            None if moving || (self.preview && in_game) => {
+            None if samples || (self.preview && in_game) => {
                 let m = self.app.primary_monitor().ok().flatten()?;
                 // one pixel short of the screen, so Windows does not treat it as a fullscreen app
                 Some(Rect { x: m.position().x, y: m.position().y, w: m.size().width as i32, h: m.size().height as i32 - 1 })
@@ -212,7 +215,9 @@ impl Overlay {
             tokio::time::sleep(Duration::from_millis(400)).await;
             let (enabled, in_game) = state();
             let moving = self.moving.load(Relaxed);
-            let rect = if moving || (enabled && in_game) { self.target(moving, in_game) } else { None };
+            // samples are on screen: move mode, or a size that was just changed
+            let samples = moving || crate::util::now_ms() < self.preview_until.load(Relaxed);
+            let rect = if samples || (enabled && in_game) { self.target(samples, in_game) } else { None };
             match rect {
                 Some(r) => self.place(r, moving),
                 None => self.hide(),

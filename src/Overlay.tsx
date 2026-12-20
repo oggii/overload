@@ -80,23 +80,28 @@ function SkillCard({ d, sample }: { d: any; sample: boolean }) {
 export default function Overlay() {
   const [settings, setSettings] = useState<any>(null);
   const [moving, setMoving] = useState(false);
+  // until when the widgets show as samples without frames (the size was just changed in Settings)
+  const [previewUntil, setPreviewUntil] = useState(0);
+  const [, rerender] = useState(0);
+  useEffect(() => { const left = previewUntil - Date.now(); if (left <= 0) return; const t = setTimeout(() => rerender((n) => n + 1), left + 50); return () => clearTimeout(t); }, [previewUntil]);
   const [sd, setSd] = useState<any>(null);
   const [live, setLive] = useState<any>(null);
   useEffect(() => {
-    call('overlay:state').then((s) => { setSettings(s.settings); setMoving(s.moving); }).catch(() => {});
+    call('overlay:state').then((s) => { setSettings(s.settings); setMoving(s.moving); setPreviewUntil(s.previewUntil || 0); }).catch(() => {});
     call('static').then(setSd).catch(() => {});
     call('state').then((s) => setLive(s.live)).catch(() => {});
   }, []);
-  useEvent('overlay', (p) => { setSettings(p.settings); setMoving(p.moving); });
+  useEvent('overlay', (p) => { setSettings(p.settings); setMoving(p.moving); setPreviewUntil(p.previewUntil || 0); });
   useEvent('live', setLive);
   const o = settings?.overlay || {};
   const a = alertSettings(settings);
   const { visible, nowGame } = useAlertFeed(a, true);
   const sample: Shown[] = [{ key: 'sample', text: 'Ocean dragon spawns in one minute', stage: 'soon', kind: 'dragon', tone: 'ocean', at: nowGame + 42, until: Infinity }];
-  const banners = moving ? sample : o.alerts === false ? [] : visible;
+  const samples = moving || Date.now() < previewUntil;
+  const banners = samples ? sample : o.alerts === false ? [] : visible;
   const place = (id: string) => ({ ...DEFAULTS[id], ...(o.widgets?.[id] || {}) });
   const scale = o.scale || 1;
-  const ready = sd && (live || moving);
+  const ready = sd && (live || samples);
   return (
     // the item icons read the game data from the app's context
     <Ctx.Provider value={{ sd, settings } as any}>
@@ -112,8 +117,8 @@ export default function Overlay() {
         <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale} label="Objective alerts">
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
-        {ready && (moving || o.buy !== false) && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale} label="Buy now"><BuyCard d={live} sample={moving} /></Widget>}
-        {ready && (moving || o.skill !== false) && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale} label="Skill point"><SkillCard d={live} sample={moving} /></Widget>}
+        {ready && (samples || o.buy !== false) && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
+        {ready && (samples || o.skill !== false) && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>
   );

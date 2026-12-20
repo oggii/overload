@@ -217,7 +217,8 @@ impl App {
         }
     }
     fn overlay_state(&self) -> Value {
-        json!({ "moving": self.overlay.moving.load(std::sync::atomic::Ordering::Relaxed), "settings": self.store.all() })
+        use std::sync::atomic::Ordering::Relaxed;
+        json!({ "moving": self.overlay.moving.load(Relaxed), "previewUntil": self.overlay.preview_until.load(Relaxed), "settings": self.store.all() })
     }
     fn toast(&self, kind: &str, text: &str) {
         self.send("toast", json!({ "kind": kind, "text": text }));
@@ -682,6 +683,24 @@ impl App {
             "coach" => sv.coach(a).await?,
             "itemadvice" => sv.item_advice(a).await?,
             "overlay:state" => self.overlay_state(),
+            "overlay:set" => {
+                // changes single overlay settings and keeps the rest (the widget places above all)
+                let mut o = self.store.get("overlay");
+                if !o.is_object() {
+                    o = json!({});
+                }
+                for (k, v) in a.as_object().into_iter().flatten() {
+                    o[k.as_str()] = v.clone();
+                }
+                self.store.set(&json!({ "overlay": o }));
+                if a.get("scale").is_some() {
+                    // show the widgets for a moment, so the new size can be seen
+                    self.overlay.preview_until.store(crate::util::now_ms() + 4000, std::sync::atomic::Ordering::Relaxed);
+                }
+                let state = self.overlay_state();
+                self.send("overlay", state.clone());
+                state
+            }
             "overlay:move" => {
                 self.overlay.moving.store(a["on"] == true, std::sync::atomic::Ordering::Relaxed);
                 let state = self.overlay_state();

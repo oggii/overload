@@ -54,6 +54,8 @@ export default function App() {
 
   useEvent('status', (status) => setBoot((b) => (b ? { ...b, status } : b)));
   useEvent('toast', (t) => toast(t.kind, t.text));
+  // overlay settings change outside this window too (a widget dragged in the game)
+  useEvent('overlay', (p) => setBoot((b) => (b && p?.settings ? { ...b, settings: p.settings } : b)));
   useEvent('phase', ({ phase, fromLive }) => {
     if (!boot?.settings.followGameflow) return;
     if (phase === 'ChampSelect') go('draft');

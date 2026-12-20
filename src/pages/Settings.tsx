@@ -14,6 +14,18 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactN
 }
 const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
 
+/** The size slider. Keeps its own value while dragged, so it does not wait for the saved setting to come back. */
+function OverlaySize({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return (
+    <>
+      <input type="range" min={0.7} max={1.6} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label="Overlay size" />
+      <span className="num w-10 text-right text-meta text-ash">{Math.round(v * 100)}%</span>
+    </>
+  );
+}
+
 export default function SettingsPage() {
   const { settings, status, setSettings, toast, sd } = useApp();
   const [displays, setDisplays] = useState<any[]>([]);
@@ -25,6 +37,7 @@ export default function SettingsPage() {
   useEvent('displays', setDisplays);
   const al = alertSettings(settings);
   const ov: any = settings.overlay || {};
+  const setOverlay = (patch: Record<string, unknown>) => call('overlay:set', patch).catch((e: any) => toast('error', e.message));
   const setAlerts = (patch: Partial<typeof al>) => setSettings({ alerts: { ...al, ...patch } });
   const sample = { id: 'dragon', label: 'Next dragon', at: 0 };
 
@@ -76,11 +89,11 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="In-game overlay" note="Shows over the game itself. League must run in Borderless or Windowed mode (Esc, Video)">
-          <Toggle label="Overlay" hint="A see-through layer over the game. It never takes a click: the mouse goes straight through to the game. Nothing is injected into the game." value={ov.enabled !== false} onChange={(v) => setSettings({ overlay: { ...ov, enabled: v } })} />
-          <Toggle label="Alert banners in the game" hint="The same banners as in this window, for dragon, grubs, herald, baron, scuttle and the rest chosen below. The sound still comes from this window." value={ov.alerts !== false} onChange={(v) => setSettings({ overlay: { ...ov, alerts: v } })} />
-          <Toggle label="Buy now in the game" hint="What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes." value={ov.buy !== false} onChange={(v) => setSettings({ overlay: { ...ov, buy: v } })} />
-          <Toggle label="Skill point in the game" hint="Which ability to level, while a point is open." value={ov.skill !== false} onChange={(v) => setSettings({ overlay: { ...ov, skill: v } })} />
-          <Line label="Size"><input type="range" min={0.7} max={1.6} step={0.1} value={ov.scale || 1} onChange={(e) => setSettings({ overlay: { ...ov, scale: +e.target.value } })} aria-label="Overlay size" /><span className="num text-meta text-ash">{Math.round((ov.scale || 1) * 100)}%</span></Line>
+          <Toggle label="Overlay" hint="A see-through layer over the game. It never takes a click: the mouse goes straight through to the game. Nothing is injected into the game." value={ov.enabled !== false} onChange={(v) => setOverlay({ enabled: v })} />
+          <Toggle label="Alert banners in the game" hint="The same banners as in this window, for dragon, grubs, herald, baron, scuttle and the rest chosen below. The sound still comes from this window." value={ov.alerts !== false} onChange={(v) => setOverlay({ alerts: v })} />
+          <Toggle label="Buy now in the game" hint="What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes." value={ov.buy !== false} onChange={(v) => setOverlay({ buy: v })} />
+          <Toggle label="Skill point in the game" hint="Which ability to level, while a point is open." value={ov.skill !== false} onChange={(v) => setOverlay({ skill: v })} />
+          <Line label="Size" hint="The widgets show on the game screen while you change this."><OverlaySize value={ov.scale || 1} onChange={(v) => setOverlay({ scale: v })} /></Line>
           <Line label="Place the widgets" hint="Shows the widgets over the game with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
         </Section>
 
