@@ -33,6 +33,7 @@ export default function PostGame() {
 
   return (
     <div className="rise">
+      {bar}
       <div className="relative overflow-hidden border-b hair bg-ink-deep">
         {c && <img src={champSplashUrl(c.id)} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_20%] opacity-35" draggable={false} />}
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, oklch(0.125 0.032 276 / 0.97) 0%, oklch(0.125 0.032 276 / 0.82) 50%, oklch(0.125 0.032 276 / 0.45) 100%)' }} />
