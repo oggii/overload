@@ -1,10 +1,13 @@
 // The in-game overlay page: runs in its own transparent window that lies over the game.
 // Normal mode: nothing here can be clicked (the window passes the mouse to the game). Move mode: widgets can be dragged.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { call, useEvent } from './lib/api';
+import { call, Ctx, useCall, useEvent } from './lib/api';
 import { alertSettings, Banner, type Shown, useAlertFeed } from './lib/alerts';
+import { buyPlanArgs, buyTarget, nextSkill } from './lib/buy';
+import { ItemIcon } from './components/ui';
+import { num } from './lib/format';
 
-const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 } };
+const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
 
 /** A widget at a place given as a share of the game window. In move mode it shows a frame and follows the pointer. */
@@ -34,28 +37,84 @@ function Widget({ id, pos, moving, scale, label, children }: { id: string; pos: 
   );
 }
 
+const CARD = 'rise flex items-center gap-3 rounded-[8px] border-2 border-rune bg-ink-raised px-4 py-2 shadow-lg';
+
+/** What to buy with the gold at hand. Shown while you are dead (shop time) and for a while after the advice changes. */
+function BuyCard({ d, sample }: { d: any; sample: boolean }) {
+  const { buyId, ownedIds } = buyTarget(d);
+  const args = !sample && d?.guide && buyId ? buyPlanArgs(d, buyId, ownedIds) : null;
+  const r = useCall<any>(args ? 'buyplan' : null, args, JSON.stringify(args));
+  const now = sample ? { id: 1033, name: 'Null-Magic Mantle', gold: 400, toward: "Mercury's Treads", reason: 'Teemo deals magic damage' } : r.data?.now;
+  const changed = useRef<{ id: number | null; at: number }>({ id: null, at: 0 });
+  if ((now?.id ?? null) !== changed.current.id) changed.current = { id: now?.id ?? null, at: Date.now() };
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
+  if (!now) return null;
+  if (!sample && !d?.me?.dead && Date.now() - changed.current.at > 15_000) return null;
+  return (
+    <div className={CARD}>
+      <ItemIcon id={now.id} size={40} />
+      <div className="min-w-0">
+        <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight"><span className="text-rune">Buy</span> {now.name} <span className="num text-[14px] font-bold text-ash">{num(now.gold)}</span></div>
+        <div className="whitespace-nowrap text-meta text-ash">{[now.toward && `toward ${now.toward}`, now.reason].filter(Boolean).join(' · ')}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The ability to level, while a point is open. */
+function SkillCard({ d, sample }: { d: any; sample: boolean }) {
+  const g = d?.guide;
+  const args = !sample && g?.skills ? { champion: g.key, lane: g.lane, skills: g.skills } : null;
+  const r = useCall<any>(args ? 'skillpath' : null, args, JSON.stringify(args));
+  const key = sample ? 'E' : nextSkill(r.data?.levels, d?.active?.abilities, d?.active?.level);
+  if (!key) return null;
+  return (
+    <div className={CARD}>
+      <span className="grid h-10 w-10 place-items-center rounded-[6px] border border-rune-deep bg-rune-wash font-display text-[24px] font-extrabold text-rune">{key}</span>
+      <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight">Level up <span className="text-rune">{key}</span></div>
+    </div>
+  );
+}
+
 export default function Overlay() {
   const [settings, setSettings] = useState<any>(null);
   const [moving, setMoving] = useState(false);
-  useEffect(() => { call('overlay:state').then((s) => { setSettings(s.settings); setMoving(s.moving); }).catch(() => {}); }, []);
+  const [sd, setSd] = useState<any>(null);
+  const [live, setLive] = useState<any>(null);
+  useEffect(() => {
+    call('overlay:state').then((s) => { setSettings(s.settings); setMoving(s.moving); }).catch(() => {});
+    call('static').then(setSd).catch(() => {});
+    call('state').then((s) => setLive(s.live)).catch(() => {});
+  }, []);
   useEvent('overlay', (p) => { setSettings(p.settings); setMoving(p.moving); });
+  useEvent('live', setLive);
   const o = settings?.overlay || {};
-  const { visible, nowGame } = useAlertFeed(alertSettings(settings), true);
-  const sample: Shown[] = [{ key: 'sample', text: 'Dragon spawns in one minute', stage: 'soon', kind: 'dragon', at: nowGame + 42, until: Infinity }];
+  const a = alertSettings(settings);
+  const { visible, nowGame } = useAlertFeed(a, true);
+  const sample: Shown[] = [{ key: 'sample', text: 'Ocean dragon spawns in one minute', stage: 'soon', kind: 'dragon', tone: 'ocean', at: nowGame + 42, until: Infinity }];
   const banners = moving ? sample : o.alerts === false ? [] : visible;
+  const place = (id: string) => ({ ...DEFAULTS[id], ...(o.widgets?.[id] || {}) });
+  const scale = o.scale || 1;
+  const ready = sd && (live || moving);
   return (
-    <div className="fixed inset-0 select-none overflow-hidden">
-      {moving && (
-        <div className="absolute inset-x-0 bottom-[18%] flex justify-center">
-          <div className="flex items-center gap-4 rounded-[8px] border-2 border-rune bg-ink-deep px-5 py-3 shadow-lg">
-            <div><div className="font-display text-[18px] font-extrabold text-rune">Move mode</div><div className="text-label text-ash">Drag a widget to where you want it. Clicks do not reach the game while this is on.</div></div>
-            <button className="btn !h-9 !border-rune !px-4 !text-rune" onClick={() => call('overlay:move', { on: false })}>Done</button>
+    // the item icons read the game data from the app's context
+    <Ctx.Provider value={{ sd, settings } as any}>
+      <div className="fixed inset-0 select-none overflow-hidden">
+        {moving && (
+          <div className="absolute inset-x-0 bottom-[14%] flex justify-center">
+            <div className="flex items-center gap-4 rounded-[8px] border-2 border-rune bg-ink-deep px-5 py-3 shadow-lg">
+              <div><div className="font-display text-[18px] font-extrabold text-rune">Move mode</div><div className="text-label text-ash">Drag a widget to where you want it. Clicks do not reach the game while this is on.</div></div>
+              <button className="btn !h-9 !border-rune !px-4 !text-rune" onClick={() => call('overlay:move', { on: false })}>Done</button>
+            </div>
           </div>
-        </div>
-      )}
-      <Widget id="alerts" pos={{ ...DEFAULTS.alerts, ...(o.widgets?.alerts || {}) }} moving={moving} scale={o.scale || 1} label="Objective alerts">
-        <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} />)}</div>
-      </Widget>
-    </div>
+        )}
+        <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale} label="Objective alerts">
+          <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
+        </Widget>
+        {ready && (moving || o.buy !== false) && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale} label="Buy now"><BuyCard d={live} sample={moving} /></Widget>}
+        {ready && (moving || o.skill !== false) && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale} label="Skill point"><SkillCard d={live} sample={moving} /></Widget>}
+      </div>
+    </Ctx.Provider>
   );
 }

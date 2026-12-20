@@ -3,6 +3,7 @@ import { call, useApp, useEvent } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr, LaneIcon } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { CoachPanel } from './Coach';
+import { buyTarget } from '../lib/buy';
 import { SkillPath } from './SkillPath';
 import { LivePlan } from './MatchPlan';
 import { ItemAdvice } from './ItemAdvice';
@@ -26,14 +27,7 @@ export default function Live() {
 
   const g = d?.guide;
   const me = d?.me;
-  // Stat data lists the finished form of items that transform in game; you buy and hold the base form.
-  const BASE: Record<number, number> = { 3040: 3003, 3042: 3004, 3121: 3119 };
-  const ownedIds: number[] = (me?.items || []).map((i: any) => i.id);
-  const owned = new Set<number>(ownedIds);
-  const has = (id: number) => owned.has(id) || (BASE[id] != null && owned.has(BASE[id]));
-  const path: number[] = g?.core?.[5]?.[0]?.itemIds || g?.core?.[4]?.[0]?.itemIds || g?.core?.[3]?.[0]?.itemIds || [];
-  const next = path.find((id) => !has(id));
-  const buyId = next ? BASE[next] ?? next : null;
+  const { ownedIds, has, path, next, buyId } = buyTarget(d);
   // Gold still needed: the recipe minus the components already in the inventory.
   const nextCost = useMemo(() => {
     if (!buyId || !sd.items[String(buyId)]) return null;

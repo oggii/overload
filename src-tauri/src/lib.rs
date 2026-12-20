@@ -32,9 +32,9 @@ use util::log;
 #[tauri::command]
 async fn call(window: tauri::WebviewWindow, app: tauri::State<'_, Arc<App>>, name: String, args: Option<Value>) -> Result<Value, String> {
     // Only the app's own window may call in: the dpm.lol page in the bridge window gets nothing.
-    // The overlay window may only read the state and report where a widget was dragged to.
+    // The overlay window may only read what its widgets show and report where a widget was dragged to.
     let label = window.label();
-    let allowed = label == app::MAIN || (label == overlay::LABEL && matches!(name.as_str(), "state" | "overlay:state" | "overlay:place" | "overlay:move"));
+    let allowed = label == app::MAIN || (label == overlay::LABEL && matches!(name.as_str(), "state" | "static" | "buyplan" | "skillpath" | "overlay:state" | "overlay:place" | "overlay:move"));
     if !allowed {
         return Err("not allowed".into());
     }

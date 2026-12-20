@@ -474,6 +474,8 @@ pub fn derive_live_with(raw: &Value, ctx: &Ctx) -> Option<Value> {
     feed.truncate(14);
     let ap = &raw["activePlayer"];
     Some(json!({
+        // the rift's element once it has changed (from the third dragon on): "Ocean", "Infernal", ...; "Default" before
+        "terrain": s(&raw["gameData"]["mapTerrain"]),
         "time": t, "mode": s(&raw["gameData"]["gameMode"]), "myTeam": my_team, "me": me, "myLane": my_lane,
         "teams": { "ally": a, "enemy": b }, "goldDiff": gold_diff, "winProbability": win_probability,
         "players": { "ally": mine, "enemy": theirs }, "lanes": lanes,

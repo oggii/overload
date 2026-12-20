@@ -4,19 +4,36 @@ import { useEffect, useRef, useState } from 'react';
 import { call, useApp, useEvent } from './api';
 import { clock } from './format';
 
-export interface AlertSettings { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean> }
-export const ALERT_DEFAULTS: AlertSettings = { enabled: true, sound: true, voice: true, volume: 0.6, lead: 60, kinds: { dragon: true, grubs: true, herald: true, baron: true, scuttle: true, buff: true, inhib: true } };
+export interface AlertSettings { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean>; colors: Record<string, string> }
+/** Banner colours, one per thing announced. The dragon takes its element's colour once the rift has changed. */
+export const ALERT_COLORS: [string, string, string][] = [
+  ['dragon', 'Dragon (element not known yet)', '#f0b24a'], ['infernal', 'Infernal drake', '#ff6a3d'], ['ocean', 'Ocean drake', '#3fa9f5'], ['cloud', 'Cloud drake', '#cfe6f2'],
+  ['mountain', 'Mountain drake', '#b98b5e'], ['hextech', 'Hextech drake', '#5fe0ff'], ['chemtech', 'Chemtech drake', '#9bd84a'], ['elder', 'Elder dragon and its buff', '#9ff0e0'],
+  ['baron', 'Baron and its buff', '#b16cff'], ['herald', 'Rift Herald', '#8f7bff'], ['grubs', 'Voidgrubs', '#e05ad8'], ['scuttle', 'Scuttle crabs', '#7fe0a0'], ['inhib', 'Inhibitor', '#ffd166'],
+];
+const DEFAULT_COLORS: Record<string, string> = Object.fromEntries(ALERT_COLORS.map(([k, , c]) => [k, c]));
+export const ALERT_DEFAULTS: AlertSettings = { enabled: true, sound: true, voice: true, volume: 0.6, lead: 60, kinds: { dragon: true, grubs: true, herald: true, baron: true, scuttle: true, buff: true, inhib: true }, colors: DEFAULT_COLORS };
 export const ALERT_KINDS: [string, string][] = [['dragon', 'Dragon and Elder'], ['grubs', 'Voidgrubs'], ['herald', 'Rift Herald'], ['baron', 'Baron'], ['scuttle', 'Scuttle crabs (first spawn)'], ['buff', 'Baron and Elder buff running out'], ['inhib', 'Inhibitor respawn']];
-export const alertSettings = (s: any): AlertSettings => ({ ...ALERT_DEFAULTS, ...(s?.alerts || {}), kinds: { ...ALERT_DEFAULTS.kinds, ...(s?.alerts?.kinds || {}) } });
+export const alertSettings = (s: any): AlertSettings => ({ ...ALERT_DEFAULTS, ...(s?.alerts || {}), kinds: { ...ALERT_DEFAULTS.kinds, ...(s?.alerts?.kinds || {}) }, colors: { ...DEFAULT_COLORS, ...(s?.alerts?.colors || {}) } });
 
 type Stage = 'soon' | 'now';
 interface Timer { id: string; label: string; at: number }
 const kindOf = (id: string) => (id.endsWith('-buff') ? 'buff' : id.startsWith('inhib') ? 'inhib' : id);
+// the game's two spellings of an element (map terrain, dragon kill) -> ours
+const ELEMENT: Record<string, string> = { infernal: 'infernal', fire: 'infernal', ocean: 'ocean', water: 'ocean', cloud: 'cloud', air: 'cloud', mountain: 'mountain', earth: 'mountain', hextech: 'hextech', chemtech: 'chemtech' };
+/** Which colour a timer's banner takes. `terrain` is the rift's element ("Default" until it has changed). */
+export function toneOf(t: Timer, terrain?: string | null) {
+  const kind = kindOf(t.id);
+  if (kind === 'dragon') return /elder/i.test(t.label) ? 'elder' : ELEMENT[String(terrain || '').toLowerCase()] || 'dragon';
+  if (kind === 'buff') return /elder/i.test(t.label) ? 'elder' : 'baron';
+  return kind;
+}
 
 /** What is said and shown. A spawn "is up", a buff "has ended", an inhibitor "is back". */
-export function phrase(t: Timer, stage: Stage, secondsLeft: number) {
+export function phrase(t: Timer, stage: Stage, secondsLeft: number, tone?: string) {
   const kind = kindOf(t.id);
-  const name = kind === 'dragon' ? (/elder/i.test(t.label) ? 'Elder dragon' : 'Dragon') : kind === 'baron' ? 'Baron' : kind === 'buff' ? t.label.replace(/ ends$/, '') : t.label;
+  const element = tone && tone !== 'dragon' && tone !== 'elder' ? `${tone[0].toUpperCase()}${tone.slice(1)} dragon` : 'Dragon';
+  const name = kind === 'dragon' ? (/elder/i.test(t.label) ? 'Elder dragon' : element) : kind === 'baron' ? 'Baron' : kind === 'buff' ? t.label.replace(/ ends$/, '') : t.label;
   const inTime = secondsLeft >= 55 && secondsLeft <= 65 ? 'in one minute' : `in ${Math.round(secondsLeft / 5) * 5} seconds`;
   if (kind === 'buff') return stage === 'soon' ? `${name} ends ${inTime}` : `${name} has ended`;
   if (kind === 'inhib') return stage === 'soon' ? `${name} respawns ${inTime}` : `${name} is back`;
@@ -61,7 +78,7 @@ export function announce(text: string, kind: 'soon' | 'now' | 'over', a: AlertSe
   if (a.voice) setTimeout(() => speak(text, a.volume), a.sound ? 650 : 0);
 }
 
-export interface Shown { key: string; text: string; stage: Stage; kind: string; at: number; until: number }
+export interface Shown { key: string; text: string; stage: Stage; kind: string; tone: string; at: number; until: number }
 
 /**
  * Watches the live timers and fires each alert once. Returns what is on screen right now.
@@ -82,10 +99,11 @@ export function useAlertFeed(a: AlertSettings, silent = false) {
     if (!cfg.enabled) return;
     const fire = (t: Timer, stage: Stage, left: number) => {
       const kind = kindOf(t.id);
-      const text = phrase(t, stage, left);
+      const tone = toneOf(t, d.terrain);
+      const text = phrase(t, stage, left, tone);
       if (!silent) announce(text, stage === 'soon' ? 'soon' : kind === 'buff' ? 'over' : 'now', cfg);
       const key = `${t.id}@${Math.round(t.at)}`;
-      setShown((s) => [...s.filter((x) => x.key !== key), { key, text, stage, kind, at: t.at, until: stage === 'soon' ? t.at : d.time + 12 }]);
+      setShown((s) => [...s.filter((x) => x.key !== key), { key, text, stage, kind, tone, at: t.at, until: stage === 'soon' ? t.at : d.time + 12 }]);
     };
     for (const t of (d.timers || []) as (Timer & { minor?: boolean })[]) {
       if (t.minor || !cfg.kinds[kindOf(t.id)]) continue;
@@ -114,26 +132,33 @@ export function useAlertFeed(a: AlertSettings, silent = false) {
   return { visible: a.enabled ? shown.filter((s) => nowGame < s.until) : [], nowGame };
 }
 
-/** One alert banner. With `onClick` it is a button (the app's window); without, plain (the in-game overlay). */
-export function Banner({ s, nowGame, onClick }: { s: Shown; nowGame: number; onClick?: () => void }) {
-  const frame = `rise flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg ${s.stage === 'now' ? (s.kind === 'buff' ? 'border-ash bg-ink-high' : 'border-gold bg-ink-high') : 'border-warn/70 bg-ink-raised'}`;
+/**
+ * One alert banner in its colour. Ahead of time: coloured frame and name, with the countdown. When it happens: the
+ * frame at full strength on a tinted ground. With `onClick` it is a button (the app's window); without, plain (overlay).
+ */
+export function Banner({ s, nowGame, color, onClick }: { s: Shown; nowGame: number; color?: string; onClick?: () => void }) {
+  const c = color || '#f0b24a';
+  const now = s.stage === 'now';
+  const style = { borderColor: now ? c : `color-mix(in oklab, ${c} 65%, transparent)`, background: now ? `color-mix(in oklab, ${c} 20%, var(--color-ink-high))` : 'var(--color-ink-raised)' };
+  const frame = 'rise flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg';
   const inner = (
     <>
-      <span className={`whitespace-nowrap font-display text-[20px] font-extrabold leading-none ${s.stage === 'now' ? (s.kind === 'buff' ? 'text-bone' : 'text-gold') : 'text-warn'}`}>{s.stage === 'now' ? s.text : s.text.replace(/ in .*$/, '')}</span>
-      {s.stage === 'soon' && <span className="num font-display text-[26px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
+      <span className="whitespace-nowrap font-display text-[20px] font-extrabold leading-none" style={{ color: c }}>{now ? s.text : s.text.replace(/ in .*$/, '')}</span>
+      {!now && <span className="num font-display text-[26px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
     </>
   );
-  return onClick ? <button onClick={onClick} className={`pointer-events-auto ${frame}`}>{inner}</button> : <div className={frame}>{inner}</div>;
+  return onClick ? <button onClick={onClick} className={`pointer-events-auto ${frame}`} style={style}>{inner}</button> : <div className={frame} style={style}>{inner}</div>;
 }
 
 /** Mounted once in the app shell: plays the sound and draws the banners in the app's own window. */
 export function AlertBar() {
   const { settings, go } = useApp();
-  const { visible, nowGame } = useAlertFeed(alertSettings(settings));
+  const a = alertSettings(settings);
+  const { visible, nowGame } = useAlertFeed(a);
   if (!visible.length) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-2 z-40 flex flex-col items-center gap-1.5" role="status" aria-live="assertive">
-      {visible.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} onClick={() => go('live')} />)}
+      {visible.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} onClick={() => go('live')} />)}
     </div>
   );
 }

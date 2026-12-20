@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { Section } from '../components/ui';
 import { TIERS } from './Builds';
-import { ALERT_KINDS, alertSettings, announce, phrase } from '../lib/alerts';
+import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -78,6 +78,8 @@ export default function SettingsPage() {
         <Section title="In-game overlay" note="Shows over the game itself. League must run in Borderless or Windowed mode (Esc, Video)">
           <Toggle label="Overlay" hint="A see-through layer over the game. It never takes a click: the mouse goes straight through to the game. Nothing is injected into the game." value={ov.enabled !== false} onChange={(v) => setSettings({ overlay: { ...ov, enabled: v } })} />
           <Toggle label="Alert banners in the game" hint="The same banners as in this window, for dragon, grubs, herald, baron, scuttle and the rest chosen below. The sound still comes from this window." value={ov.alerts !== false} onChange={(v) => setSettings({ overlay: { ...ov, alerts: v } })} />
+          <Toggle label="Buy now in the game" hint="What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes." value={ov.buy !== false} onChange={(v) => setSettings({ overlay: { ...ov, buy: v } })} />
+          <Toggle label="Skill point in the game" hint="Which ability to level, while a point is open." value={ov.skill !== false} onChange={(v) => setSettings({ overlay: { ...ov, skill: v } })} />
           <Line label="Size"><input type="range" min={0.7} max={1.6} step={0.1} value={ov.scale || 1} onChange={(e) => setSettings({ overlay: { ...ov, scale: +e.target.value } })} aria-label="Overlay size" /><span className="num text-meta text-ash">{Math.round((ov.scale || 1) * 100)}%</span></Line>
           <Line label="Place the widgets" hint="Shows the widgets over the game with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
         </Section>
@@ -89,6 +91,21 @@ export default function SettingsPage() {
           <Line label="Warn ahead" hint="How long before the spawn the first alert comes."><select className="input" value={al.lead} onChange={(e) => setAlerts({ lead: +e.target.value })} aria-label="Lead time">{[30, 45, 60, 90, 120].map((s) => <option key={s} value={s}>{s} seconds</option>)}</select></Line>
           <Line label="Volume"><input type="range" min={0.1} max={1} step={0.1} value={al.volume} onChange={(e) => setAlerts({ volume: +e.target.value })} aria-label="Alert volume" /><button className="btn !h-7" onClick={() => announce(phrase(sample, 'soon', 60), 'soon', al)}>Test: soon</button><button className="btn !h-7" onClick={() => announce(phrase(sample, 'now', 0), 'now', al)}>Test: up</button></Line>
           {ALERT_KINDS.map(([k, label]) => <Toggle key={k} label={label} value={al.kinds[k]} onChange={(v) => setAlerts({ kinds: { ...al.kinds, [k]: v } })} />)}
+        </Section>
+
+        <Section title="Banner colours" note="One colour per objective, in this window and in the game" right={<button className="btn !h-7" onClick={() => setAlerts({ colors: {} })}>Reset colours</button>}>
+          <div className="grid grid-cols-1 gap-x-6 px-4 py-2 md:grid-cols-2">
+            {ALERT_COLORS.map(([k, label]) => (
+              <label key={k} className="flex items-center justify-between gap-3 border-b hair py-1.5 text-label">
+                <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full" style={{ background: al.colors[k] }} />{label}</span>
+                <input type="color" value={al.colors[k]} onChange={(e) => setAlerts({ colors: { ...(settings.alerts?.colors || {}), [k]: e.target.value } })} aria-label={`Colour for ${label}`} className="h-7 w-10 cursor-pointer rounded-[4px] border border-line bg-transparent p-0" />
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-3">
+            <span className="kicker mr-1">Preview</span>
+            {(['ocean', 'infernal', 'baron'] as const).map((k, i) => <Banner key={k} color={al.colors[k]} nowGame={0} s={{ key: k, text: i === 2 ? 'Baron is up' : `${k[0].toUpperCase()}${k.slice(1)} dragon spawns in one minute`, stage: i === 2 ? 'now' : 'soon', kind: k, tone: k, at: 42 + i * 9, until: 0 }} />)}
+          </div>
         </Section>
 
         <Section title="Data" note="Where the numbers come from">
