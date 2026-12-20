@@ -717,7 +717,7 @@ impl App {
             }
             "overlay:flash" => {
                 // light up an overlay widget once (the minimap frame with a Map call)
-                self.send("overlayFlash", json!({ "id": a["id"], "at": crate::util::now_ms() }));
+                self.send("overlayFlash", json!({ "id": a["id"], "ms": a["ms"], "at": crate::util::now_ms() }));
                 json!({ "ok": true })
             }
             "overlay:move" => {

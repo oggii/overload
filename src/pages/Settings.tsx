@@ -4,7 +4,7 @@ import { Section } from '../components/ui';
 import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
-import { MAP_EVERY, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
+import { frameThickness, MAP_EVERY, MAP_FRAME_COLOR, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
 /** The on/off switch alone, for rows that hold more than one control. */
@@ -263,6 +263,8 @@ function MapTraining() {
     r.onload = () => set({ file: String(r.result), fileName: f.name, sound: 'file' });
     r.readAsDataURL(f);
   };
+  // colour and thickness: saved, then shown over the game for a moment
+  const look = (patch: Partial<MapCall>) => set(patch).then(() => call('overlay:flash', { id: 'map', ms: 2500 })).catch(() => {});
   return (
     <Section title="Map training" note="A call to look at the minimap at random moments, so it becomes a habit">
       <Toggle label="Map calls" hint="In every game from 1:30 on. Paused while you are dead." value={mc.enabled} onChange={(v) => set({ enabled: v })} />
@@ -282,6 +284,17 @@ function MapTraining() {
         <button className="btn !h-7" onClick={() => { playMapCall(mc); if (mc.flash) call('overlay:flash', { id: 'map' }).catch(() => {}); }}>Test</button>
       </Line>
       <Toggle label="Minimap frame" hint="With each call a frame lights up around the minimap in the game. It needs the in-game overlay; place it with Move widgets." value={mc.flash} onChange={(v) => set({ flash: v })} />
+      <div className={mc.flash ? '' : 'pointer-events-none opacity-40'} aria-disabled={!mc.flash}>
+        <Line label="Frame colour" hint="A change shows the frame in the game for a few seconds.">
+          <span className="inline-block h-4 w-4 rounded-[3px]" style={{ background: mc.color }} />
+          <input type="color" value={mc.color} onChange={(e) => look({ color: e.target.value })} aria-label="Frame colour" className="h-7 w-10 cursor-pointer rounded-[4px] border border-line bg-transparent p-0" />
+          <button className="btn !h-7" onClick={() => look({ color: MAP_FRAME_COLOR })}>Reset</button>
+        </Line>
+        <Line label="Frame thickness">
+          <input type="range" min={1} max={12} step={1} value={frameThickness(mc)} onChange={(e) => look({ thickness: +e.target.value })} aria-label="Frame thickness" />
+          <span className="num w-12 text-right text-label">{`${frameThickness(mc)} px`}</span>
+        </Line>
+      </div>
     </Section>
   );
 }

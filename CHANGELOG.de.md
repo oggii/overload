@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.1 (2026-12-20)
+- Map-Training: Farbe und Dicke des Minimap-Rahmens wählbar. Eine Änderung zeigt den Rahmen für einige Sekunden im Spiel.
+
 ## 0.12.0 (2026-12-20)
 - Dashboard (deins und das anderer Spieler): «Auf einen Blick» mit Tags wie Snowballs, Good CSer oder Loses when behind. Fahr über einen Tag, um die Zahlen dahinter zu sehen. Persönliche Muster zeigen, wann ein Spieler öfter oder seltener gewinnt als sonst. «Basiswerte» mit KDA, Spielen und Siegquote der Saison und den Rollen als Ring.
 - Nach dem Spiel: «Spieler-Übersicht». Wähle einen der zehn Spieler und sieh seine Tags für dieses Spiel und sechs Zahlen mit seinem Platz in der Lobby.

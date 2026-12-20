@@ -5,8 +5,11 @@ import { useEffect, useRef } from 'react';
 import { call, useApp, useEvent } from './api';
 import { speak } from './alerts';
 
-export interface MapCall { enabled: boolean; volume: number; every: 'often' | 'normal' | 'rare'; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean }
-export const MAP_DEFAULTS: MapCall = { enabled: false, volume: 0.7, every: 'normal', sound: 'voice', flash: true };
+export interface MapCall { enabled: boolean; volume: number; every: 'often' | 'normal' | 'rare'; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean; color: string; thickness: number }
+export const MAP_FRAME_COLOR = '#4cc2f5';
+export const MAP_DEFAULTS: MapCall = { enabled: false, volume: 0.7, every: 'normal', sound: 'voice', flash: true, color: MAP_FRAME_COLOR, thickness: 3 };
+/** Frame thickness in pixels at widget size 100%. */
+export const frameThickness = (m: Partial<MapCall> | undefined) => Math.min(12, Math.max(1, Math.round(m?.thickness ?? 3)));
 /** Seconds between two calls: a random time in this range, so the call cannot be predicted. */
 export const MAP_EVERY: Record<MapCall['every'], [number, number]> = { often: [10, 20], normal: [20, 40], rare: [40, 70] };
 export const mapSettings = (s: any): MapCall => ({ ...MAP_DEFAULTS, ...(s?.mapCall || {}) });

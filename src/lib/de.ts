@@ -460,6 +460,11 @@ export const DE: Record<string, string> = {
   "Map call volume": "Lautstärke Map-Ruf",
   "Test": "Test",
   "With each call a frame lights up around the minimap in the game. It needs the in-game overlay; place it with Move widgets.": "Bei jedem Ruf leuchtet im Spiel ein Rahmen um die Minimap auf. Braucht das In-Game-Overlay; platzieren mit «Widgets verschieben».",
+  "Frame colour": "Rahmenfarbe",
+  "Frame thickness": "Rahmendicke",
+  "A change shows the frame in the game for a few seconds.": "Eine Änderung zeigt den Rahmen für einige Sekunden im Spiel.",
+  "{0} px": "{0} px",
+  "Reset": "Zurücksetzen",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };
