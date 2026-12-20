@@ -43,6 +43,8 @@ export interface Settings {
   accounts: { gameName: string; tagLine: string; platform: string; main?: boolean; detected?: boolean }[];
   activeAccount: string; autoDetectAccount: boolean; tier: string; displayId: string | null; alwaysOnTop: boolean; followGameflow: boolean;
   autoImportRunes: boolean; autoImportSpells: boolean; autoItemSet: boolean; flashKey: 'D' | 'F'; autoAccept: boolean; mains: string[]; chfPer1000Rp: number; notes: Record<string, Record<string, string>>;
+  language?: 'en' | 'de';
+  lastSeenVersion?: string;
   overlay?: { enabled: boolean; alerts: boolean; buy?: boolean; skill?: boolean; scale: number; widgets: Record<string, { x: number; y: number }> };
   alerts?: { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean>; colors?: Record<string, string> };
 }

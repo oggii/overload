@@ -1,6 +1,8 @@
 // Update prompt: asks at start and every few hours whether a newer release exists; if so, a dialog offers to install it.
 import { useEffect, useState } from 'react';
 import { call, useEvent } from './api';
+import { notesFor } from './changelog';
+import { lang } from './i18n';
 
 interface Update { version: string; current: string; notes?: string | null }
 const EVERY = 3 * 3600_000;
@@ -26,6 +28,7 @@ export function UpdatePrompt() {
     setBusy(true); setError(null);
     try { await call('update:install'); } catch (e: any) { setError(e.message); setBusy(false); }
   };
+  const notes = notesFor(update.notes);
   const share = progress?.total ? Math.min(1, progress.got / progress.total) : null;
   return (
     <div className="absolute inset-0 z-50 grid place-items-center bg-ink-deep/80" role="dialog" aria-modal="true" aria-labelledby="update-title">
@@ -33,7 +36,7 @@ export function UpdatePrompt() {
         <div className="kicker">Update</div>
         <h2 id="update-title" className="font-display text-[22px] font-extrabold leading-tight">OG Overload {update.version} is out</h2>
         <p className="mt-1.5 text-label text-ash">You are running {update.current}. The update downloads, installs and restarts the app. It takes a few seconds.</p>
-        {update.notes && <p className="selectable mt-3 max-h-[160px] overflow-y-auto whitespace-pre-wrap rounded-[6px] border border-line-soft px-3 py-2 text-label">{update.notes}</p>}
+        {notes.length > 0 && <div className="mt-3 max-h-[200px] overflow-y-auto rounded-[6px] border border-line-soft px-3 py-2" data-no-i18n><div className="kicker mb-1">{lang === 'de' ? 'Was ist neu' : 'What is new'}</div><ul className="selectable list-disc space-y-1 pl-4 text-label marker:text-dim">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
         {busy && <div className="mt-4"><div className="h-1.5 overflow-hidden rounded-full bg-ink-deep"><div className="h-full bg-rune transition-[width]" style={{ width: `${(share ?? 0.05) * 100}%` }} /></div><div className="mt-1 text-meta text-ash">{share != null && share >= 1 ? 'Installing…' : 'Downloading…'}</div></div>}
         {error && <p className="selectable mt-3 text-label text-loss">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">

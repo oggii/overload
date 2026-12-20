@@ -17,6 +17,7 @@ pub fn defaults() -> Value {
         "autoDetectAccount": true,      // follow whoever is logged into the League client
         "tier": "platinum_plus",        // stats bracket for builds / tier list / draft
         "displayId": null,              // null = first non-primary display
+        "language": "en",               // "en" or "de"; the UI lays German over its English text
         "alwaysOnTop": false,
         "followGameflow": true,         // jump to Draft / Live / Post-game on its own
         "autoImportRunes": false,

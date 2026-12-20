@@ -1,0 +1,53 @@
+# Änderungen
+
+Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
+
+## 0.10.0 (2026-12-20)
+- Die Einstellungen sind in Reiter sortiert: Allgemein, Champion-Auswahl, Overlay im Spiel, Alarme, Daten, Info und Updates.
+- Live-Seite: Der Build-Pfad und deine Matchup-Notizen stehen jetzt unter den Lanes, so sind beide Spalten gefüllt.
+- Deutsch: Die Sprache wählst du unter Einstellungen > Allgemein.
+- Was ist neu: Nach einem Update zeigt die App, was sich geändert hat, und unter Einstellungen > Info und Updates stehen alle Versionen.
+
+## 0.9.2 (2026-12-20)
+- Der Grössen-Regler des Overlays zeigt die Widgets auf dem Spielbildschirm, während du ihn bewegst.
+- Sicherheits-Fix: Das Overlay erscheint erst, wenn bestätigt ist, dass Klicks durchgehen.
+- Eine geänderte Overlay-Einstellung setzt die Position der Widgets nicht mehr zurück.
+
+## 0.9.1 (2026-12-20)
+- Banner-Farben: eine Farbe pro Ziel, der Drache in der Farbe seines Elements.
+- Overlay im Spiel: «Jetzt kaufen» und der offene Skill-Punkt, beide im Verschiebe-Modus platzierbar.
+
+## 0.9.0 (2026-12-20)
+- Overlay im Spiel: Alarm-Banner direkt über dem Spiel. Es nimmt nie einen Klick an.
+- Verschiebe-Modus, um die Widgets an ihren Platz zu ziehen.
+
+## 0.8.2 (2026-12-20)
+- «Jetzt aktualisieren» auf dem Dashboard aktualisiert wirklich, in rund vier Sekunden.
+
+## 0.8.1 (2026-12-20)
+- Start-Items gegen deinen Lane-Gegner.
+- Kaufplan: welches Teil des nächsten Items zuerst, und wann die Stiefel vorgehen.
+
+## 0.8.0 (2026-12-19)
+- Skill-Reihenfolge mit dem Punkt für jedes Level, auf Draft, Builds und Live.
+
+## 0.7.2 (2026-12-19)
+- Updates kommen aus den öffentlichen Releases; «Nach Updates suchen» funktioniert.
+
+## 0.7.0 (2026-12-19)
+- Builds: Gegner auf der Lane wählen und den Build gegen ihn sehen.
+- Die App aktualisiert sich selbst und fragt vorher.
+
+## 0.6.0 (2026-12-19)
+- Live: «Dagegen kaufen», Konter-Items passend zu den Gegnern und ihren Käufen.
+
+## 0.5.2 (2026-12-19)
+- Die App heisst jetzt OG Overload.
+
+## 0.5.0 (2026-12-19)
+- Coach: deine Ryze- und Master-Yi-Regeln für Build, Runen und Tipps.
+- Rollen werden mit den Positions-Icons des Spiels gezeigt.
+
+## 0.4.0 (2026-12-19)
+- Ziel-Alarme mit Ton, gesprochener Zeile und Banner.
+- Scout: alle zehn Spieler während des Ladebildschirms.

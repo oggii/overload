@@ -9,6 +9,8 @@ import Live from './pages/Live';
 import Scout from './pages/Scout';
 import { AlertBar } from './lib/alerts';
 import { UpdatePrompt } from './lib/update';
+import { WhatsNew } from './lib/changelog';
+import { lang, setLang } from './lib/i18n';
 import PostGame from './pages/PostGame';
 import Lens from './pages/Lens';
 import Builds from './pages/Builds';
@@ -42,7 +44,11 @@ export default function App() {
   const [toasts, setToasts] = useState<{ id: number; kind: string; text: string }[]>([]);
 
   useEffect(() => {
-    Promise.all([call('state'), call<StaticData>('static')]).then(([s, sd]) => setBoot({ settings: s.settings, status: s.status, sd })).catch((e) => setBootError(e.message));
+    Promise.all([call('state'), call<StaticData>('static')]).then(([s, sd]) => {
+      // the saved language wins over what this window started in (a fresh profile, a restored settings file)
+      if ((s.settings.language === 'de' || s.settings.language === 'en') && s.settings.language !== lang) return setLang(s.settings.language);
+      setBoot({ settings: s.settings, status: s.status, sd });
+    }).catch((e) => setBootError(e.message));
   }, []);
 
   const toast = useCallback((kind: string, text: string) => {
@@ -146,6 +152,7 @@ export default function App() {
         </div>
 
         <UpdatePrompt />
+        <WhatsNew />
 
         {/* toasts */}
         <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] flex-col gap-2">

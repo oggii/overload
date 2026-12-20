@@ -1,0 +1,55 @@
+# Changelog
+
+The app shows this list after an update and in Settings > About and updates. `tools/release.sh` publishes the newest
+entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
+The German text lives in `CHANGELOG.de.md`; keep both in step.
+
+## 0.10.0 (2026-12-20)
+- Settings are sorted into tabs: General, Champ select, In-game overlay, Alerts, Data, About and updates.
+- Live page: the build path and your matchup notes moved under the lanes, so both columns are filled.
+- German: choose the language in Settings > General.
+- What is new: after an update the app shows what changed, and Settings > About and updates lists every release.
+
+## 0.9.2 (2026-12-20)
+- The overlay size slider shows the widgets on the game screen while you move it.
+- Safety fix: the overlay is only shown once it is confirmed click-through.
+- Changing an overlay setting no longer resets where you placed the widgets.
+
+## 0.9.1 (2026-12-20)
+- Banner colours: one colour per objective, the dragon in its element's colour.
+- In-game overlay: "Buy now" and the open skill point, both placeable in move mode.
+
+## 0.9.0 (2026-12-20)
+- In-game overlay: alert banners shown over the game. It never takes a click.
+- Move mode to drag the widgets into place.
+
+## 0.8.2 (2026-12-20)
+- "Update now" on the Dashboard really refreshes, in about four seconds.
+
+## 0.8.1 (2026-12-20)
+- Starting items against your lane opponent.
+- Buy plan: which part of the next item to buy first, and when boots come first.
+
+## 0.8.0 (2026-12-19)
+- Skill order with the point at every level, on Draft, Builds and Live.
+
+## 0.7.2 (2026-12-19)
+- Updates come from the public releases; "Check for updates" works.
+
+## 0.7.0 (2026-12-19)
+- Builds: pick an enemy laner and see the build against them.
+- The app updates itself and asks before it does.
+
+## 0.6.0 (2026-12-19)
+- Live: "Buy against them", counter items that follow what the enemies are and what they bought.
+
+## 0.5.2 (2026-12-19)
+- The app is now called OG Overload.
+
+## 0.5.0 (2026-12-19)
+- Coach: your Ryze and Master Yi rules for build, runes and tips.
+- Roles are shown as the game's position icons.
+
+## 0.4.0 (2026-12-19)
+- Objective alerts with a chime, a spoken line and a banner.
+- Scout: all ten players during loading.

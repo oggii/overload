@@ -2,6 +2,7 @@
 // when it happens. Works on every page; fed by the same live data the Live page shows.
 import { useEffect, useRef, useState } from 'react';
 import { call, useApp, useEvent } from './api';
+import { lang, tr } from './i18n';
 import { clock } from './format';
 
 export interface AlertSettings { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean>; colors: Record<string, string> }
@@ -66,10 +67,12 @@ export function chime(kind: 'soon' | 'now' | 'over', volume: number) {
 }
 export function speak(text: string, volume: number) {
   try {
-    const u = new SpeechSynthesisUtterance(text);
+    // spoken in the app's language, with a voice of that language
+    const u = new SpeechSynthesisUtterance(tr(text));
     const voices = speechSynthesis.getVoices();
-    u.voice = voices.find((v) => /^en[-_]/i.test(v.lang) && /natural|aria|jenny|guy|zira|david/i.test(v.name)) || voices.find((v) => /^en[-_]/i.test(v.lang)) || null;
-    u.lang = u.voice?.lang || 'en-US'; u.volume = Math.min(1, volume * 1.4); u.rate = 1.05;
+    const mine = new RegExp(`^${lang}[-_]`, 'i');
+    u.voice = voices.find((v) => mine.test(v.lang) && /natural|aria|jenny|guy|zira|david|katja|conrad|hedda|stefan/i.test(v.name)) || voices.find((v) => mine.test(v.lang)) || null;
+    u.lang = u.voice?.lang || (lang === 'de' ? 'de-DE' : 'en-US'); u.volume = Math.min(1, volume * 1.4); u.rate = 1.05;
     speechSynthesis.speak(u);
   } catch { /* no speech engine */ }
 }

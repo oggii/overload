@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Build a signed release and publish it. Run on the build PC (git-bash) from the repo root, after bumping the version
-# in package.json, src-tauri/Cargo.toml and src-tauri/tauri.conf.json:
-#   tools/release.sh "What changed, one line per point"
-# Needs the signing key at ~/.tauri/og-overload.key (never commit it; without it installed copies cannot be updated).
-# Installed copies read latest.json from the newest release of this (public) repo.
+# in package.json, src-tauri/Cargo.toml and src-tauri/tauri.conf.json and writing the entry for it in CHANGELOG.md and
+# CHANGELOG.de.md:
+#   tools/release.sh
+# The release notes are that changelog entry (English, then German after a marker line; the app shows the one that
+# matches its language). Needs the signing key at ~/.tauri/og-overload.key (never commit it; without it installed
+# copies cannot be updated). Installed copies read latest.json from the newest release of this (public) repo.
 set -euo pipefail
-notes="${1:?release notes}"
 v=$(node -p "require('./package.json').version")
 repo=oggii/overload
+notes=$(V="$v" node -e '
+const fs = require("fs"), v = process.env.V;
+const entry = (file) => { const out = []; let on = false;
+  for (const l of fs.readFileSync(file, "utf8").split(/\r?\n/)) { const h = /^##\s+v?(\d+\.\d+\.\d+)/.exec(l); if (h) on = h[1] === v; else if (on && /^\s*-\s+/.test(l)) out.push(l.trim()); }
+  if (!out.length) { console.error(`${file} has no entry for ${v}`); process.exit(1); }
+  return out.join("\n"); };
+console.log(entry("CHANGELOG.md") + "\n--- Deutsch ---\n" + entry("CHANGELOG.de.md"));')
 export TAURI_SIGNING_PRIVATE_KEY="$(cygpath -w ~/.tauri/og-overload.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 npx tauri build
 out=captures/rel; rm -rf "$out"; mkdir -p "$out"
