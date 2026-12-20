@@ -14,7 +14,7 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, GetForegroundWindow, GetWindowLongPtrW, IsIconic, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_HIDEWINDOW, SWP_NOACTIVATE,
+    FindWindowW, GetClientRect, GetForegroundWindow, SetForegroundWindow, GetWindowLongPtrW, IsIconic, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_HIDEWINDOW, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
@@ -176,8 +176,16 @@ impl Overlay {
             }
             return;
         }
-        if foreground() == raw && !self.focus_warned.swap(true, Relaxed) {
-            log("[overlay] WARNING: the overlay window is in front (it should never take focus)");
+        if foreground() == raw {
+            if !self.focus_warned.swap(true, Relaxed) {
+                log("[overlay] WARNING: the overlay window is in front (it should never take focus)");
+            }
+            // hand the keyboard back to the game
+            if let (false, Some(game)) = (moving, find_game()) {
+                unsafe {
+                    let _ = SetForegroundWindow(hwnd(game));
+                }
+            }
         }
         unsafe {
             let _ = SetWindowPos(hwnd(raw), Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -203,6 +211,7 @@ impl Overlay {
         if raw != 0 && (self.interactive.load(Relaxed) || !is_click_through(raw)) {
             if let Some(w) = self.app.get_webview_window(LABEL) {
                 self.set_interactive(&w, raw, false);
+                keep_passive(raw);
             }
         }
         if !self.visible.swap(false, Relaxed) {
