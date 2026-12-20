@@ -91,7 +91,16 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn new(app: AppHandle, webview_dir: Option<PathBuf>, preview: bool) -> Self {
-        Self { app, webview_dir, preview, moving: AtomicBool::new(false), own: AtomicIsize::new(0), interactive: AtomicBool::new(false), visible: AtomicBool::new(false), focus_warned: AtomicBool::new(false) }
+        Self {
+            app,
+            webview_dir,
+            preview,
+            moving: AtomicBool::new(false),
+            own: AtomicIsize::new(0),
+            interactive: AtomicBool::new(false),
+            visible: AtomicBool::new(false),
+            focus_warned: AtomicBool::new(false),
+        }
     }
 
     fn window(&self) -> Option<WebviewWindow> {

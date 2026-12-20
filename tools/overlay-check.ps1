@@ -20,7 +20,7 @@ public static class W {
 }
 '@
 [void][W]::SetProcessDPIAware()
-$o = [W]::FindWindowW($null, 'OG Overload overlay')
+$o = [W]::FindWindowW([NullString]::Value, 'OG Overload overlay')
 if ($o -eq [IntPtr]::Zero) { 'overlay window: none'; } else {
   $r = New-Object W+RECT; [void][W]::GetWindowRect($o, [ref]$r)
   $ex = [W]::GetLong($o, -20).ToInt64()
