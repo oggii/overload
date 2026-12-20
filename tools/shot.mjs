@@ -8,7 +8,9 @@ const name = args[0];
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const PORT = +(process.env.CDP_PORT || 9355);
 const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-const tgt = list.find((t) => t.type === 'page' && /index\.html|localhost:5188|tauri.localhost/.test(t.url));
+// --overlay drives the in-game overlay window instead of the app's own
+const wantOverlay = args.includes('--overlay');
+const tgt = list.find((t) => t.type === 'page' && /index\.html|localhost:5188|tauri.localhost/.test(t.url) && /#overlay$/.test(t.url) === wantOverlay);
 if (!tgt) { console.log('app window not found:', list.map((t) => t.url).join(' | ')); process.exit(1); }
 const ws = new WebSocket(tgt.webSocketDebuggerUrl);
 let id = 0; const wait = new Map(); const logs = [];
