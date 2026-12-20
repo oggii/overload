@@ -1,6 +1,6 @@
 import { windowControls } from './lib/host';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, BarChart3, BookOpen, Crosshair, Eye, Gem, Users, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, ChevronsLeft, ChevronsRight, Crosshair, Eye, Gem, Users, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
 import { call, Ctx, useEvent, type AppCtx, type Settings, type StaticData, type Status } from './lib/api';
 import { champSplashUrl } from './components/ui';
 import Dashboard from './pages/Dashboard';
@@ -39,6 +39,7 @@ const PHASE_LABEL: Record<string, string> = { None: 'Idle', Lobby: 'Lobby', Matc
 
 export default function App() {
   const [boot, setBoot] = useState<{ settings: Settings; status: Status; sd: StaticData } | null>(null);
+  const [folded, setFolded] = useState<boolean | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   // The start page can be named in the address (?page=live), which the browser preview uses.
   const [page, setPage] = useState<string>(() => new URLSearchParams(location.search).get('page') || 'dashboard');
@@ -82,6 +83,10 @@ export default function App() {
 
   const { status, settings } = ctx;
   const groups = [...new Set(NAV.map((n) => n.group))];
+  // the sidebar folds to a rail of icons; the choice is kept in the settings (null: not touched in this session)
+  const narrow = folded ?? !!settings.navCollapsed;
+  const fold = () => { const n = !narrow; setFolded(n); call('settings:set', { navCollapsed: n }).catch(() => {}); };
+  const statusLine = `Client: ${status.lcu.connected ? (status.mock ? 'Mock' : 'Connected') : 'Not running'} · State: ${PHASE_LABEL[status.phase] || status.phase} · Patch ${status.patch || '–'}`;
   const hot = (id: string) => (id === 'draft' && status.phase === 'ChampSelect') || ((id === 'live' || id === 'scout') && (status.inGame || status.phase === 'InProgress'));
   const Page = { dashboard: Dashboard, draft: Draft, scout: Scout, live: Live, postgame: PostGame, lens: Lens, builds: Builds, tierlist: TierList, spectate: Spectate, collection: Collection, settings: SettingsPage }[page] || Dashboard;
 
@@ -89,34 +94,43 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="relative flex h-full">
         {/* rail */}
-        <aside className="rune-field relative flex w-[188px] shrink-0 flex-col overflow-hidden border-r hair bg-ink-deep">
+        <aside className={`rune-field relative flex shrink-0 flex-col overflow-hidden border-r hair bg-ink-deep transition-[width] duration-150 ${narrow ? 'w-[56px]' : 'w-[188px]'}`}>
           <div className="rune-ring" style={{ width: 300, height: 300, right: -170, top: -120 }} />
           <div className="rune-ring slow" style={{ width: 220, height: 220, left: -120, bottom: -60 }} />
-          <div className="drag relative flex h-[38px] items-center gap-2 px-4">
-            <img src={ogMark} alt="" className="h-6 w-6 rounded-full" draggable={false} />
-            <span className="font-display text-[15px] font-extrabold tracking-wide">OG OVERLOAD</span>
+          <div className={`drag relative flex h-[38px] items-center gap-2 ${narrow ? 'justify-center px-0' : 'pl-4 pr-1.5'}`}>
+            {!narrow && <><img src={ogMark} alt="" className="h-6 w-6 rounded-full" draggable={false} /><span className="flex-1 whitespace-nowrap font-display text-[15px] font-extrabold tracking-wide">OG OVERLOAD</span></>}
+            <button type="button" onClick={fold} aria-expanded={!narrow} aria-label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} title={narrow ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="no-drag grid h-7 w-7 place-items-center rounded-[6px] text-ash hover:bg-ink-raised hover:text-bone focus-visible:outline focus-visible:outline-1 focus-visible:outline-rune">
+              {narrow ? <ChevronsRight size={16} strokeWidth={2} /> : <ChevronsLeft size={16} strokeWidth={2} />}
+            </button>
           </div>
-          <nav className="relative flex-1 overflow-y-auto px-2 pb-2">
-            {groups.map((g) => (
+          <nav className={`relative flex-1 overflow-y-auto overflow-x-hidden pb-2 ${narrow ? 'px-1.5' : 'px-2'}`}>
+            {groups.map((g, gi) => (
               <div key={g} className="mt-3">
-                <div className="kicker px-2 pb-1">{g}</div>
+                {narrow ? (gi > 0 && <div className="mx-1.5 mb-2 border-t hair" />) : <div className="kicker px-2 pb-1">{g}</div>}
                 {NAV.filter((n) => n.group === g).map((n) => (
-                  <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}
-                    className={`flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2 text-left text-[13px] font-semibold ${page === n.id ? 'bg-rune-wash text-rune' : 'text-ash hover:bg-ink-raised hover:text-bone'}`}>
-                    <n.icon size={15} strokeWidth={2} />
-                    <span className="flex-1">{n.label}</span>
-                    {hot(n.id) && <span className="pip-live h-1.5 w-1.5 rounded-full bg-loss" title="Happening now" />}
+                  <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined} aria-label={narrow ? n.label : undefined} title={narrow ? n.label : undefined}
+                    className={`relative flex h-8 w-full items-center rounded-[6px] text-left text-[13px] font-semibold ${narrow ? 'justify-center' : 'gap-2.5 px-2'} ${page === n.id ? 'bg-rune-wash text-rune' : 'text-ash hover:bg-ink-raised hover:text-bone'}`}>
+                    <n.icon size={narrow ? 17 : 15} strokeWidth={2} />
+                    {!narrow && <span className="flex-1 whitespace-nowrap">{n.label}</span>}
+                    {hot(n.id) && <span className={`pip-live h-1.5 w-1.5 rounded-full bg-loss ${narrow ? 'absolute right-1.5 top-1.5' : ''}`} title="Happening now" />}
                   </button>
                 ))}
               </div>
             ))}
           </nav>
+          {narrow ? (
+            <div className="relative flex justify-center border-t hair py-3" title={statusLine} aria-label={statusLine} role="status">
+              <span className={`h-2.5 w-2.5 rounded-full ${status.lcu.connected ? 'bg-win' : 'bg-dim'}`} />
+            </div>
+          ) : (
           <div className="relative border-t hair px-3 py-2.5 text-meta leading-5 text-ash">
             <div className="flex items-center justify-between"><span>Client</span><b className={status.lcu.connected ? 'text-win' : 'text-dim'}>{status.lcu.connected ? (status.mock ? 'Mock' : 'Connected') : 'Not running'}</b></div>
             <div className="flex items-center justify-between"><span>State</span><b className="text-bone">{PHASE_LABEL[status.phase] || status.phase}</b></div>
             <div className="flex items-center justify-between"><span>DPM data</span><b className={status.dpm.lastOk ? 'text-win' : status.dpm.lastError ? 'text-loss' : 'text-dim'}>{status.dpm.lastOk ? (status.dpm.me ? 'Signed in' : 'Free tier') : status.dpm.lastError ? 'Error' : 'Connecting'}</b></div>
             <div className="flex items-center justify-between"><span>Patch</span><b className="num text-bone">{status.patch || '–'}</b></div>
           </div>
+          )}
         </aside>
 
         {/* main column */}

@@ -475,6 +475,9 @@ export const DE: Record<string, string> = {
   "Switch each one on or off and set its size and opacity. A change shows the widgets on the game screen for a moment": "Schalte jedes ein oder aus und stell Grösse und Deckkraft ein. Eine Änderung zeigt die Widgets kurz auf dem Spielbildschirm",
   "Opacity": "Deckkraft",
   "Opacity of {0}": "Deckkraft von {0}",
+  "Collapse sidebar": "Seitenleiste einklappen",
+  "Expand sidebar": "Seitenleiste ausklappen",
+  "Client: {0} · State: {1} · Patch {2}": "Client: {0} · Status: {1} · Patch {2}",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };

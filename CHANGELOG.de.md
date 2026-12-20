@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.5 (2026-12-20)
+- Die Seitenleiste lässt sich mit dem Pfeil oben zu einer schmalen Leiste mit Symbolen einklappen und genauso wieder öffnen. Die App merkt sich, wie du sie verlassen hast.
+
 ## 0.12.4 (2026-12-20)
 - In-Game-Overlay: ein Regler für die Deckkraft jedes Widgets (Banner, Buy now, Skill-Punkt, Minimap-Rahmen), von ganz deckend bis 20 %, damit das Spiel durchscheint. Eine Änderung zeigt die Widgets kurz über dem Spiel.
 

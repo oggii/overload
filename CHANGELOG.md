@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.5 (2026-12-20)
+- The sidebar folds to a narrow row of icons with the arrow at its top, and opens again the same way. The app remembers how you left it.
+
 ## 0.12.4 (2026-12-20)
 - In-game overlay: an opacity slider for each widget (banners, Buy now, Skill point, minimap frame), from fully solid down to 20%, so the game shows through. A change shows the widgets over the game for a moment.
 
