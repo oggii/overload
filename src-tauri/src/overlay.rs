@@ -5,7 +5,7 @@
 //! League has to run in Borderless or Windowed mode; exclusive fullscreen hides every other window.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -95,6 +95,7 @@ pub struct Overlay {
     visible: AtomicBool,
     focus_warned: AtomicBool,
     unsafe_warned: AtomicBool,
+    stuck: AtomicU32,
 }
 
 impl Overlay {
@@ -106,10 +107,12 @@ impl Overlay {
             moving: AtomicBool::new(false),
             preview_until: AtomicU64::new(0),
             own: AtomicIsize::new(0),
-            interactive: AtomicBool::new(false),
+            // a new window takes the mouse; the first round switches it to click-through
+            interactive: AtomicBool::new(true),
             visible: AtomicBool::new(false),
             focus_warned: AtomicBool::new(false),
             unsafe_warned: AtomicBool::new(false),
+            stuck: AtomicU32::new(0),
         }
     }
 
@@ -117,7 +120,6 @@ impl Overlay {
         if let Some(w) = self.app.get_webview_window(LABEL) {
             return Some(w);
         }
-        // Shown without being focused, so opening it mid-game does not pull the keyboard away from the game.
         let mut b = WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::App("index.html#overlay".into()))
             .title("OG Overload overlay")
             .transparent(true)
@@ -127,6 +129,8 @@ impl Overlay {
             .skip_taskbar(true)
             .always_on_top(true)
             .focused(false)
+            // stays out of sight until it is click-through and placed on the game
+            .visible(false)
             .inner_size(8.0, 8.0)
             .additional_browser_args(&crate::bridge::browser_args());
         if let Some(dir) = &self.webview_dir {
@@ -145,13 +149,22 @@ impl Overlay {
     }
 
     /// Mouse input: through to the game (normal), or to the overlay (move mode).
-    /// Checked against the window itself every round, and set again if it does not match.
+    /// The window library applies this a moment later and only when it thinks something changed, so the result is
+    /// read back from the window every round; if the window disagrees twice in a row, it is switched off and on again.
     fn set_interactive(&self, w: &WebviewWindow, raw: isize, interactive: bool) {
         if self.interactive.swap(interactive, Relaxed) != interactive {
             log(format!("[overlay] {}", if interactive { "move mode: takes the mouse" } else { "click-through" }));
-        }
-        if is_click_through(raw) == interactive {
             let _ = w.set_ignore_cursor_events(!interactive);
+            self.stuck.store(0, Relaxed);
+        } else if is_click_through(raw) == interactive {
+            if self.stuck.fetch_add(1, Relaxed) >= 1 {
+                self.stuck.store(0, Relaxed);
+                log("[overlay] the window did not follow: setting the mouse mode again");
+                let _ = w.set_ignore_cursor_events(interactive);
+                let _ = w.set_ignore_cursor_events(!interactive);
+            }
+        } else {
+            self.stuck.store(0, Relaxed);
         }
     }
 
@@ -167,25 +180,25 @@ impl Overlay {
             return;
         }
         self.set_interactive(&w, raw, moving);
-        // every round: the click-through switch above rewrites the window's style
-        keep_passive(raw);
+        // every round: the click-through switch above rewrites the window's style.
+        // On the window's own thread, so the two never write the style at the same time and lose one change.
+        let _ = self.app.run_on_main_thread(move || keep_passive(raw));
+        if foreground() == raw {
+            if !self.focus_warned.swap(true, Relaxed) {
+                log("[overlay] the overlay window was in front: handing the keyboard back to the game");
+            }
+            if let (false, Some(game)) = (moving, find_game()) {
+                unsafe {
+                    let _ = SetForegroundWindow(hwnd(game));
+                }
+            }
+        }
         if !moving && !is_click_through(raw) {
             // never on screen while it could take a click; the next round looks again
             if !self.unsafe_warned.swap(true, Relaxed) {
                 log("[overlay] not shown yet: the window is not click-through");
             }
             return;
-        }
-        if foreground() == raw {
-            if !self.focus_warned.swap(true, Relaxed) {
-                log("[overlay] WARNING: the overlay window is in front (it should never take focus)");
-            }
-            // hand the keyboard back to the game
-            if let (false, Some(game)) = (moving, find_game()) {
-                unsafe {
-                    let _ = SetForegroundWindow(hwnd(game));
-                }
-            }
         }
         unsafe {
             let _ = SetWindowPos(hwnd(raw), Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -211,7 +224,7 @@ impl Overlay {
         if raw != 0 && (self.interactive.load(Relaxed) || !is_click_through(raw)) {
             if let Some(w) = self.app.get_webview_window(LABEL) {
                 self.set_interactive(&w, raw, false);
-                keep_passive(raw);
+                let _ = self.app.run_on_main_thread(move || keep_passive(raw));
             }
         }
         if !self.visible.swap(false, Relaxed) {
