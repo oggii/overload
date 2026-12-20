@@ -47,6 +47,8 @@ pub struct App {
     mock: Option<Arc<MockLcu>>,
     webview_dir: Option<PathBuf>,
     store: Arc<Store>,
+    /// Sounds the user put into the data folder (kept out of the app: someone else's recordings).
+    sounds: PathBuf,
     sd: Arc<StaticData>,
     pub bridge: Arc<Bridge>,
     provider: Arc<Provider>,
@@ -107,7 +109,9 @@ impl App {
         let services = Arc::new(Services::new(provider.clone(), lcu.clone(), store.clone(), sd.clone()));
         let live = Arc::new(LivePoller::new(mock_lcu.clone(), live_tx));
         let overlay = Arc::new(crate::overlay::Overlay::new(handle.clone(), webview_dir.clone(), mock));
+        let sounds = data.join("sounds");
         let app = Arc::new(Self {
+            sounds,
             overlay,
             handle,
             mock: mock_lcu,
@@ -714,6 +718,16 @@ impl App {
                 let state = self.overlay_state();
                 self.send("overlay", state.clone());
                 state
+            }
+            "sound:map" => {
+                // the "Map" call from the map awareness video, when it lies in the data folder's sounds
+                match std::fs::read(self.sounds.join("map-call.mp3")) {
+                    Ok(b) if !b.is_empty() && b.len() < 1_000_000 => {
+                        use base64::Engine;
+                        json!({ "data": format!("data:audio/mpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)) })
+                    }
+                    _ => json!({ "data": null }),
+                }
             }
             "overlay:flash" => {
                 // light up an overlay widget once (the minimap frame with a Map call)

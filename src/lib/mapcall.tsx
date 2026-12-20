@@ -26,9 +26,19 @@ function tone(volume: number) {
   } catch { /* no audio */ }
 }
 
+// The "Map" line from the map awareness video, read from the app's data folder (sounds/map-call.mp3).
+// Undefined until looked for; null when the file is not there, and the spoken call is a Windows voice instead.
+let videoVoice: string | null | undefined;
+export async function loadMapVoice(again = false): Promise<string | null> {
+  if (videoVoice !== undefined && !again) return videoVoice;
+  try { videoVoice = (await call<{ data: string | null }>('sound:map')).data || null; } catch { videoVoice = null; }
+  return videoVoice;
+}
+
 export function playMapCall(m: MapCall) {
   if (m.sound === 'file' && m.file) { const a = new Audio(m.file); a.volume = Math.min(1, m.volume); a.play().catch(() => tone(m.volume)); return; }
   if (m.sound === 'tone') return tone(m.volume);
+  if (videoVoice) { const a = new Audio(videoVoice); a.volume = Math.min(1, m.volume); a.play().catch(() => speak('Map!', m.volume)); return; }
   speak('Map!', m.volume);
 }
 
@@ -38,6 +48,7 @@ export function MapCaller() {
   const cfg = useRef(mapSettings(settings));
   cfg.current = mapSettings(settings);
   const state = useRef({ playing: false, alive: false, next: 0 });
+  useEffect(() => { loadMapVoice(); }, []);
   useEvent('live', (d) => { state.current.playing = !!d && d.time >= 90; state.current.alive = !!d && !d.me?.dead; });
   useEffect(() => {
     const i = setInterval(() => {

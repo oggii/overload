@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.2 (2026-12-20)
+- Map training: "Spoken: Map" plays the "Map" from the map awareness video when that sound lies in the app's sounds folder, otherwise a Windows voice.
+
 ## 0.12.1 (2026-12-20)
 - Map training: choose the colour and thickness of the minimap frame. A change shows the frame in the game for a few seconds.
 
