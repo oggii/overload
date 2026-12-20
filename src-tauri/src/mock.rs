@@ -399,7 +399,8 @@ pub fn mock_live(game_time: f64) -> Value {
             "championStats": { "abilityPower": 214, "armor": 68, "magicResist": 44, "maxHealth": 2140, "currentHealth": 1630, "resourceMax": 2380, "resourceValue": 1410, "abilityHaste": 25, "moveSpeed": 385 },
             "fullRunes": { "keystone": { "id": 8229, "displayName": "Arcane Comet" }, "primaryRuneTree": { "id": 8200, "displayName": "Sorcery" }, "secondaryRuneTree": { "id": 8400, "displayName": "Resolve" } } },
         "allPlayers": all_players, "events": { "Events": events },
-        "gameData": { "gameMode": "CLASSIC", "gameTime": t, "mapName": "Map11", "mapNumber": 11, "mapTerrain": "Default" },
+        "gameData": { "gameMode": "CLASSIC", "gameTime": t, "mapName": "Map11", "mapNumber": 11, "mapTerrain": if t > 705.0 { "Ocean" } else { "Default" } },
+        // the rift takes its element once the second dragon has died (705 s above)
     })
 }
 
