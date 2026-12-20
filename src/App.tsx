@@ -9,6 +9,7 @@ import Live from './pages/Live';
 import Scout from './pages/Scout';
 import { AlertBar } from './lib/alerts';
 import { UpdatePrompt } from './lib/update';
+import ogMark from './assets/og-mark.png';
 import { WhatsNew } from './lib/changelog';
 import { lang, setLang } from './lib/i18n';
 import PostGame from './pages/PostGame';
@@ -91,7 +92,7 @@ export default function App() {
           <div className="rune-ring" style={{ width: 300, height: 300, right: -170, top: -120 }} />
           <div className="rune-ring slow" style={{ width: 220, height: 220, left: -120, bottom: -60 }} />
           <div className="drag relative flex h-[38px] items-center gap-2 px-4">
-            <span className="grid h-5 w-5 place-items-center rounded-full border border-rune text-micro font-bold text-rune">ᚱ</span>
+            <img src={ogMark} alt="" className="h-6 w-6 rounded-full" draggable={false} />
             <span className="font-display text-[15px] font-extrabold tracking-wide">OG OVERLOAD</span>
           </div>
           <nav className="relative flex-1 overflow-y-auto px-2 pb-2">

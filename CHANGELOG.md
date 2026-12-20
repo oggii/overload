@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.10.3 (2026-12-20)
+- New app icon: the OG mage, with OG glowing on his head.
+
 ## 0.10.2 (2026-12-20)
 - Text size: make the whole app 10% to 60% bigger (Settings > General).
 - In-game overlay: each widget is switched on or off right next to its size. Widgets that are off stay hidden in previews and move mode too.
