@@ -529,6 +529,15 @@ impl Services {
     }
 
     /// Full match with the ten players, grouped by team, plus my benchmark for the post-game page.
+    /// Champ select is over and a game starts: keep who banned what for this game's post-game view.
+    pub async fn remember_bans(&self) {
+        let Some(session) = self.last_session.lock().unwrap().clone() else { return };
+        let Ok(sd) = self.sd.load().await else { return };
+        if let Some(record) = crate::draft::ban_record(&session, |id| sd.champ_by_id(id).map(|c| c.key.clone())) {
+            log(format!("[bans] recorded {} bans of this champ select", record["bans"].as_array().map_or(0, Vec::len)));
+            self.store.add_ban_record(record);
+        }
+    }
     pub async fn match_detail(&self, args: &Value) -> Res<Value> {
         let a = self.account(&self.riot_id_or_active(args)).await?;
         let puuid = s(&a["puuid"]);
@@ -573,8 +582,19 @@ impl Services {
                     "totals": { "kills": sum("kills"), "gold": sum("gold"), "damage": sum("damage"), "taken": sum("taken"), "vision": sum("vision") * m["gameDuration"].as_f64().unwrap_or(0.0) / 60.0 } })
             })
             .collect();
+        // who banned what: known when this game's champ select was recorded (same ten champions)
+        let players: Vec<(String, i64, Value, Value)> = ps.iter().map(|p| (s(&p["champion"]).to_string(), p["team"].as_i64().unwrap_or(0), p["puuid"].clone(), p["name"].clone())).collect();
+        let sorted = |mut v: Vec<String>| {
+            v.sort();
+            v
+        };
+        let picks = sorted(players.iter().map(|p| p.0.to_lowercase()).collect());
+        let records = self.store.ban_records();
+        let record = records.iter().rev().find(|r| sorted(arr(&r["picks"]).iter().map(|x| s(x).to_lowercase()).collect()) == picks);
+        let ban_ids: Vec<i64> = arr(&m["bans"]).iter().map(|b| b.as_i64().unwrap_or(0)).collect();
+        let ban_teams = crate::draft::attribute_bans(&ban_ids, &players, record);
         Ok(
-            json!({ "id": match_id, "queue": m["queueId"], "start": m["gameCreation"], "duration": m["gameDuration"], "bans": arr(&m["bans"]), "teams": teams, "me": me, "benchmark": benchmark }),
+            json!({ "id": match_id, "queue": m["queueId"], "start": m["gameCreation"], "duration": m["gameDuration"], "bans": arr(&m["bans"]), "banTeams": ban_teams, "teams": teams, "me": me, "benchmark": benchmark }),
         )
     }
 

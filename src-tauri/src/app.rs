@@ -469,6 +469,10 @@ impl App {
         }
         if prev == "ChampSelect" && phase != "ChampSelect" {
             self.on_champ_select(None);
+            // into the game (not a dodge): remember who banned what
+            if matches!(phase, "GameStart" | "InProgress") {
+                self.services.remember_bans().await;
+            }
         }
         if phase == "ReadyCheck" && self.store.flag("autoAccept") {
             let lcu = self.lcu.clone();

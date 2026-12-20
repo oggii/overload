@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.11.1 (2026-12-20)
+- Nach dem Spiel: Banns nach Team getrennt, und für Spiele mit offenem OG Overload, welcher Spieler welchen Champion gebannt hat.
+
 ## 0.11.0 (2026-12-20)
 - Profile anderer Spieler: Klick auf einen Namen in der Punktetafel nach dem Spiel, in Scout oder unter «Gespielt mit», um sein Profil und seinen Spielverlauf zu öffnen, im Stil deines Dashboards. Eine Leiste oben führt zurück zu deinem.
 

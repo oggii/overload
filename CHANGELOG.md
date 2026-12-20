@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.11.1 (2026-12-20)
+- Post-game: bans split by team, and for games played with OG Overload open, which player banned each champion.
+
 ## 0.11.0 (2026-12-20)
 - Other players' profiles: click a name on the Post-game scoreboard, in Scout or in Played with to open their profile and match history, styled like your Dashboard. A bar at the top leads back to yours.
 

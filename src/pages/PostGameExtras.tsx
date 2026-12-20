@@ -1,4 +1,4 @@
-import { ChampIcon, Section } from '../components/ui';
+import { ChampIcon, champName, Section, useChamps } from '../components/ui';
 import { num } from '../lib/format';
 
 /** Both teams side by side: totals, objectives, bans. */
@@ -27,7 +27,40 @@ export function TeamCompare({ g }: { g: any }) {
           );
         })}
       </div>
-      {g.bans?.length > 0 && <div className="flex items-center gap-3 border-t hair px-4 py-2"><span className="kicker">Bans</span><span className="flex flex-wrap gap-1.5">{g.bans.filter((id: number) => id > 0).map((id: number, i: number) => <ChampIcon key={i} id={id} size={24} dim />)}</span></div>}
+      {(g.banTeams?.blue?.length > 0 || g.banTeams?.red?.length > 0) && (
+        <div className="border-t hair px-4 py-2.5">
+          <div className="grid grid-cols-2 gap-4">
+            <BanRow team="blue" list={g.banTeams.blue} />
+            <BanRow team="red" list={g.banTeams.red} />
+          </div>
+          {!g.banTeams.byKnown && <p className="mt-1.5 text-meta text-dim">Who banned which champion is known for games played with OG Overload open, from this version on.</p>}
+        </div>
+      )}
     </Section>
+  );
+}
+
+/** One team's bans. With a known banner, their champion sits on the ban's corner and their name is in the hint. */
+function BanRow({ team, list }: { team: 'blue' | 'red'; list: { champion: number; by: { name?: string; champion?: string } | null }[] }) {
+  const champs = useChamps();
+  const blue = team === 'blue';
+  return (
+    <div className={blue ? '' : 'text-right'}>
+      <div className={`kicker mb-1.5 ${blue ? 'text-side-blue' : 'text-side-red'}`}>{blue ? 'Blue bans' : 'Red bans'}</div>
+      <div className={`flex flex-wrap gap-2.5 ${blue ? '' : 'justify-end'}`}>
+        {list.map((b, i) => {
+          const banned = b.champion ? champs.byId(b.champion)?.name : null;
+          const who = b.by ? `${b.by.name || '?'} (${champName(champs, b.by.champion)})` : null;
+          const hint = banned ? (who ? `${banned}, banned by ${who}` : `${banned}`) : who ? `No ban from ${who}` : 'No ban';
+          return (
+            <span key={i} className="relative inline-block" title={hint}>
+              {b.champion ? <ChampIcon id={b.champion} size={30} title={hint} /> : <span className="grid h-[30px] w-[30px] place-items-center rounded-[4px] border border-dashed border-line text-micro text-dim">–</span>}
+              {b.champion > 0 && <span className="pointer-events-none absolute inset-0 rounded-[4px] ring-1 ring-loss/70" style={{ background: 'linear-gradient(135deg, transparent 47%, oklch(0.62 0.19 22 / 0.85) 48%, oklch(0.62 0.19 22 / 0.85) 52%, transparent 53%)' }} />}
+              {b.by?.champion && <span className={`absolute -bottom-1.5 ${blue ? '-right-1.5' : '-left-1.5'} rounded-full ring-2 ring-ink-raised`}><ChampIcon k={b.by.champion} size={16} title={hint} /></span>}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }

@@ -48,6 +48,9 @@ pub struct Store {
     lp_file: PathBuf,
     settings: Mutex<Map<String, Value>>,
     lp: Mutex<HashMap<String, Vec<Value>>>,
+    /// Who banned what, from champ select, for the games played with the app open (newest last).
+    bans_file: PathBuf,
+    bans: Mutex<Vec<Value>>,
 }
 
 impl Store {
@@ -62,7 +65,9 @@ impl Store {
             }
         }
         let lp = read_json(&lp_file).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
-        Self { file, lp_file, settings: Mutex::new(settings), lp: Mutex::new(lp) }
+        let bans_file = dir.join("ban-records.json");
+        let bans = read_json(&bans_file).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+        Self { file, lp_file, settings: Mutex::new(settings), lp: Mutex::new(lp), bans_file, bans: Mutex::new(bans) }
     }
 
     pub fn all(&self) -> Value {
@@ -125,6 +130,23 @@ impl Store {
         Some(json!({ "point": point, "previous": last }))
     }
 
+    /// Keeps the last 200 champ selects; the same draft twice (the phase can come back) is stored once.
+    pub fn add_ban_record(&self, mut record: Value) {
+        let mut list = self.bans.lock().unwrap();
+        if list.last().is_some_and(|l| l["picks"] == record["picks"] && l["bans"] == record["bans"]) {
+            return;
+        }
+        record["t"] = json!(now_ms());
+        list.push(record);
+        if list.len() > 200 {
+            let cut = list.len() - 200;
+            list.drain(0..cut);
+        }
+        let _ = write_atomic(&self.bans_file, &serde_json::to_string(&*list).unwrap_or_default());
+    }
+    pub fn ban_records(&self) -> Vec<Value> {
+        self.bans.lock().unwrap().clone()
+    }
     pub fn lp_samples(&self, riot_id: &str) -> Value {
         json!(self.lp.lock().unwrap().get(&format!("{riot_id}|RANKED_SOLO_5x5")).cloned().unwrap_or_default())
     }

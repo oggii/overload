@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 pub type Lane = &'static str;
 pub const LANES: [Lane; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -391,6 +391,62 @@ pub fn bans_by_team(lists: &Value, actions: &[&Value], my_cells: &HashSet<i64>) 
     (mine, theirs)
 }
 
+/// What champ select showed about the bans, kept for the game that follows: the ten champions picked (keys, sorted)
+/// and for every completed ban its champion (0 = none), the side, and the champion the banning player went on to play.
+/// The match data only has each team's bans; who banned them is only ever seen here.
+/// None unless all ten seats have a champion and there were bans (blind pick and ARAM have none).
+pub fn ban_record(session: &Value, key_of: impl Fn(i64) -> Option<String>) -> Option<Value> {
+    let mut seats: Vec<(i64, i64, bool)> = Vec::new();
+    for (team, mine) in [("myTeam", true), ("theirTeam", false)] {
+        for p in session[team].as_array().into_iter().flatten() {
+            seats.push((p["cellId"].as_i64().unwrap_or(-1), p["championId"].as_i64().unwrap_or(0), mine));
+        }
+    }
+    if seats.len() != 10 || seats.iter().any(|s| s.1 <= 0) {
+        return None;
+    }
+    let mut picks: Vec<String> = seats.iter().map(|s| key_of(s.1)).collect::<Option<Vec<_>>>()?;
+    picks.sort();
+    let bans: Vec<Value> = session["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter(|a| a["type"] == "ban" && a["completed"] == true)
+        .filter_map(|a| {
+            let seat = seats.iter().find(|s| Some(s.0) == a["actorCellId"].as_i64())?;
+            Some(json!({ "champion": a["championId"].as_i64().unwrap_or(0).max(0), "ally": seat.2, "by": key_of(seat.1) }))
+        })
+        .collect();
+    if bans.is_empty() {
+        return None;
+    }
+    Some(json!({ "picks": picks, "bans": bans }))
+}
+
+/// Each team's bans in a finished game, and who banned each one when champ select was recorded for it.
+/// `bans` is the match's list: blue's five, then red's five (checked against the client's own match history).
+/// `players`: (champion key, team, puuid, name) of the ten players. A ban is matched to its player through the
+/// champion that player played; a missing ban (0) goes to that team's first open empty slot.
+pub fn attribute_bans(bans: &[i64], players: &[(String, i64, Value, Value)], record: Option<&Value>) -> Value {
+    let half = bans.len().div_ceil(2);
+    let slots = |list: &[i64]| list.iter().map(|c| json!({ "champion": (*c).max(0), "by": null })).collect::<Vec<Value>>();
+    let mut teams = [(100, slots(&bans[..half])), (200, slots(&bans[half..]))];
+    if let Some(r) = record {
+        for b in r["bans"].as_array().into_iter().flatten() {
+            let Some(p) = players.iter().find(|p| b["by"].as_str().is_some_and(|k| k.eq_ignore_ascii_case(&p.0))) else { continue };
+            let champ = b["champion"].as_i64().unwrap_or(0).max(0);
+            let Some((_, list)) = teams.iter_mut().find(|t| t.0 == p.1) else { continue };
+            if let Some(slot) = list.iter_mut().find(|s| s["champion"] == champ && s["by"].is_null()) {
+                slot["by"] = json!({ "puuid": p.2, "name": p.3, "champion": p.0 });
+            }
+        }
+    }
+    let [(_, blue), (_, red)] = teams;
+    json!({ "blue": blue, "red": red, "byKnown": record.is_some() })
+}
+
 /// Ban ideas for a champion I intend to play: opponents in my lane that beat it and actually get picked.
 /// `tier(key)` → (pick rate %, ban rate %) of that opponent in this lane.
 pub fn ban_suggestions(build: &Matchups, lane: &str, tier: impl Fn(&str) -> Option<(f64, f64)>, limit: usize) -> Vec<Ban> {
@@ -523,6 +579,52 @@ mod tests {
         let fresh = c("Ryze", &plain, &[], None, false);
         assert!(comfy.total > fresh.total);
         assert!(comfy.expected_wr < 0.62, "comfort must not explode the estimate");
+    }
+
+    #[test]
+    fn a_ban_record_names_the_champion_each_banning_player_went_on_to_play() {
+        let seat = |cell: i64, champ: i64| json!({ "cellId": cell, "championId": champ });
+        let ban = |cell: i64, champ: i64, done: bool| json!({ "type": "ban", "actorCellId": cell, "championId": champ, "completed": done });
+        let session = json!({
+            "myTeam": [seat(0, 240), seat(1, 19), seat(2, 13), seat(3, 145), seat(4, 22)],
+            "theirTeam": [seat(5, 58), seat(6, 102), seat(7, 134), seat(8, 523), seat(9, 99)],
+            "actions": [[ban(0, 51, true), ban(2, 84, true), ban(3, 0, true), ban(5, 35, true), ban(9, 82, false)], [{ "type": "pick", "actorCellId": 2, "championId": 13, "completed": true }]],
+        });
+        let key = |id: i64| Some(match id { 13 => "Ryze", 240 => "Kled", 145 => "Kaisa", 58 => "Renekton", _ => "Other" }.to_string());
+        let r = ban_record(&session, key).unwrap();
+        assert_eq!(r["picks"].as_array().unwrap().len(), 10);
+        assert_eq!(r["bans"], json!([
+            { "champion": 51, "ally": true, "by": "Kled" }, { "champion": 84, "ally": true, "by": "Ryze" },
+            { "champion": 0, "ally": true, "by": "Kaisa" }, { "champion": 35, "ally": false, "by": "Renekton" },
+        ]));
+        // a seat without a champion: no record
+        let mut open = session.clone();
+        open["theirTeam"][4]["championId"] = json!(0);
+        assert!(ban_record(&open, key).is_none());
+    }
+
+    #[test]
+    fn bans_of_a_finished_game_split_by_team_and_name_who_banned_when_recorded() {
+        // the Ryze vs Syndra game of 20.12.2026: blue banned 35 29 238 53 82, red 51 141 84 (none) 10
+        let bans = [35, 29, 238, 53, 82, 51, 141, 84, 0, 10];
+        let pl = |k: &str, team: i64| (k.to_string(), team, json!(format!("p-{k}")), json!(format!("{k} player")));
+        let players = [pl("Renekton", 100), pl("Shyvana", 100), pl("Syndra", 100), pl("Aphelios", 100), pl("Lux", 100), pl("Kled", 200), pl("Warwick", 200), pl("Ryze", 200), pl("Kaisa", 200), pl("Ashe", 200)];
+        let plain = attribute_bans(&bans, &players, None);
+        assert_eq!(plain["blue"].as_array().unwrap().iter().map(|b| b["champion"].as_i64().unwrap()).collect::<Vec<_>>(), [35, 29, 238, 53, 82]);
+        assert_eq!(plain["red"].as_array().unwrap().iter().map(|b| b["champion"].as_i64().unwrap()).collect::<Vec<_>>(), [51, 141, 84, 0, 10]);
+        assert_eq!(plain["byKnown"], false);
+        assert!(plain["red"][2]["by"].is_null());
+        let record = json!({ "bans": [
+            { "champion": 84, "ally": true, "by": "Ryze" }, { "champion": 0, "ally": true, "by": "Kaisa" },
+            { "champion": 35, "ally": false, "by": "renekton" }, { "champion": 77, "ally": false, "by": "Lux" },
+        ] });
+        let out = attribute_bans(&bans, &players, Some(&record));
+        assert_eq!(out["red"][2]["by"]["champion"], "Ryze");
+        assert_eq!(out["red"][3]["by"]["name"], "Kaisa player");
+        assert_eq!(out["blue"][0]["by"]["puuid"], "p-Renekton");
+        // a ban that is not in the match's list names nobody
+        assert!(out["blue"].as_array().unwrap().iter().all(|b| b["by"]["champion"] != "Lux"));
+        assert_eq!(attribute_bans(&[], &players, None)["blue"], json!([]));
     }
 
     #[test]

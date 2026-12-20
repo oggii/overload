@@ -355,6 +355,8 @@ export const DE: Record<string, string> = {
   "{0}% (normal)": "{0}% (normal)",
   "Viewing": "Profil von", "Back to my profile": "Zurück zu meinem Profil", "Back to their profile": "Zurück zum Profil", "this player": "dieser Spieler",
   "Open the profile of {0}": "Profil von {0} öffnen",
+  "Blue bans": "Banns Blau", "Red bans": "Banns Rot", "No ban": "Kein Bann", "No ban from {0}": "Kein Bann von {0}", "{0}, banned by {1}": "{0}, gebannt von {1}",
+  "Who banned which champion is known for games played with OG Overload open, from this version on.": "Wer welchen Champion gebannt hat, ist für Spiele bekannt, die ab dieser Version mit offenem OG Overload gespielt wurden.",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };
