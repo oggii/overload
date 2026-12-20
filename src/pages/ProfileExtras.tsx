@@ -53,7 +53,7 @@ export function ProfileOverview({ p, rows }: { p: any; rows: GameRow[] }) {
           : (
             <div className="flex flex-col gap-2">
               {pat.list.map((x) => (
-                <div key={x.label} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,1fr)_auto] items-center gap-3 text-label">
+                <div key={x.label} className="grid grid-cols-[minmax(0,240px)_minmax(120px,1fr)_auto] items-center gap-4 text-label">
                   <span className="truncate text-bone" title={x.label}>{x.label}</span>
                   <div className="relative h-2 rounded-full bg-ink-deep">
                     <span className="absolute inset-y-0 left-1/2 w-px bg-line" />
@@ -95,8 +95,8 @@ export function BasicStats({ p }: { p: any }) {
       <div className="px-4 pb-3 pt-4">
         <div className="mb-2 flex items-center justify-between"><span className="kicker">Most played roles</span><span className="kicker">Games · share · win</span></div>
         {!roles.length ? <Empty>No role data.</Empty> : (
-          <div className="flex items-center gap-5">
-            <svg viewBox="0 0 100 100" className="h-[112px] w-[112px] shrink-0 -rotate-90" role="img" aria-label={`Main role: ${laneLabel(roles[0].lane)}`}>
+          <div className="flex items-center gap-4">
+            <svg viewBox="0 0 100 100" className="h-[96px] w-[96px] shrink-0 -rotate-90" role="img" aria-label={`Main role: ${laneLabel(roles[0].lane)}`}>
               <circle cx="50" cy="50" r={R} fill="none" stroke="var(--color-ink-deep)" strokeWidth="12" />
               {roles.map((r) => {
                 const len = (r.games / total) * C, off = run;
@@ -110,13 +110,13 @@ export function BasicStats({ p }: { p: any }) {
             </svg>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               {roles.map((r) => (
-                <div key={r.lane} className="grid grid-cols-[10px_20px_minmax(0,1fr)_auto_auto_auto] items-center gap-2 text-[13px]">
+                <div key={r.lane} className="grid grid-cols-[10px_18px_minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 text-[13px]">
                   <span className="h-2.5 w-2.5 rounded-[2px]" style={{ background: LANE_COLOR[r.lane] || 'var(--color-ash)' }} />
-                  <LaneIcon lane={r.lane} size={18} />
+                  <LaneIcon lane={r.lane} size={16} />
                   <span className="truncate font-semibold">{laneLabel(r.lane)}</span>
-                  <span className="num w-8 text-right">{r.games}</span>
-                  <span className="num w-10 text-right text-ash">{Math.round((r.games / total) * 100)}%</span>
-                  <span className={`num w-10 text-right font-semibold ${r.winrate >= 50 ? 'text-win' : 'text-loss'}`}>{Math.round(r.winrate)}%</span>
+                  <span className="num w-7 text-right">{r.games}</span>
+                  <span className="num w-9 text-right text-ash">{Math.round((r.games / total) * 100)}%</span>
+                  <span className={`num w-9 text-right font-semibold ${r.winrate >= 50 ? 'text-win' : 'text-loss'}`}>{Math.round(r.winrate)}%</span>
                 </div>
               ))}
             </div>
