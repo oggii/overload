@@ -590,13 +590,27 @@ mod tests {
             "theirTeam": [seat(5, 58), seat(6, 102), seat(7, 134), seat(8, 523), seat(9, 99)],
             "actions": [[ban(0, 51, true), ban(2, 84, true), ban(3, 0, true), ban(5, 35, true), ban(9, 82, false)], [{ "type": "pick", "actorCellId": 2, "championId": 13, "completed": true }]],
         });
-        let key = |id: i64| Some(match id { 13 => "Ryze", 240 => "Kled", 145 => "Kaisa", 58 => "Renekton", _ => "Other" }.to_string());
+        let key = |id: i64| {
+            Some(
+                match id {
+                    13 => "Ryze",
+                    240 => "Kled",
+                    145 => "Kaisa",
+                    58 => "Renekton",
+                    _ => "Other",
+                }
+                .to_string(),
+            )
+        };
         let r = ban_record(&session, key).unwrap();
         assert_eq!(r["picks"].as_array().unwrap().len(), 10);
-        assert_eq!(r["bans"], json!([
-            { "champion": 51, "ally": true, "by": "Kled" }, { "champion": 84, "ally": true, "by": "Ryze" },
-            { "champion": 0, "ally": true, "by": "Kaisa" }, { "champion": 35, "ally": false, "by": "Renekton" },
-        ]));
+        assert_eq!(
+            r["bans"],
+            json!([
+                { "champion": 51, "ally": true, "by": "Kled" }, { "champion": 84, "ally": true, "by": "Ryze" },
+                { "champion": 0, "ally": true, "by": "Kaisa" }, { "champion": 35, "ally": false, "by": "Renekton" },
+            ])
+        );
         // a seat without a champion: no record
         let mut open = session.clone();
         open["theirTeam"][4]["championId"] = json!(0);
@@ -608,7 +622,18 @@ mod tests {
         // the Ryze vs Syndra game of 20.12.2026: blue banned 35 29 238 53 82, red 51 141 84 (none) 10
         let bans = [35, 29, 238, 53, 82, 51, 141, 84, 0, 10];
         let pl = |k: &str, team: i64| (k.to_string(), team, json!(format!("p-{k}")), json!(format!("{k} player")));
-        let players = [pl("Renekton", 100), pl("Shyvana", 100), pl("Syndra", 100), pl("Aphelios", 100), pl("Lux", 100), pl("Kled", 200), pl("Warwick", 200), pl("Ryze", 200), pl("Kaisa", 200), pl("Ashe", 200)];
+        let players = [
+            pl("Renekton", 100),
+            pl("Shyvana", 100),
+            pl("Syndra", 100),
+            pl("Aphelios", 100),
+            pl("Lux", 100),
+            pl("Kled", 200),
+            pl("Warwick", 200),
+            pl("Ryze", 200),
+            pl("Kaisa", 200),
+            pl("Ashe", 200),
+        ];
         let plain = attribute_bans(&bans, &players, None);
         assert_eq!(plain["blue"].as_array().unwrap().iter().map(|b| b["champion"].as_i64().unwrap()).collect::<Vec<_>>(), [35, 29, 238, 53, 82]);
         assert_eq!(plain["red"].as_array().unwrap().iter().map(|b| b["champion"].as_i64().unwrap()).collect::<Vec<_>>(), [51, 141, 84, 0, 10]);

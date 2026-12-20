@@ -583,7 +583,8 @@ impl Services {
             })
             .collect();
         // who banned what: known when this game's champ select was recorded (same ten champions)
-        let players: Vec<(String, i64, Value, Value)> = ps.iter().map(|p| (s(&p["champion"]).to_string(), p["team"].as_i64().unwrap_or(0), p["puuid"].clone(), p["name"].clone())).collect();
+        let players: Vec<(String, i64, Value, Value)> =
+            ps.iter().map(|p| (s(&p["champion"]).to_string(), p["team"].as_i64().unwrap_or(0), p["puuid"].clone(), p["name"].clone())).collect();
         let sorted = |mut v: Vec<String>| {
             v.sort();
             v
