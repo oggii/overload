@@ -1,7 +1,7 @@
 // Player tags: short labels with the numbers behind them. For a profile (this season and its recent games), for one
 // player in one game, and the personal patterns (when this player wins more or less than usual).
 // Thresholds are our own estimates, not DPM's.
-import { kda, ladderPoints, num, rankLabel, signed } from './format';
+import { kda, ladderPoints, num, signed } from './format';
 
 export type Tone = 'good' | 'bad' | 'info';
 export interface Tag { label: string; tone: Tone; hint: string }
@@ -30,8 +30,6 @@ export function profileTags(p: any, rows: GameRow[], name: (k: string) => string
       if (c.gamesPlayed >= 30 && season && c.gamesPlayed / season >= 0.15) out.push({ label: `${name(c.championName)} lover`, tone: 'good', hint: `${c.gamesPlayed} games with ${name(c.championName)} this season, ${Math.round(c.winrate)}% won.` });
     }
   }
-  const peak = p?.rankHistory?.peakElo;
-  if (peak?.tier) out.push({ label: `Peak ${rankLabel(peak.tier, peak.rank)}`, tone: 'info', hint: `Highest rank this season: ${rankLabel(peak.tier, peak.rank)} ${peak.leaguePoints} LP.` });
   // the climb over the last two weeks of the rank history
   const hist: any[] = p?.rankHistory?.histogram || [];
   if (hist.length >= 2) {
