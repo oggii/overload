@@ -23,6 +23,8 @@ await send('Runtime.enable');
 if (opt('--mock') != null) { await ev(`window.overload.call('mock:step', { step: ${+opt('--mock')} })`); await sleep(600); }
 if (opt('--nav')) { const r = await ev(`(() => { const b = [...document.querySelectorAll('aside nav button')].find((b) => b.innerText.trim().startsWith(${JSON.stringify(opt('--nav'))})); if (!b) return 'nav not found'; b.click(); return 'ok'; })()`); if (r !== 'ok') console.log(r); }
 if (opt('--eval')) console.log('eval:', JSON.stringify(await ev(opt('--eval')))?.slice(0, 1500));
+// --hover <expression giving [x, y]>: a real mouse move there (hover states, hints)
+if (opt('--hover')) { const xy = await ev(opt('--hover')); if (Array.isArray(xy)) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: xy[0], y: xy[1] }); console.log('hover:', xy.join(',')); } else console.log('hover: no point', xy); }
 await sleep(+(opt('--wait') || 2500));
 const info = await ev(`JSON.stringify({ w: innerWidth, h: innerHeight, scrollH: document.querySelector('main')?.scrollHeight, text: document.querySelector('main')?.innerText.replace(/\\s+/g, ' ').slice(0, ${+(opt('--text') || 600)}) })`);
 console.log(info);
