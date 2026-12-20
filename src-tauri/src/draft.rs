@@ -371,7 +371,7 @@ pub struct Ban {
 /// A ban belongs to my team when the action says `isAllyAction`, or else when its seat is one of my team's cells.
 pub fn bans_by_team(lists: &Value, actions: &[&Value], my_cells: &HashSet<i64>) -> (Vec<i64>, Vec<i64>) {
     let (mut mine, mut theirs) = (Vec::new(), Vec::new());
-    let mut add = |list: &mut Vec<i64>, id: i64| {
+    let add = |list: &mut Vec<i64>, id: i64| {
         if id != 0 && !list.contains(&id) {
             list.push(id);
         }
