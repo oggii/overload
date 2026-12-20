@@ -77,6 +77,16 @@ in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn ov
 - [ ] In a real game: sits on the game window in Borderless and Windowed mode, hides on Alt+Tab, keyboard stays with the game
 - Exclusive fullscreen cannot show it (Windows hides every other window there).
 
+## 0.10.0: settings tabs, Live layout, German, changelog
+
+- [x] Settings in six tabs, two columns each; the open tab is remembered
+- [x] Live: build path and matchup notes under the lanes, both columns filled at 2560 px (screenshot)
+- [x] German: `tools/i18n-extract.mjs` lists no text in `src/` without an entry; `tools/i18n-walk.mjs` walked every mock step and page, what stayed English is game data (champion, item, rune, skin and player names, rune tooltips) and the mock step names
+- [x] "What is new" appears once after an update, in the app's language; Settings > About and updates lists every release
+- [x] `tools/release.sh` takes the notes from CHANGELOG.md and CHANGELOG.de.md
+- [ ] German spoken alerts: needs a German voice installed in Windows, otherwise the default voice reads the German text
+- Game names stay English in German mode (items, runes, spells): the data is loaded in English.
+
 ## Not tested yet: needs the home PC with League
 
 - [ ] Real League client: lockfile discovery, event socket, champ-select session shape

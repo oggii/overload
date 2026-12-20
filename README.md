@@ -86,3 +86,12 @@ Captures, probes and bundles stay local (`.gitignore`).
 ## Not endorsed
 
 Not endorsed by Riot Games or DPM. For private use on your own accounts.
+
+## Languages and changelog
+
+English and German (Settings > General > Language). The interface is written in English; German is laid over it where
+text reaches the screen (`src/lib/i18n.ts`, dictionary `src/lib/de.ts`). `node tools/i18n-extract.mjs` lists text
+without a German entry, `tools/i18n-walk.mjs` checks the running mock app.
+
+`CHANGELOG.md` and `CHANGELOG.de.md` are shown in the app after an update and are the release notes: write the entry
+for the new version in both before running `tools/release.sh`.

@@ -341,6 +341,12 @@ export const DE: Record<string, string> = {
   "skins are not in the store right now, so their price is estimated from their rarity.": "Skins sind zurzeit nicht im Shop, ihr Preis ist deshalb aus der Seltenheit geschätzt.",
   "skins, worth about": "Skins, im Wert von etwa", "Built": "Gebaut", "Comp": "Aufstellung", "games": "Spiele", "won": "gewonnen", "played": "gespielt", "banned": "gebannt",
   "Grandmaster {0} LP": "Grossmeister {0} LP", "Master {0} LP": "Meister {0} LP", "Iron": "Eisen",
+  "kills": "Kills", "reading enemy items": "liest die Items der Gegner", "build:": "Build:", "build": "Build", "first:": "zuerst:", "{0} gold": "{0} Gold", "gold": "Gold",
+  "{0}% of {1}": "{0}% der {1}", "level {0}": "Level {0}", "ahead of average": "über dem Durchschnitt", "behind average": "unter dem Durchschnitt", "level with average": "im Durchschnitt",
+  "ahead of lane opponent": "vor dem Lane-Gegner", "behind lane opponent": "hinter dem Lane-Gegner", "level with lane opponent": "gleichauf mit dem Lane-Gegner",
+  "locked": "gewählt", "guessed": "geschätzt", "you": "du", "hover": "Vorauswahl", "hovering": "vorgewählt", "expected": "erwartet", "any": "alle", "hidden": "verborgen", "scored": "bewertet",
+  "{0} hidden": "{0} verborgen", "{0} scored": "{0} bewertet", "games,": "Spiele,", "{0} games, {1}%": "{0} Spiele, {1}%", "picks": "Picks", "{0} vs {1} picks": "{0} gegen {1} Picks",
+  "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };
 // Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
 for (const [en, de] of [['Iron', 'Eisen'], ['Silver', 'Silber'], ['Platinum', 'Platin'], ['Emerald', 'Smaragd'], ['Diamond', 'Diamant']]) {
