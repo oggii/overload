@@ -2,6 +2,11 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.0 (2026-12-20)
+- Dashboard (deins und das anderer Spieler): «Auf einen Blick» mit Tags wie Snowballs, Good CSer oder Loses when behind. Fahr über einen Tag, um die Zahlen dahinter zu sehen. Persönliche Muster zeigen, wann ein Spieler öfter oder seltener gewinnt als sonst. «Basiswerte» mit KDA, Spielen und Siegquote der Saison und den Rollen als Ring.
+- Nach dem Spiel: «Spieler-Übersicht». Wähle einen der zehn Spieler und sieh seine Tags für dieses Spiel und sechs Zahlen mit seinem Platz in der Lobby.
+- Map-Training (Einstellungen, Alarme): ein Ruf in zufälligen Abständen, auf die Minimap zu schauen, mit Lautstärke, Häufigkeit, eigener Tondatei und einem Rahmen, der im Spiel um die Minimap aufleuchtet. Pausiert, solange du tot bist.
+
 ## 0.11.1 (2026-12-20)
 - Nach dem Spiel: Banns nach Team getrennt, und für Spiele mit offenem OG Overload, welcher Spieler welchen Champion gebannt hat.
 

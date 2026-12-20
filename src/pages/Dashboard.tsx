@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
+import { BasicStats, ProfileOverview } from './ProfileExtras';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, pointsToRank, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo } from '../lib/format';
 
 export interface MatchRow {
@@ -26,6 +27,23 @@ export default function Dashboard() {
   const p = profile.data;
   const matches: MatchRow[] = useMemo(() => (p ? [...p.matches, ...more] : []), [p, more]);
   const session = useMemo(() => currentSession(matches.filter((m) => !m.remake)), [matches]);
+  // the tags and patterns read up to 60 games: pages 2 to 4 load quietly behind the first
+  const [extra, setExtra] = useState<MatchRow[]>([]);
+  const first = p?.matches?.[0]?.id;
+  useEffect(() => {
+    setExtra([]);
+    if (!p) return;
+    let stop = false;
+    (async () => {
+      const got: MatchRow[] = [];
+      for (let pg = 2; pg <= 4 && !stop; pg++) {
+        try { const r = await call<{ matches: MatchRow[] }>('matches', { riotId, page: pg }); got.push(...r.matches); if (r.matches.length < 10) break; } catch { break; }
+      }
+      if (!stop) setExtra(got);
+    })();
+    return () => { stop = true; };
+  }, [riotId, first]);
+  const analysed = useMemo(() => { const seen = new Set<string>(); return [...matches, ...extra].filter((m) => !seen.has(m.id) && !!seen.add(m.id)); }, [matches, extra]);
 
   async function refresh() {
     setBusy(true);
@@ -90,6 +108,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
+          <ProfileOverview p={p} rows={analysed} />
           <Section title="LP over time" note="Climb" right={<span className="text-meta text-dim">daily points from DPM, exact points from your client</span>}>
             <ClimbGraph history={p.rankHistory?.histogram || []} samples={p.lpSamples || []} />
           </Section>
@@ -104,6 +123,7 @@ export default function Dashboard() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
+          <BasicStats p={p} />
           <Section title="Champions" note="This season, ranked">
             {p.champions?.length ? (
               <table className="grid-table">
@@ -121,16 +141,6 @@ export default function Dashboard() {
                 </tbody>
               </table>
             ) : <Empty>No champion stats yet.</Empty>}
-          </Section>
-          <Section title="Roles" note="Where you play">
-            <div className="flex flex-col gap-2 p-4">
-              {(p.roles || []).length === 0 && <span className="text-ash">No role data.</span>}
-              {(p.roles || []).map((r: any) => { const total = p.roles.reduce((s: number, x: any) => s + x.games, 0) || 1; return (
-                <div key={r.lane} className="flex items-center gap-3 text-[13px]"><span className="w-8"><LaneIcon lane={r.lane} size={20} /></span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-deep"><div className="h-full bg-rune-mid" style={{ width: `${(r.games / total) * 100}%` }} /></div>
-                  <span className="num w-16 text-right text-ash">{r.games} games</span><span className={`num w-10 text-right font-semibold ${r.winrate >= 50 ? 'text-win' : 'text-loss'}`}>{r.winrate.toFixed(0)}%</span></div>
-              ); })}
-            </div>
           </Section>
           <Section title="Played with" note="Duos and regulars">
             {(p.playedWith || []).length ? (

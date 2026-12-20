@@ -8,6 +8,7 @@ import Draft from './pages/Draft';
 import Live from './pages/Live';
 import Scout from './pages/Scout';
 import { AlertBar } from './lib/alerts';
+import { MapCaller } from './lib/mapcall';
 import { UpdatePrompt } from './lib/update';
 import ogMark from './assets/og-mark.png';
 import { WhatsNew } from './lib/changelog';
@@ -146,6 +147,7 @@ export default function App() {
           </header>
           <div className="relative min-h-0 flex-1">
           <AlertBar />
+          <MapCaller />
           <main className="absolute inset-0 overflow-y-auto overflow-x-hidden">
             <PageBoundary key={page + JSON.stringify(params) + status.activeRiotId}><Page /></PageBoundary>
           </main>

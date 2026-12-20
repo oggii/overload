@@ -1,0 +1,55 @@
+// "Map" training: a call at irregular times during a game, so looking at the minimap becomes a habit.
+// It plays from the app's own window, like the objective alerts. With each call the in-game overlay can flash a frame
+// around the minimap (a bordered box fading in and out: no blur, no running animation). Paused while you are dead.
+import { useEffect, useRef } from 'react';
+import { call, useApp, useEvent } from './api';
+import { speak } from './alerts';
+
+export interface MapCall { enabled: boolean; volume: number; every: 'often' | 'normal' | 'rare'; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean }
+export const MAP_DEFAULTS: MapCall = { enabled: false, volume: 0.7, every: 'normal', sound: 'voice', flash: true };
+/** Seconds between two calls: a random time in this range, so the call cannot be predicted. */
+export const MAP_EVERY: Record<MapCall['every'], [number, number]> = { often: [10, 20], normal: [20, 40], rare: [40, 70] };
+export const mapSettings = (s: any): MapCall => ({ ...MAP_DEFAULTS, ...(s?.mapCall || {}) });
+
+let ctx: AudioContext | null = null;
+/** A short bright tone, unlike the objective chimes. */
+function tone(volume: number) {
+  try {
+    ctx ??= new AudioContext();
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1046, t); o.frequency.exponentialRampToValueAtTime(1568, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.02, volume * 0.5), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.35);
+  } catch { /* no audio */ }
+}
+
+export function playMapCall(m: MapCall) {
+  if (m.sound === 'file' && m.file) { const a = new Audio(m.file); a.volume = Math.min(1, m.volume); a.play().catch(() => tone(m.volume)); return; }
+  if (m.sound === 'tone') return tone(m.volume);
+  speak('Map!', m.volume);
+}
+
+/** Mounted once in the app's window: runs the calls while a game is on. */
+export function MapCaller() {
+  const { settings } = useApp();
+  const cfg = useRef(mapSettings(settings));
+  cfg.current = mapSettings(settings);
+  const state = useRef({ playing: false, alive: false, next: 0 });
+  useEvent('live', (d) => { state.current.playing = !!d && d.time >= 90; state.current.alive = !!d && !d.me?.dead; });
+  useEffect(() => {
+    const i = setInterval(() => {
+      const m = cfg.current, st = state.current;
+      if (!m.enabled || !st.playing) { st.next = 0; return; }
+      const [lo, hi] = MAP_EVERY[m.every] || MAP_EVERY.normal;
+      const later = () => Date.now() + (lo + Math.random() * (hi - lo)) * 1000;
+      if (!st.next) { st.next = later(); return; }
+      if (Date.now() < st.next) return;
+      st.next = later();
+      if (!st.alive) return; // dead: this call is skipped
+      playMapCall(m);
+      if (m.flash) call('overlay:flash', { id: 'map' }).catch(() => {});
+    }, 500);
+    return () => clearInterval(i);
+  }, []);
+  return null;
+}

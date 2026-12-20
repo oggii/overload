@@ -212,7 +212,7 @@ impl App {
         let event = json!({ "name": name, "payload": payload });
         let _ = self.handle.emit_to(MAIN, EVENT, event.clone());
         // the overlay window follows the game and its own settings, nothing else
-        if matches!(name, "live" | "overlay") {
+        if matches!(name, "live" | "overlay" | "overlayFlash") {
             let _ = self.handle.emit_to(crate::overlay::LABEL, EVENT, event);
         }
     }
@@ -714,6 +714,11 @@ impl App {
                 let state = self.overlay_state();
                 self.send("overlay", state.clone());
                 state
+            }
+            "overlay:flash" => {
+                // light up an overlay widget once (the minimap frame with a Map call)
+                self.send("overlayFlash", json!({ "id": a["id"], "at": crate::util::now_ms() }));
+                json!({ "ok": true })
             }
             "overlay:move" => {
                 self.overlay.moving.store(a["on"] == true, std::sync::atomic::Ordering::Relaxed);

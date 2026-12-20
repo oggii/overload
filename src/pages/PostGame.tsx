@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RuneIcon, Section, SpellIcon, Spinner, Stat, useChamps, Wr, PlayerLink, ViewingBar } from '../components/ui';
 import { TeamCompare } from './PostGameExtras';
+import { GameOverview } from './ProfileExtras';
 import { clock, kda, LANE_LABEL, LANES, num, pct, queueName, rankLabel, scoreTone, signed, timeAgo } from '../lib/format';
 
 const PART_LABEL: Record<string, string> = { global: 'Fighting and farming', lane: 'Lane phase', objectives: 'Objectives', team: 'Team play', gameState: 'Result', top: 'Top lane role', jungle: 'Jungle role', middle: 'Mid lane role', bottom: 'Bot lane role', utility: 'Support role' };
@@ -66,6 +67,7 @@ export default function PostGame() {
           <Section title="Scoreboard" note="MVP: best score of the winners. ACE: best of the losers">
             {g.teams.map((t: any) => <TeamTable viewing={viewing} key={t.id} team={t} duration={g.duration} />)}
           </Section>
+          <GameOverview key={g.id} g={g} />
           {me?.itemActions?.length > 0 && <Section title="Your item path" note="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
         </div>
         <div className="flex min-w-0 flex-col gap-4">

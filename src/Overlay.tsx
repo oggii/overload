@@ -7,7 +7,8 @@ import { buyPlanArgs, buyTarget, nextSkill } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 
-const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 } };
+// the minimap frame starts over the default minimap (bottom right) of a 16:9 screen
+const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
 
 /** A widget at a place given as a share of the game window. In move mode it shows a frame and follows the pointer. */
@@ -35,6 +36,15 @@ function Widget({ id, pos, moving, scale, label, children }: { id: string; pos: 
       {children}
     </div>
   );
+}
+
+/** A frame around the minimap that lights up with a Map call: a plain border fading in and out, nothing running in between. */
+function MapFrame({ flashAt, sample }: { flashAt: number; sample: boolean }) {
+  const [, tick] = useState(0);
+  const lit = sample || Date.now() - flashAt < 900;
+  useEffect(() => { if (!flashAt) return; const t = setTimeout(() => tick((n) => n + 1), 950); return () => clearTimeout(t); }, [flashAt]);
+  const side = Math.round(innerHeight * 0.2);
+  return <div style={{ width: side, height: side, opacity: lit ? 1 : 0, transition: lit ? 'opacity 120ms ease-out' : 'opacity 600ms ease-in', border: '3px solid oklch(0.78 0.14 225)', borderRadius: 6 }} />;
 }
 
 const CARD = 'rise flex items-center gap-3 rounded-[8px] border-2 border-rune bg-ink-raised px-4 py-2 shadow-lg';
@@ -93,7 +103,10 @@ export default function Overlay() {
   }, []);
   useEvent('overlay', (p) => { setSettings(p.settings); setMoving(p.moving); setPreviewUntil(p.previewUntil || 0); });
   useEvent('live', setLive);
+  const [flashAt, setFlashAt] = useState(0);
+  useEvent('overlayFlash', (p) => { if (p?.id === 'map') setFlashAt(Date.now()); });
   const o = settings?.overlay || {};
+  const mapOn = o.map !== false && (settings?.mapCall?.flash ?? true);
   const a = alertSettings(settings);
   const { visible, nowGame } = useAlertFeed(a, true);
   const sample: Shown[] = [{ key: 'sample', text: 'Ocean dragon spawns in one minute', stage: 'soon', kind: 'dragon', tone: 'ocean', at: nowGame + 42, until: Infinity }];
@@ -120,6 +133,7 @@ export default function Overlay() {
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
         {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
+        {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={scale('map')} label="Minimap frame"><MapFrame flashAt={flashAt} sample={samples} /></Widget>}
         {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>

@@ -4,6 +4,7 @@ import { Section } from '../components/ui';
 import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
+import { MAP_EVERY, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
 /** The on/off switch alone, for rows that hold more than one control. */
@@ -19,6 +20,7 @@ const WIDGETS = [
   ['alerts', 'Alert banners', 'Dragon, Baron and the rest, the same as in this window. Which objectives and their colours: Alerts tab.'],
   ['buy', 'Buy now', 'What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes.'],
   ['skill', 'Skill point', 'Which ability to level, while a point is open.'],
+  ['map', 'Minimap frame', 'Lights up around the minimap with each Map call (Alerts tab, Map training). Place it over your minimap and match its size.'],
 ] as const;
 
 // Text size of the app window. 100% is the size the app was designed at.
@@ -192,6 +194,7 @@ export default function SettingsPage() {
             </Section>
           </Col>
           <Col>
+            <MapTraining />
             <Section title="Banner colours" note="One colour per objective, in this window and in the game" right={<button className="btn !h-7" onClick={() => setAlerts({ colors: {} })}>Reset colours</button>}>
               <div className="grid grid-cols-1 gap-x-6 px-4 py-2 sm:grid-cols-2">
                 {ALERT_COLORS.map(([k, label]) => (
@@ -243,5 +246,42 @@ export default function SettingsPage() {
         </Cols>
       )}
     </div>
+  );
+}
+
+/** The Map call: a reminder at random moments to look at the minimap, with a frame lighting up around it in the game. */
+function MapTraining() {
+  const { settings, toast } = useApp();
+  const mc = mapSettings(settings);
+  const set = (patch: Partial<MapCall>) => call('settings:set', { mapCall: { ...mc, ...patch } }).catch((e: any) => toast('error', e.message));
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 1_000_000) { toast('error', 'That file is over 1 MB. Pick a short clip.'); return; }
+    const r = new FileReader();
+    r.onload = () => set({ file: String(r.result), fileName: f.name, sound: 'file' });
+    r.readAsDataURL(f);
+  };
+  return (
+    <Section title="Map training" note="A call to look at the minimap at random moments, so it becomes a habit">
+      <Toggle label="Map calls" hint="In every game from 1:30 on. Paused while you are dead." value={mc.enabled} onChange={(v) => set({ enabled: v })} />
+      <Line label="How often" hint="A random time in this range, so you cannot see it coming.">
+        <select className="input" value={mc.every} onChange={(e) => set({ every: e.target.value as MapCall['every'] })} aria-label="How often">
+          {(['often', 'normal', 'rare'] as const).map((k) => <option key={k} value={k}>{`Every ${MAP_EVERY[k][0]} to ${MAP_EVERY[k][1]} seconds`}</option>)}
+        </select>
+      </Line>
+      <Line label="Sound" hint="A spoken Map, a short tone, or a sound file of your own (up to 1 MB).">
+        <select className="input" value={mc.sound} onChange={(e) => set({ sound: e.target.value as MapCall['sound'] })} aria-label="Sound">
+          <option value="voice">Spoken: Map</option><option value="tone">Short tone</option><option value="file" disabled={!mc.file}>My sound file</option>
+        </select>
+        <label className="btn !h-7 max-w-[180px] cursor-pointer truncate" title={mc.fileName || ''}>{mc.fileName ? mc.fileName : 'Choose a file'}<input type="file" accept="audio/*" className="hidden" onChange={pick} /></label>
+      </Line>
+      <Line label="Volume">
+        <input type="range" min={0.1} max={1} step={0.1} value={mc.volume} onChange={(e) => set({ volume: +e.target.value })} aria-label="Map call volume" />
+        <button className="btn !h-7" onClick={() => { playMapCall(mc); if (mc.flash) call('overlay:flash', { id: 'map' }).catch(() => {}); }}>Test</button>
+      </Line>
+      <Toggle label="Minimap frame" hint="With each call a frame lights up around the minimap in the game. It needs the in-game overlay; place it with Move widgets." value={mc.flash} onChange={(v) => set({ flash: v })} />
+    </Section>
   );
 }
