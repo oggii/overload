@@ -286,7 +286,6 @@ function MapTraining() {
       <Toggle label="Minimap frame" hint="With each call a frame lights up around the minimap in the game. It needs the in-game overlay; place it with Move widgets." value={mc.flash} onChange={(v) => set({ flash: v })} />
       <div className={mc.flash ? '' : 'pointer-events-none opacity-40'} aria-disabled={!mc.flash}>
         <Line label="Frame colour" hint="A change shows the frame in the game for a few seconds.">
-          <span className="inline-block h-4 w-4 rounded-[3px]" style={{ background: mc.color }} />
           <input type="color" value={mc.color} onChange={(e) => look({ color: e.target.value })} aria-label="Frame colour" className="h-7 w-10 cursor-pointer rounded-[4px] border border-line bg-transparent p-0" />
           <button className="btn !h-7" onClick={() => look({ color: MAP_FRAME_COLOR })}>Reset</button>
         </Line>
