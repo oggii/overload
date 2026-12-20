@@ -28,6 +28,8 @@ pub fn defaults() -> Value {
         // sound and banner before an objective spawns ("lead" seconds ahead) and when it is there
         "alerts": { "enabled": true, "sound": true, "voice": true, "volume": 0.6, "lead": 60,
             "kinds": { "dragon": true, "grubs": true, "herald": true, "baron": true, "scuttle": true, "buff": true, "inhib": true } },
+        // in-game overlay: a click-through window over the game; widget places are shares of the game window
+        "overlay": { "enabled": true, "alerts": true, "scale": 1.0, "widgets": { "alerts": { "x": 0.5, "y": 0.14 } } },
         "chfPer1000Rp": 7.5,            // rough, editable: used only for the skin collection value
         "notes": {}                     // matchup notes: { "Ryze": { "Zed": "text" } }
     })

@@ -24,6 +24,7 @@ export default function SettingsPage() {
   useEffect(() => { call('window:displays').then(setDisplays); }, []);
   useEvent('displays', setDisplays);
   const al = alertSettings(settings);
+  const ov: any = settings.overlay || {};
   const setAlerts = (patch: Partial<typeof al>) => setSettings({ alerts: { ...al, ...patch } });
   const sample = { id: 'dragon', label: 'Next dragon', at: 0 };
 
@@ -72,6 +73,13 @@ export default function SettingsPage() {
           <Toggle label="Accept the ready check for you" hint="Off by default: you stay in control of the queue." value={settings.autoAccept} onChange={(v) => setSettings({ autoAccept: v })} />
           <Line label="Flash key"><button className={`btn !h-7 ${settings.flashKey === 'D' ? '!border-rune !text-rune' : ''}`} onClick={() => setSettings({ flashKey: 'D' })}>D</button><button className={`btn !h-7 ${settings.flashKey === 'F' ? '!border-rune !text-rune' : ''}`} onClick={() => setSettings({ flashKey: 'F' })}>F</button></Line>
           <Line label="Your mains" hint="Always scored in the draft, marked in lists. Comma separated."><input className="input w-[200px]" value={mains} onChange={(e) => setMains(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveMains()} aria-label="Mains" /><button className="btn" onClick={saveMains}>Save</button></Line>
+        </Section>
+
+        <Section title="In-game overlay" note="Shows over the game itself. League must run in Borderless or Windowed mode (Esc, Video)">
+          <Toggle label="Overlay" hint="A see-through layer over the game. It never takes a click: the mouse goes straight through to the game. Nothing is injected into the game." value={ov.enabled !== false} onChange={(v) => setSettings({ overlay: { ...ov, enabled: v } })} />
+          <Toggle label="Alert banners in the game" hint="The same banners as in this window, for dragon, grubs, herald, baron, scuttle and the rest chosen below. The sound still comes from this window." value={ov.alerts !== false} onChange={(v) => setSettings({ overlay: { ...ov, alerts: v } })} />
+          <Line label="Size"><input type="range" min={0.7} max={1.6} step={0.1} value={ov.scale || 1} onChange={(e) => setSettings({ overlay: { ...ov, scale: +e.target.value } })} aria-label="Overlay size" /><span className="num text-meta text-ash">{Math.round((ov.scale || 1) * 100)}%</span></Line>
+          <Line label="Place the widgets" hint="Shows the widgets over the game with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
         </Section>
 
         <Section title="Objective alerts" note="A sound, a spoken line and a banner before something spawns, and again when it is there">

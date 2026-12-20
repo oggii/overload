@@ -1,6 +1,6 @@
 [package]
 name = "overload"
-version = "0.8.2"
+version = "0.9.0"
 description = "Personal League companion for the second monitor (Ryze theme). Private use only."
 authors = ["oggi"]
 edition = "2021"
@@ -33,7 +33,8 @@ urlencoding = "2"
 # The DPM bridge evaluates scripts in a hidden WebView2 and awaits the result (src/bridge.rs).
 # The versions wry uses (see Cargo.lock), so the COM types match Tauri's webview.
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Foundation"] }
+# also the in-game overlay: finding the game window and laying a window over it (src/overlay.rs)
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 opt-level = "s"

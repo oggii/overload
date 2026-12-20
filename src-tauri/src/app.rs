@@ -53,6 +53,7 @@ pub struct App {
     services: Arc<Services>,
     lcu: Client,
     live: Arc<LivePoller>,
+    overlay: Arc<crate::overlay::Overlay>,
     st: Mutex<State>,
     /// Latest champ-select event; an older one still waiting out its debounce gives up.
     draft_seq: AtomicU64,
@@ -105,7 +106,9 @@ impl App {
         };
         let services = Arc::new(Services::new(provider.clone(), lcu.clone(), store.clone(), sd.clone()));
         let live = Arc::new(LivePoller::new(mock_lcu.clone(), live_tx));
+        let overlay = Arc::new(crate::overlay::Overlay::new(handle.clone(), webview_dir.clone(), mock));
         let app = Arc::new(Self {
+            overlay,
             handle,
             mock: mock_lcu,
             webview_dir,
@@ -134,6 +137,8 @@ impl App {
         tauri::async_runtime::spawn(app.clone().live_loop(live_rx));
         app.lcu.start();
         app.live.start();
+        let me = app.clone();
+        tauri::async_runtime::spawn(app.overlay.clone().run(move || (me.store.get("overlay")["enabled"] != false, !me.st.lock().unwrap().live.is_null())));
         let me = app.clone();
         tauri::async_runtime::spawn(async move {
             match me.bridge.ready().await {
@@ -204,7 +209,15 @@ impl App {
     }
 
     fn send(&self, name: &str, payload: Value) {
-        let _ = self.handle.emit_to(MAIN, EVENT, json!({ "name": name, "payload": payload }));
+        let event = json!({ "name": name, "payload": payload });
+        let _ = self.handle.emit_to(MAIN, EVENT, event.clone());
+        // the overlay window follows the game and its own settings, nothing else
+        if matches!(name, "live" | "overlay") {
+            let _ = self.handle.emit_to(crate::overlay::LABEL, EVENT, event);
+        }
+    }
+    fn overlay_state(&self) -> Value {
+        json!({ "moving": self.overlay.moving.load(std::sync::atomic::Ordering::Relaxed), "settings": self.store.all() })
     }
     fn toast(&self, kind: &str, text: &str) {
         self.send("toast", json!({ "kind": kind, "text": text }));
@@ -640,6 +653,7 @@ impl App {
                     }
                 }
                 self.push_status();
+                self.send("overlay", self.overlay_state());
                 settings
             }
             "profile" => sv.profile(a).await?,
@@ -667,6 +681,29 @@ impl App {
             "scout:lobby" => sv.scout_lobby().await?,
             "coach" => sv.coach(a).await?,
             "itemadvice" => sv.item_advice(a).await?,
+            "overlay:state" => self.overlay_state(),
+            "overlay:move" => {
+                self.overlay.moving.store(a["on"] == true, std::sync::atomic::Ordering::Relaxed);
+                let state = self.overlay_state();
+                self.send("overlay", state.clone());
+                state
+            }
+            "overlay:place" => {
+                // where a widget was dragged to, as a share of the game window
+                let (Some(id), Some(x), Some(y)) = (a["id"].as_str(), a["x"].as_f64(), a["y"].as_f64()) else { return Err(Fail::new("overlay:place needs id, x and y")) };
+                let mut o = self.store.get("overlay");
+                if !o.is_object() {
+                    o = json!({});
+                }
+                if !o["widgets"].is_object() {
+                    o["widgets"] = json!({});
+                }
+                o["widgets"][id] = json!({ "x": x.clamp(0.0, 1.0), "y": y.clamp(0.0, 1.0) });
+                self.store.set(&json!({ "overlay": o }));
+                let state = self.overlay_state();
+                self.send("overlay", state.clone());
+                state
+            }
             "versus" => sv.versus(a).await?,
             "skillpath" => sv.skill_path(a).await?,
             "buyplan" => sv.buy_plan(a).await?,

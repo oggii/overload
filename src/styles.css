@@ -48,6 +48,8 @@
 }
 
 html, body, #root { height: 100%; }
+/* the in-game overlay window: nothing but the widgets */
+html.overlay, html.overlay body { background: transparent !important; overflow: hidden; }
 body {
   margin: 0;
   background: var(--color-ink);

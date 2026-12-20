@@ -61,12 +61,13 @@ export function announce(text: string, kind: 'soon' | 'now' | 'over', a: AlertSe
   if (a.voice) setTimeout(() => speak(text, a.volume), a.sound ? 650 : 0);
 }
 
-interface Shown { key: string; text: string; stage: Stage; kind: string; at: number; until: number }
+export interface Shown { key: string; text: string; stage: Stage; kind: string; at: number; until: number }
 
-/** Mounted once in the app shell. Watches the live timers, fires each alert once, and draws the banner. */
-export function AlertBar() {
-  const { settings, go } = useApp();
-  const a = alertSettings(settings);
+/**
+ * Watches the live timers and fires each alert once. Returns what is on screen right now.
+ * `silent`: no sound. The in-game overlay shows what the app's own window already announces.
+ */
+export function useAlertFeed(a: AlertSettings, silent = false) {
   const aRef = useRef(a); aRef.current = a;
   const seen = useRef(new Map<string, { t: Timer; soon: boolean; now: boolean }>());
   const clockRef = useRef<{ game: number; wall: number } | null>(null);
@@ -82,7 +83,7 @@ export function AlertBar() {
     const fire = (t: Timer, stage: Stage, left: number) => {
       const kind = kindOf(t.id);
       const text = phrase(t, stage, left);
-      announce(text, stage === 'soon' ? 'soon' : kind === 'buff' ? 'over' : 'now', cfg);
+      if (!silent) announce(text, stage === 'soon' ? 'soon' : kind === 'buff' ? 'over' : 'now', cfg);
       const key = `${t.id}@${Math.round(t.at)}`;
       setShown((s) => [...s.filter((x) => x.key !== key), { key, text, stage, kind, at: t.at, until: stage === 'soon' ? t.at : d.time + 12 }]);
     };
@@ -104,22 +105,35 @@ export function AlertBar() {
       }
     }
   };
-  useEffect(() => { call('state').then((s) => onLive(s.live)); }, []);
+  useEffect(() => { call('state').then((s) => onLive(s.live)).catch(() => {}); }, []);
   useEvent('live', onLive);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(i); }, []);
 
   const c = clockRef.current;
   const nowGame = c ? c.game + (performance.now() - c.wall) / 1000 : 0;
-  const visible = a.enabled ? shown.filter((s) => nowGame < s.until + (s.stage === 'soon' ? 0 : 0)) : [];
+  return { visible: a.enabled ? shown.filter((s) => nowGame < s.until) : [], nowGame };
+}
+
+/** One alert banner. With `onClick` it is a button (the app's window); without, plain (the in-game overlay). */
+export function Banner({ s, nowGame, onClick }: { s: Shown; nowGame: number; onClick?: () => void }) {
+  const frame = `rise flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg ${s.stage === 'now' ? (s.kind === 'buff' ? 'border-ash bg-ink-high' : 'border-gold bg-ink-high') : 'border-warn/70 bg-ink-raised'}`;
+  const inner = (
+    <>
+      <span className={`whitespace-nowrap font-display text-[20px] font-extrabold leading-none ${s.stage === 'now' ? (s.kind === 'buff' ? 'text-bone' : 'text-gold') : 'text-warn'}`}>{s.stage === 'now' ? s.text : s.text.replace(/ in .*$/, '')}</span>
+      {s.stage === 'soon' && <span className="num font-display text-[26px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
+    </>
+  );
+  return onClick ? <button onClick={onClick} className={`pointer-events-auto ${frame}`}>{inner}</button> : <div className={frame}>{inner}</div>;
+}
+
+/** Mounted once in the app shell: plays the sound and draws the banners in the app's own window. */
+export function AlertBar() {
+  const { settings, go } = useApp();
+  const { visible, nowGame } = useAlertFeed(alertSettings(settings));
   if (!visible.length) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-2 z-40 flex flex-col items-center gap-1.5" role="status" aria-live="assertive">
-      {visible.map((s) => (
-        <button key={s.key + s.stage} onClick={() => go('live')} className={`rise pointer-events-auto flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg ${s.stage === 'now' ? (s.kind === 'buff' ? 'border-ash bg-ink-high' : 'border-gold bg-ink-high') : 'border-warn/70 bg-ink-raised'}`}>
-          <span className={`font-display text-[20px] font-extrabold leading-none ${s.stage === 'now' ? (s.kind === 'buff' ? 'text-bone' : 'text-gold') : 'text-warn'}`}>{s.stage === 'now' ? s.text : s.text.replace(/ in .*$/, '')}</span>
-          {s.stage === 'soon' && <span className="num font-display text-[26px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
-        </button>
-      ))}
+      {visible.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} onClick={() => go('live')} />)}
     </div>
   );
 }
