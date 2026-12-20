@@ -4,6 +4,10 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.6 (2026-12-20)
+- Dashboard on wide screens: the match history column is narrower, and Basic stats, Champions and Played with sit in two columns beside it. The LP chart keeps its text size at any width.
+- Post-game on wide screens: Teams, "Where the score came from" and "You vs the average" in one row, the scoreboard beside the player overview and item path.
+
 ## 0.12.5 (2026-12-20)
 - The sidebar folds to a narrow row of icons with the arrow at its top, and opens again the same way. The app remembers how you left it.
 

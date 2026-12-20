@@ -12,7 +12,7 @@ export function TeamCompare({ g }: { g: any }) {
   ];
   const side = (t: any) => <span className={t.id === 100 ? 'text-side-blue' : 'text-side-red'}>{t.id === 100 ? 'Blue' : 'Red'} <span className={t.win ? 'text-win' : 'text-loss'}>{t.win ? 'won' : 'lost'}</span></span>;
   return (
-    <Section title="Teams" note="Totals and objectives">
+    <Section className="h-full" title="Teams" note="Totals and objectives">
       <div className="flex items-center justify-between border-b hair px-4 py-1.5 text-label font-bold">{side(a)}{side(b)}</div>
       <div className="py-1">
         {rows.filter(([, x, y]) => x != null && y != null).map(([label, x, y]) => {

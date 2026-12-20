@@ -2,6 +2,10 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.6 (2026-12-20)
+- Dashboard auf breiten Bildschirmen: Die Spalte mit dem Spielverlauf ist schmaler, Basiswerte, Champions und «Gespielt mit» stehen in zwei Spalten daneben. Das LP-Diagramm behält seine Schriftgrösse bei jeder Breite.
+- Nach dem Spiel auf breiten Bildschirmen: Teams, «Woher die Punkte kommen» und «Du gegen den Durchschnitt» in einer Reihe, die Punktetafel neben Spieler-Übersicht und Item-Pfad.
+
 ## 0.12.5 (2026-12-20)
 - Die Seitenleiste lässt sich mit dem Pfeil oben zu einer schmalen Leiste mit Symbolen einklappen und genauso wieder öffnen. Die App merkt sich, wie du sie verlassen hast.
 

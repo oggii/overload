@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
@@ -106,7 +106,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      {/* wide screens: the history column stops growing and the side boxes take two columns */}
+      <div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_380px] min-[1800px]:grid-cols-[minmax(0,1fr)_minmax(0,820px)]">
         <div className="flex min-w-0 flex-col gap-4">
           <ProfileOverview p={p} rows={analysed} />
           <Section title="LP over time" note="Climb" right={<span className="text-meta text-dim">daily points from DPM, exact points from your client</span>}>
@@ -122,9 +123,9 @@ export default function Dashboard() {
           </Section>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="grid min-w-0 items-start gap-4 min-[1800px]:grid-cols-2">
           <BasicStats p={p} />
-          <Section title="Champions" note="This season, ranked">
+          <Section title="Champions" note="This season, ranked" className="min-[1800px]:row-span-2">
             {p.champions?.length ? (
               <table className="grid-table">
                 <thead><tr><th>Champion</th><th>Games</th><th>Win</th><th>KDA</th><th>Score</th></tr></thead>
@@ -188,16 +189,23 @@ function ClimbGraph({ history, samples }: { history: any[]; samples: any[] }) {
     return out.sort((a, b) => a.t - b.t);
   }, [history, samples]);
   const [hover, setHover] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(900);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(320, Math.round(el.clientWidth - 16))));
+    ro.observe(el); return () => ro.disconnect();
+  }, [pts.length >= 2]);
   if (pts.length < 2) return <Empty>Not enough rank points yet. Each game played with the client open adds an exact one.</Empty>;
-  const W = 900, H = 200, padL = 86, padR = 16, padT = 14, padB = 24;
+  const H = 230, padL = 86, padR = 16, padT = 14, padB = 24;
   const tMin = pts[0].t, tMax = pts[pts.length - 1].t, vMin = Math.floor((Math.min(...pts.map((p) => p.v)) - 20) / 100) * 100, vMax = Math.ceil((Math.max(...pts.map((p) => p.v)) + 20) / 100) * 100;
   const x = (t: number) => padL + ((t - tMin) / Math.max(tMax - tMin, 1)) * (W - padL - padR);
   const y = (v: number) => padT + (1 - (v - vMin) / Math.max(vMax - vMin, 1)) * (H - padT - padB);
   const lines: number[] = []; for (let v = vMin; v <= vMax; v += 100) lines.push(v);
   const h = hover != null ? pts[hover] : null;
   return (
-    <div className="relative px-2 py-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="LP over time" onMouseLeave={() => setHover(null)}
+    <div ref={box} className="relative px-2 py-3">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label="LP over time" onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; let best = 0, bd = Infinity; pts.forEach((p, i) => { const d = Math.abs(x(p.t) - px); if (d < bd) { bd = d; best = i; } }); setHover(best); }}>
         {lines.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--color-line-soft)" strokeWidth={1} /><text x={padL - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-dim)">{pointsToRank(v)}</text></g>)}
         <polyline points={pts.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')} fill="none" stroke="var(--color-rune)" strokeWidth={2} strokeLinejoin="round" />
