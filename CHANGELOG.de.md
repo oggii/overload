@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.11.0 (2026-12-20)
+- Profile anderer Spieler: Klick auf einen Namen in der Punktetafel nach dem Spiel, in Scout oder unter «Gespielt mit», um sein Profil und seinen Spielverlauf zu öffnen, im Stil deines Dashboards. Eine Leiste oben führt zurück zu deinem.
+
 ## 0.10.5 (2026-12-20)
 - Draft: Die Banns werden wieder angezeigt. Sie kommen jetzt aus den Bann-Aktionen, die der Client in jeder Warteschlange füllt.
 

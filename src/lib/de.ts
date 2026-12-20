@@ -353,6 +353,8 @@ export const DE: Record<string, string> = {
   "Shows the widgets that are on with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished.": "Zeigt die eingeschalteten Widgets mit einem Rahmen, damit du sie ziehen kannst. Solange das an ist, gehen Klicks auf dem Spielbildschirm ans Overlay; drück dort «Fertig», wenn du fertig bist.",
   "Text size": "Textgrösse", "Makes the whole app bigger, text and layout together. The in-game overlay has its own sizes.": "Macht die ganze App grösser, Text und Layout zusammen. Das Overlay im Spiel hat eigene Grössen.",
   "{0}% (normal)": "{0}% (normal)",
+  "Viewing": "Profil von", "Back to my profile": "Zurück zu meinem Profil", "Back to their profile": "Zurück zum Profil", "this player": "dieser Spieler",
+  "Open the profile of {0}": "Profil von {0} öffnen",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };

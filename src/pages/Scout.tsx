@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
-import { ChampIcon, LaneIcon, RankEmblem, useChamps } from '../components/ui';
+import { ChampIcon, LaneIcon, RankEmblem, useChamps, PlayerLink } from '../components/ui';
 import { LANE_LABEL, LANES, num, pct, rankLabel, tierTone } from '../lib/format';
 
 interface Player { side: 'ally' | 'enemy'; riotId: string; name: string; key: string | null; champion: string | null; lane: string | null; party?: number | null; isMe?: boolean; bot?: boolean }
@@ -35,7 +35,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
       <header className={`flex items-center gap-2.5 border-b-2 px-3 py-2 ${p.side === 'ally' ? 'border-side-blue' : 'border-side-red'}`}>
         <ChampIcon k={p.key} size={38} />
         <div className="min-w-0 flex-1">
-          <div className="selectable truncate text-[13.5px] font-bold" title={p.riotId}>{p.name || p.champion || 'Hidden'}{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}</div>
+          <div className="truncate text-[13.5px] font-bold" title={p.riotId}><PlayerLink riotId={p.isMe || p.bot ? null : p.riotId}>{p.name || p.champion || 'Hidden'}</PlayerLink>{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}</div>
           <div className="flex items-center gap-1.5 text-meta text-ash"><LaneIcon lane={p.lane} size={15} />{p.champion}</div>
         </div>
         {group && <span className={`rounded-[4px] bg-ink-deep px-1.5 py-0.5 text-micro font-bold ${GROUP_TONE[group.index % GROUP_TONE.length]}`} title={`Plays together with ${group.names.join(', ')}`}>DUO {String.fromCharCode(65 + group.index)}</span>}

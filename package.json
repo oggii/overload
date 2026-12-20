@@ -1,7 +1,7 @@
 {
   "name": "overload",
   "productName": "Overload",
-  "version": "0.10.5",
+  "version": "0.11.0",
   "private": true,
   "description": "Personal League companion for the second monitor (Ryze theme). Private use only.",
   "type": "module",

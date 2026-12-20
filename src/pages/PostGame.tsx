@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
-import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RuneIcon, Section, SpellIcon, Spinner, Stat, useChamps, Wr } from '../components/ui';
+import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RuneIcon, Section, SpellIcon, Spinner, Stat, useChamps, Wr, PlayerLink, ViewingBar } from '../components/ui';
 import { TeamCompare } from './PostGameExtras';
 import { clock, kda, LANE_LABEL, LANES, num, pct, queueName, rankLabel, scoreTone, signed, timeAgo } from '../lib/format';
 
@@ -8,7 +8,11 @@ const PART_LABEL: Record<string, string> = { global: 'Fighting and farming', lan
 const DETAIL_LABEL: Record<string, string> = { kills: 'Kills', deaths: 'Deaths', assists: 'Assists', csm: 'CS per minute', goldPerMinute: 'Gold per minute', damagePerMinute: 'Damage per minute', visionScorePerMinute: 'Vision per minute', firstBlood: 'First blood', champExperienceDiff: 'XP lead', goldDiff: 'Gold lead', visionDiff: 'Vision lead', maxCsAdvantageOnLaneOpponent: 'Best CS lead', riftHerald: 'Rift Herald', dragon: 'Dragons', baron: 'Baron', horde: 'Voidgrubs', damageDealtToObjectives: 'Objective damage', epicMonsterSteals: 'Steals', killParticipation: 'Kill participation', damageTakenOnTeamPercentage: 'Damage soaked', teamDamagePercentage: 'Damage share', win: 'Win', soloKills: 'Solo kills', turretPlatesTaken: 'Plates', laneMinionsFirst10Minutes: 'CS in first 10 min', firstTurretKilled: 'First turret', turretTakedowns: 'Turrets' };
 
 export default function PostGame() {
-  const { params, riotId } = useApp();
+  const { params, riotId: own, go } = useApp();
+  // a game of another player, opened from their profile
+  const viewing: string | null = params.riotId && params.riotId.toLowerCase() !== own.toLowerCase() ? params.riotId : null;
+  const riotId = viewing || own;
+  const bar = viewing ? <ViewingBar riotId={viewing} back={{ label: 'Back to their profile', to: () => go('dashboard', { riotId: viewing }) }} /> : null;
   const [id, setId] = useState<string | null>(params.id || null);
   const [post, setPost] = useState<any>(null);
   const list = useCall<any>(id ? null : 'matches', { riotId, page: 1 }, [riotId, post?.refreshed]);
@@ -18,10 +22,10 @@ export default function PostGame() {
   const m = useCall<any>(effectiveId ? 'match' : null, { riotId, id: effectiveId }, effectiveId);
   const champs = useChamps();
 
-  if (!effectiveId && list.loading) return <Spinner label="Finding your last game" />;
+  if (!effectiveId && list.loading) return <>{bar}<Spinner label="Finding your last game" /></>;
   if (!effectiveId) return <div className="p-4"><ErrorNote error={list.error} retry={list.reload} />{!list.error && <Empty>No games on record for {riotId} yet.</Empty>}</div>;
-  if (m.loading && !m.data) return <Spinner label="Loading the game" />;
-  if (!m.data) return <ErrorNote error={m.error} retry={m.reload} />;
+  if (m.loading && !m.data) return <>{bar}<Spinner label="Loading the game" /></>;
+  if (!m.data) return <>{bar}<ErrorNote error={m.error} retry={m.reload} /></>;
 
   const g = m.data, me = g.me;
   const c = me ? champs.byKey(me.champion) : null;
@@ -59,7 +63,7 @@ export default function PostGame() {
         <div className="flex min-w-0 flex-col gap-4">
           <TeamCompare g={g} />
           <Section title="Scoreboard" note="MVP: best score of the winners. ACE: best of the losers">
-            {g.teams.map((t: any) => <TeamTable key={t.id} team={t} duration={g.duration} />)}
+            {g.teams.map((t: any) => <TeamTable viewing={viewing} key={t.id} team={t} duration={g.duration} />)}
           </Section>
           {me?.itemActions?.length > 0 && <Section title="Your item path" note="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
         </div>
@@ -72,7 +76,7 @@ export default function PostGame() {
   );
 }
 
-function TeamTable({ team, duration }: { team: any; duration: number }) {
+function TeamTable({ team, duration, viewing }: { team: any; duration: number; viewing?: string | null }) {
   const champs = useChamps();
   const { go } = useApp();
   const players = team.players.slice().sort((a: any, b: any) => LANES.indexOf(a.lane) - LANES.indexOf(b.lane));
@@ -86,7 +90,7 @@ function TeamTable({ team, duration }: { team: any; duration: number }) {
           {players.map((p: any) => (
             <tr key={p.puuid} className={p.isMe ? '[&>td]:!bg-rune-wash' : ''}>
               <td><span className="flex items-center gap-2"><ChampIcon k={p.champion} size={30} /><span className="flex flex-col gap-0.5"><span className="flex gap-0.5"><SpellIcon id={p.spells[0]} size={14} /><SpellIcon id={p.spells[1]} size={14} /></span><span className="flex gap-0.5"><RuneIcon id={p.runes.primary[0]} size={14} /></span></span>
-                <span className="min-w-0"><span className="selectable flex items-center gap-1.5"><b className="max-w-[150px] truncate">{p.proName || p.name}</b>{p.role === 'PRO' && <span className="rounded-[3px] bg-loss px-1 text-micro font-black text-ink-deep" title={p.proTeam || 'Pro'}>P</span>}{p.isMe && <span className="text-meta font-semibold text-rune">you</span>}</span><span className="text-meta text-dim">{p.tier ? `${rankLabel(p.tier, p.division)}${p.leaguePoints != null ? ` ${p.leaguePoints} LP` : ''}` : 'unranked'}</span></span></span></td>
+                <span className="min-w-0"><span className="selectable flex items-center gap-1.5"><PlayerLink riotId={p.name && p.tag ? `${p.name}#${p.tag}` : null} className="max-w-[150px]"><b className="truncate">{p.proName || p.name}</b></PlayerLink>{p.role === 'PRO' && <span className="rounded-[3px] bg-loss px-1 text-micro font-black text-ink-deep" title={p.proTeam || 'Pro'}>P</span>}{p.isMe && <span className="text-meta font-semibold text-rune">{viewing ? 'this player' : 'you'}</span>}</span><span className="text-meta text-dim">{p.tier ? `${rankLabel(p.tier, p.division)}${p.leaguePoints != null ? ` ${p.leaguePoints} LP` : ''}` : 'unranked'}</span></span></span></td>
               <td><span className={`font-display text-[16px] font-bold ${scoreTone(p.score)}`}>{p.score?.toFixed(0) ?? '–'}</span> <span className={p.puuid === team.best ? 'rounded-[3px] bg-rune-wash px-1 text-micro font-bold text-rune' : 'text-meta text-dim'}>{p.puuid === team.best ? (team.win ? 'MVP' : 'ACE') : `#${p.scoreRank}`}</span></td>
               <td><b>{p.kills}/{p.deaths}/{p.assists}</b><div className="text-meta text-dim">{p.kp?.toFixed(0)}% KP</div></td>
               <td>{p.cs}<div className="text-meta text-dim">{p.csm?.toFixed(1)}/m</div></td>

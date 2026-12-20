@@ -192,3 +192,27 @@ export function rowLink(open: () => void, first = false) {
     },
   };
 }
+
+/** Shown above a page that shows another player than you: whose it is, and the way back. */
+export function ViewingBar({ riotId, back }: { riotId: string; back?: { label: string; to: () => void } }) {
+  const { go } = useApp();
+  const [name, tag] = riotId.split('#');
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b hair bg-arcane/10 px-6 py-2 text-label">
+      <span className="text-ash">Viewing <b className="text-bone">{name}</b><span className="text-dim">#{tag}</span></span>
+      <span className="flex-1" />
+      {back && <button className="btn !h-7" onClick={back.to}>{back.label}</button>}
+      <button className="btn !h-7 !border-rune !text-rune" onClick={() => go('dashboard')}>Back to my profile</button>
+    </div>
+  );
+}
+
+/** A player's name that opens their profile. Plain text when there is no Riot ID to look up. */
+export function PlayerLink({ riotId, children, className = '' }: { riotId?: string | null; children: ReactNode; className?: string }) {
+  const { go } = useApp();
+  if (!riotId || !riotId.includes('#') || riotId.startsWith('#')) return <span className={className}>{children}</span>;
+  return (
+    <button type="button" className={`max-w-full truncate text-left underline-offset-2 hover:text-rune hover:underline focus-visible:text-rune ${className}`} title={`Open the profile of ${riotId}`}
+      onClick={(e) => { e.stopPropagation(); go('dashboard', { riotId }); }}>{children}</button>
+  );
+}

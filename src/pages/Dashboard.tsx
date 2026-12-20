@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
-import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps } from '../components/ui';
+import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, pointsToRank, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo } from '../lib/format';
 
 export interface MatchRow {
@@ -11,14 +11,17 @@ export interface MatchRow {
 }
 
 export default function Dashboard() {
-  const { riotId, sd, go, toast, settings } = useApp();
+  const { riotId: own, sd, go, toast, settings, params } = useApp();
+  // another player's profile, opened from a scoreboard, Scout or Played with; your own otherwise
+  const viewing: string | null = params.riotId && params.riotId.toLowerCase() !== own.toLowerCase() ? params.riotId : null;
+  const riotId = viewing || own;
   const champs = useChamps();
   const profile = useCall<any>('profile', { riotId }, riotId);
   const [more, setMore] = useState<MatchRow[]>([]);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
-  useEvent('postgame', (p) => { if (p?.refreshed) profile.reload(); });
-  useEvent('lp', () => profile.reload());
+  useEvent('postgame', (p) => { if (p?.refreshed && !viewing) profile.reload(); });
+  useEvent('lp', () => { if (!viewing) profile.reload(); });
 
   const p = profile.data;
   const matches: MatchRow[] = useMemo(() => (p ? [...p.matches, ...more] : []), [p, more]);
@@ -33,18 +36,20 @@ export default function Dashboard() {
     try { const r = await call<{ matches: MatchRow[] }>('matches', { riotId, page: page + 1 }); setMore((m) => [...m, ...r.matches]); setPage(page + 1); } catch (e: any) { toast('error', e.message); } finally { setBusy(false); }
   }
 
-  if (profile.loading && !p) return <Spinner label={`Loading ${riotId}`} />;
-  if (!p) return <ErrorNote error={profile.error} retry={profile.reload} />;
+  const bar = viewing ? <ViewingBar riotId={viewing} /> : null;
+  if (profile.loading && !p) return <>{bar}<Spinner label={`Loading ${riotId}`} /></>;
+  if (!p) return <>{bar}<ErrorNote error={profile.error} retry={profile.reload} /></>;
 
   const a = p.account;
   const solo = a.solo;
-  const mainChamp = p.champions?.[0] ? champs.byKey(p.champions[0].championName) : champs.byKey(settings.mains[0]);
+  const mainChamp = p.champions?.[0] ? champs.byKey(p.champions[0].championName) : viewing ? null : champs.byKey(settings.mains[0]);
   const games = solo ? solo.wins + solo.losses : 0;
   const recent = p.recent;
   const stale = a.updatedAt && Date.now() - new Date(a.updatedAt).getTime() > 36 * 3600_000;
 
   return (
     <div className="rise">
+      {bar}
       {/* masthead */}
       <div className="relative overflow-hidden border-b hair bg-ink-deep">
         {mainChamp && <img src={champSplashUrl(mainChamp.id)} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-45" draggable={false} />}
@@ -91,7 +96,7 @@ export default function Dashboard() {
           <Section title="Match history" note={`${p.totalMatches} games on record`}>
             {matches.length === 0 ? <Empty>No games on record yet. Press "Update now".</Empty> : (
               <div>
-                {matches.map((m) => <MatchLine key={m.id} m={m} onOpen={() => go('postgame', { id: m.id })} />)}
+                {matches.map((m) => <MatchLine key={m.id} m={m} onOpen={() => go('postgame', viewing ? { id: m.id, riotId: viewing } : { id: m.id })} />)}
                 {matches.length < p.totalMatches && <div className="p-3 text-center"><button className="btn" onClick={loadMore} disabled={busy}>{busy ? 'Loading…' : 'Show more'}</button></div>}
               </div>
             )}
@@ -130,7 +135,7 @@ export default function Dashboard() {
           <Section title="Played with" note="Duos and regulars">
             {(p.playedWith || []).length ? (
               <table className="grid-table"><thead><tr><th>Player</th><th>Games</th><th>Win</th></tr></thead><tbody>
-                {p.playedWith.slice(0, 6).map((x: any) => <tr key={x.gameName + x.tagLine}><td className="selectable"><b>{x.gameName}</b><span className="text-dim">#{x.tagLine}</span></td><td>{x.games}</td><td className={x.wins / x.games >= 0.5 ? 'text-win' : 'text-loss'}>{pct(x.wins / x.games, 0)}</td></tr>)}
+                {p.playedWith.slice(0, 6).map((x: any) => <tr key={x.gameName + x.tagLine}><td><PlayerLink riotId={`${x.gameName}#${x.tagLine}`}><b>{x.gameName}</b><span className="text-dim">#{x.tagLine}</span></PlayerLink></td><td>{x.games}</td><td className={x.wins / x.games >= 0.5 ? 'text-win' : 'text-loss'}>{pct(x.wins / x.games, 0)}</td></tr>)}
               </tbody></table>
             ) : <Empty>Nobody yet.</Empty>}
           </Section>
