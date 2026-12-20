@@ -125,7 +125,17 @@ struct Part {
 /// Boots before the item: Mercury's Treads into magic damage with crowd control, Plated Steelcaps into a basic
 /// attacker, each only if players of the champion buy them; plain Boots early as a melee champion into a ranged one.
 #[allow(clippy::too_many_arguments)]
-pub fn buy_plan(me_key: &str, my_items: &[i64], gold: Option<f64>, lane_gold: Option<f64>, target: i64, opponent: Option<&Enemy>, pool: &HashMap<i64, (f64, f64)>, default_boots: Option<i64>, items: &Value) -> Value {
+pub fn buy_plan(
+    me_key: &str,
+    my_items: &[i64],
+    gold: Option<f64>,
+    lane_gold: Option<f64>,
+    target: i64,
+    opponent: Option<&Enemy>,
+    pool: &HashMap<i64, (f64, f64)>,
+    default_boots: Option<i64>,
+    items: &Value,
+) -> Value {
     let db = Items(items);
     let target = BASE_FORM.iter().find(|(shown, _)| *shown == target).map(|(_, bought)| *bought).unwrap_or(target);
     if !db.it(target).is_object() {

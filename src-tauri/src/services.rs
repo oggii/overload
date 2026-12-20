@@ -114,7 +114,13 @@ fn start_set(ids: &Value) -> Vec<i64> {
 
 /// What the players of the matchup games started with: (start, won).
 pub fn game_starts(raw: &Value) -> Vec<(Vec<i64>, bool)> {
-    arr(&raw["matches"]).iter().map(|m| &m["participants"][0]).filter(|p| p.is_object()).map(|p| (start_set(&p["startItems"]), truthy(&p["win"]))).filter(|(s, _)| !s.is_empty()).collect()
+    arr(&raw["matches"])
+        .iter()
+        .map(|m| &m["participants"][0])
+        .filter(|p| p.is_object())
+        .map(|p| (start_set(&p["startItems"]), truthy(&p["win"])))
+        .filter(|(s, _)| !s.is_empty())
+        .collect()
 }
 
 /// Starting items against one lane opponent, with the reason. In this order:
@@ -122,7 +128,8 @@ pub fn game_starts(raw: &Value) -> Vec<(Vec<i64>, bool)> {
 /// a defensive start (Doran's Shield) as a melee champion into a ranged one or into a lane that is lost on average,
 /// if players of the champion do start with it; otherwise the most picked start.
 pub fn start_advice(me_key: &str, opp_key: &str, opp_name: &str, gold15: Option<f64>, options: &Value, games: &[(Vec<i64>, bool)], items: &Value) -> Value {
-    let opts: Vec<(Vec<i64>, f64, Option<f64>)> = arr(options).iter().map(|o| (start_set(&o["ids"]), o["pickrate"].as_f64().unwrap_or(0.0), o["winrate"].as_f64())).filter(|o| !o.0.is_empty()).collect();
+    let opts: Vec<(Vec<i64>, f64, Option<f64>)> =
+        arr(options).iter().map(|o| (start_set(&o["ids"]), o["pickrate"].as_f64().unwrap_or(0.0), o["winrate"].as_f64())).filter(|o| !o.0.is_empty()).collect();
     let name = |id: i64| items[id.to_string()]["name"].as_str().unwrap_or("").to_string();
     let mut seen: Vec<(Vec<i64>, usize, usize)> = Vec::new();
     for (set, win) in games {
@@ -1246,7 +1253,9 @@ impl Services {
         let core = &b.json["core"];
         let first = ["3", "2", "4"].iter().find_map(|k| core[*k][0]["itemIds"][0].as_i64()).or_else(|| b.json["options"]["items"]["1"][0]["id"].as_i64());
         let plan = first.map(|t| crate::counter::buy_plan(&key, &[], None, None, t, foes.first(), &pool, b.json["boots"].as_i64(), items)).unwrap_or(Value::Null);
-        Ok(json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": row, "advice": advice, "start": start, "plan": plan, "games": matchup_games(&sd, &raw) }))
+        Ok(
+            json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": row, "advice": advice, "start": start, "plan": plan, "games": matchup_games(&sd, &raw) }),
+        )
     }
 
     /// The point to take at each level for a max order (`skills`, three ability numbers), from pro games with that order.
@@ -1287,7 +1296,12 @@ impl Services {
         };
         let pool = build.as_ref().map(|b| item_pool(&b.json)).unwrap_or_default();
         let boots = build.as_ref().and_then(|b| b.json["boots"].as_i64());
-        let opp = arr(&a["enemies"]).iter().find(|e| e["opponent"] == true).map(|e| crate::counter::Enemy { champion: s(&e["champion"]).to_string(), key: s(&e["key"]).to_string(), items: ids(&e["items"]), opponent: true });
+        let opp = arr(&a["enemies"]).iter().find(|e| e["opponent"] == true).map(|e| crate::counter::Enemy {
+            champion: s(&e["champion"]).to_string(),
+            key: s(&e["key"]).to_string(),
+            items: ids(&e["items"]),
+            opponent: true,
+        });
         Ok(crate::counter::buy_plan(champion, &ids(&a["myItems"]), a["gold"].as_f64(), a["laneGold"].as_f64(), target, opp.as_ref(), &pool, boots, &sd.json["items"]))
     }
 
