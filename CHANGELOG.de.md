@@ -4,6 +4,7 @@ Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
 ## 0.12.2 (2026-12-20)
 - Map-Training: «Gesprochen: Map» spielt das «Map» aus dem Map-Awareness-Video, wenn dieser Ton im Ordner sounds der App liegt, sonst eine Windows-Stimme.
+- Map-Training: Die eigene Tondatei wird jetzt abgespielt. In 0.12.0 und 0.12.1 blockierte die App sie und spielte stattdessen einen kurzen Ton.
 
 ## 0.12.1 (2026-12-20)
 - Map-Training: Farbe und Dicke des Minimap-Rahmens wählbar. Eine Änderung zeigt den Rahmen für einige Sekunden im Spiel.
