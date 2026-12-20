@@ -122,7 +122,7 @@ struct Part {
 /// The way to the next item (`target`) against the lane opponent: which part first, whether boots come before it,
 /// and, with `gold` known, what to buy right now.
 /// Parts: the one that defends against the opponent's damage first; health first when behind in lane; else damage.
-/// Boots before the item: Mercury's Treads into magic damage with crowd control, Plated Steelcaps into a basic
+/// Boots before the item: Mercury's Treads into magic damage with hard crowd control or magic poke from range, Plated Steelcaps into a basic
 /// attacker, each only if players of the champion buy them; plain Boots early as a melee champion into a ranged one.
 #[allow(clippy::too_many_arguments)]
 pub fn buy_plan(
@@ -158,8 +158,10 @@ pub fn buy_plan(
     let usual = default_boots.filter(|id| db.it(*id).is_object());
     let boots: Option<(i64, &'static str, String)> = if have_boots {
         None
-    } else if kind == Some("magic") && pn("cc") >= 2.0 && bought(MERCS) {
-        Some((MERCS, "before", format!("{them} deals magic damage and has crowd control")))
+    } else if kind == Some("magic") && pn("cc") >= 3.0 && bought(MERCS) {
+        Some((MERCS, "before", format!("{them} deals magic damage and has hard crowd control")))
+    } else if kind == Some("magic") && opp_ranged && !me_ranged && bought(MERCS) {
+        Some((MERCS, "before", format!("{them} pokes you with magic damage from range: resist and speed to reach them")))
     } else if kind == Some("physical") && pn("sustained_dps") >= 3.0 && bought(STEELCAPS) {
         Some((STEELCAPS, "before", format!("{them} fights with basic attacks, Steelcaps blunt them")))
     } else if opponent.is_some() && opp_ranged && !me_ranged {
