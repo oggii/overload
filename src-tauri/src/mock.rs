@@ -156,7 +156,8 @@ impl MockLcu {
         json!({
             "gameId": 7000000001i64, "isSpectating": false, "benchEnabled": false, "localPlayerCellId": 2,
             "actions": actions,
-            "bans": { "numBans": 10, "myTeamBans": if bans_done { MY_BANS.to_vec() } else { vec![] }, "theirTeamBans": if bans_done { THEIR_BANS.to_vec() } else { vec![] } },
+            // like the real client in ranked: the two lists stay empty, the bans are only in the actions
+            "bans": { "numBans": 10, "myTeamBans": [], "theirTeamBans": [] },
             "myTeam": my_team, "theirTeam": their_team,
             "timer": { "phase": if k == "final" { "FINALIZATION" } else { "BAN_PICK" }, "adjustedTimeLeftInPhase": 24_000, "totalTimeInPhase": 30_000, "internalNowInEpochMs": now_ms() },
         })

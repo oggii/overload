@@ -1,9 +1,10 @@
 //! Draft model: pure functions, no I/O. Everything works in log-odds so champion strength, counters and
 //! synergies add up; the result is an ESTIMATE from public win rates, not a trained model.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
+use serde_json::Value;
 
 pub type Lane = &'static str;
 pub const LANES: [Lane; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -364,6 +365,32 @@ pub struct Ban {
     pub threat: f64,
 }
 
+/// The bans of each team, in the order they were made.
+/// The client's `bans.myTeamBans` / `bans.theirTeamBans` lists stay empty in many queues (ranked draft among them),
+/// so the completed ban actions are the source; the two lists only add what the actions do not have.
+/// A ban belongs to my team when the action says `isAllyAction`, or else when its seat is one of my team's cells.
+pub fn bans_by_team(lists: &Value, actions: &[&Value], my_cells: &HashSet<i64>) -> (Vec<i64>, Vec<i64>) {
+    let (mut mine, mut theirs) = (Vec::new(), Vec::new());
+    let mut add = |list: &mut Vec<i64>, id: i64| {
+        if id != 0 && !list.contains(&id) {
+            list.push(id);
+        }
+    };
+    for a in actions.iter().filter(|a| a["type"] == "ban" && a["completed"] == true) {
+        let Some(id) = a["championId"].as_i64() else { continue };
+        let ally = a["isAllyAction"].as_bool().unwrap_or_else(|| a["actorCellId"].as_i64().is_some_and(|c| my_cells.contains(&c)));
+        add(if ally { &mut mine } else { &mut theirs }, id);
+    }
+    let ids = |v: &Value| v.as_array().map(|a| a.iter().filter_map(Value::as_i64).collect::<Vec<_>>()).unwrap_or_default();
+    for id in ids(&lists["myTeamBans"]) {
+        add(&mut mine, id);
+    }
+    for id in ids(&lists["theirTeamBans"]) {
+        add(&mut theirs, id);
+    }
+    (mine, theirs)
+}
+
 /// Ban ideas for a champion I intend to play: opponents in my lane that beat it and actually get picked.
 /// `tier(key)` → (pick rate %, ban rate %) of that opponent in this lane.
 pub fn ban_suggestions(build: &Matchups, lane: &str, tier: impl Fn(&str) -> Option<(f64, f64)>, limit: usize) -> Vec<Ban> {
@@ -401,6 +428,7 @@ pub fn letter_tier(score: Option<f64>) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn picks() -> HashMap<&'static str, LanePick> {
         let lp = |v: &[(&str, f64)]| v.iter().map(|(k, x)| (k.to_string(), *x)).collect::<LanePick>();
@@ -495,6 +523,26 @@ mod tests {
         let fresh = c("Ryze", &plain, &[], None, false);
         assert!(comfy.total > fresh.total);
         assert!(comfy.expected_wr < 0.62, "comfort must not explode the estimate");
+    }
+
+    #[test]
+    fn bans_come_from_the_completed_ban_actions_when_the_client_lists_are_empty() {
+        let a = |cell: i64, champ: i64, done: bool, ally: Option<bool>| {
+            let mut v = json!({ "type": "ban", "actorCellId": cell, "championId": champ, "completed": done });
+            if let Some(x) = ally {
+                v["isAllyAction"] = json!(x);
+            }
+            v
+        };
+        let acts = [a(0, 157, true, Some(true)), a(5, 11, true, Some(false)), a(1, 0, true, Some(true)), a(6, 141, false, Some(false)), a(7, 39, true, None), a(2, 105, true, None)];
+        let refs: Vec<&Value> = acts.iter().collect();
+        let my_cells: HashSet<i64> = (0..5).collect();
+        let empty = json!({ "myTeamBans": [], "theirTeamBans": [] });
+        // no ban (0) and the one still being hovered are left out; without isAllyAction the seat decides
+        assert_eq!(bans_by_team(&empty, &refs, &my_cells), (vec![157, 105], vec![11, 39]));
+        // what the client lists add comes after, without doubles
+        let lists = json!({ "myTeamBans": [157, 55], "theirTeamBans": [950] });
+        assert_eq!(bans_by_team(&lists, &refs, &my_cells), (vec![157, 105, 55], vec![11, 39, 950]));
     }
 
     #[test]

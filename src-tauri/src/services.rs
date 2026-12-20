@@ -735,8 +735,8 @@ impl Services {
             }
         }
         let me = my.iter().find(|c| c.is_me).cloned();
-        let ban_list = |v: &Value| -> Vec<i64> { arr(v).iter().filter_map(Value::as_i64).filter(|id| *id != 0).collect() };
-        let (my_bans, their_bans) = (ban_list(&session["bans"]["myTeamBans"]), ban_list(&session["bans"]["theirTeamBans"]));
+        let my_cells: HashSet<i64> = arr(&session["myTeam"]).iter().filter_map(|p| p["cellId"].as_i64()).collect();
+        let (my_bans, their_bans) = crate::draft::bans_by_team(&session["bans"], &actions, &my_cells);
         let mut banned_all: Vec<i64> = Vec::new();
         for id in my_bans
             .iter()
