@@ -86,11 +86,12 @@ pub struct Overlay {
     own: AtomicIsize,
     interactive: AtomicBool,
     visible: AtomicBool,
+    focus_warned: AtomicBool,
 }
 
 impl Overlay {
     pub fn new(app: AppHandle, webview_dir: Option<PathBuf>, preview: bool) -> Self {
-        Self { app, webview_dir, preview, moving: AtomicBool::new(false), own: AtomicIsize::new(0), interactive: AtomicBool::new(false), visible: AtomicBool::new(false) }
+        Self { app, webview_dir, preview, moving: AtomicBool::new(false), own: AtomicIsize::new(0), interactive: AtomicBool::new(false), visible: AtomicBool::new(false), focus_warned: AtomicBool::new(false) }
     }
 
     fn window(&self) -> Option<WebviewWindow> {
@@ -145,6 +146,9 @@ impl Overlay {
         }
         // every round: the click-through switch above rewrites the window's style
         keep_passive(raw);
+        if foreground() == raw && !self.focus_warned.swap(true, Relaxed) {
+            log("[overlay] WARNING: the overlay window is in front (it should never take focus)");
+        }
         unsafe {
             let _ = SetWindowPos(hwnd(raw), Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }

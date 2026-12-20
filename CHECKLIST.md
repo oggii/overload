@@ -64,6 +64,16 @@ in the chosen bracket (DPM lets you pick a rank target), and nothing is drawn ov
 - [x] Installers are published as releases of this repo (public since 0.7.2); copies from 0.7.2 on update themselves
 - Release: `tools/release.sh "notes"` on the home PC. Signing key: `~/.tauri/og-overload.key` on the build PC (back it up; never commit it).
 
+## 0.9.0: in-game overlay
+
+- [x] Transparent window over the screen, only the widgets drawn (screen capture on the home PC, mock game)
+- [x] Click-through: a click on a banner lands on the window underneath, checked from outside with `tools/overlay-check.ps1`
+- [x] Never in front: the overlay was not the foreground window in any check; the app logs a warning if it ever is
+- [x] Move mode: takes the mouse only while on, widgets dragged with the real mouse, place kept; Done returns to click-through
+- [x] Hidden when no game runs; the overlay window may only ask for the state and report a widget's place
+- [ ] In a real game: sits on the game window in Borderless and Windowed mode, hides on Alt+Tab, keyboard stays with the game
+- Exclusive fullscreen cannot show it (Windows hides every other window there).
+
 ## Not tested yet: needs the home PC with League
 
 - [ ] Real League client: lockfile discovery, event socket, champ-select session shape

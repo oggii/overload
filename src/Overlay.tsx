@@ -12,14 +12,17 @@ function Widget({ id, pos, moving, scale, label, children }: { id: string; pos: 
   const [at, setAt] = useState(pos);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const latest = useRef(at);
-  latest.current = at;
-  useEffect(() => { if (!drag.current) setAt(pos); }, [pos.x, pos.y]);
+  useEffect(() => { if (!drag.current) { latest.current = pos; setAt(pos); } }, [pos.x, pos.y]);
   const down = (e: React.PointerEvent) => {
     if (!moving) return;
     drag.current = { dx: e.clientX / innerWidth - at.x, dy: e.clientY / innerHeight - at.y };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
-  const move = (e: React.PointerEvent) => { if (drag.current) setAt({ x: clamp(e.clientX / innerWidth - drag.current.dx), y: clamp(e.clientY / innerHeight - drag.current.dy) }); };
+  const move = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    latest.current = { x: clamp(e.clientX / innerWidth - drag.current.dx), y: clamp(e.clientY / innerHeight - drag.current.dy) };
+    setAt(latest.current);
+  };
   const up = () => { if (!drag.current) return; drag.current = null; call('overlay:place', { id, ...latest.current }).catch(() => {}); };
   return (
     <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
