@@ -4,6 +4,7 @@ import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { CoachPanel } from './Coach';
 import { SkillPath } from './SkillPath';
+import { LivePlan } from './MatchPlan';
 import { ItemAdvice } from './ItemAdvice';
 import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
 
@@ -152,7 +153,8 @@ export default function Live() {
                   <div className="p-4">
                     <div className="flex flex-wrap items-center gap-1.5">{path.map((id, i) => <span key={i} className="flex items-center gap-1.5"><span className={`relative rounded-[6px] p-0.5 ${has(id) ? 'bg-win-wash ring-1 ring-win/50' : id === next ? 'bg-rune-wash ring-1 ring-rune' : ''}`}><ItemIcon id={id} size={34} />{has(id) && <span className="absolute -right-1 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-win text-micro font-black text-ink-deep">✓</span>}</span>{i < path.length - 1 && <span className="text-dim">›</span>}</span>)}{g.boots && <span className="ml-2 flex items-center gap-1.5 border-l hair pl-3"><ItemIcon id={g.boots} size={30} /></span>}</div>
                     {next ? <div className="num mt-3 text-[13px]">Next: <b className="text-rune">{sd.items[String(buyId)]?.name || next}</b>{nextCost != null && <span className="text-ash"> · {num(nextCost)} g left to pay{d.active?.gold != null && <> · you hold {num(d.active.gold)} g{nextCost - d.active.gold > 0 ? `, ${num(nextCost - d.active.gold)} short` : ', enough to finish it'}</>}</span>}</div> : path.length ? <div className="mt-3 text-[13px] text-win">Core complete.</div> : <div className="text-ash">No core path in the data.</div>}
-                    <div className="mt-3"><SkillPath champion={g.key} lane={g.lane} skills={g.skills} level={me.level} /></div>
+                    {buyId && <div className="mt-3 border-t hair pt-3"><LivePlan champion={g.key} lane={g.lane} myItems={ownedIds} gold={d.active?.gold} laneGold={d.myLane?.goldDiff} target={buyId} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} /></div>}
+                    <div className="mt-3 border-t hair pt-3"><SkillPath champion={g.key} lane={g.lane} skills={g.skills} level={me.level} /></div>
                   </div>
                 ) : <Empty>Loading the build for your champion…</Empty>}
               </Section>

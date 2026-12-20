@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { call, useApp, useCall } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ErrorNote, ItemIcon, RuneIcon, Section, Spinner, SpellIcon, Stat, StyleIcon, useChamps } from '../components/ui';
 import { num, pct, timeAgo } from '../lib/format';
+import { PlanLine, StartLine } from './MatchPlan';
 
 /** One champion against one lane opponent: the numbers, what to add to the build, and how high-elo players built it. */
 export function Versus({ champion, lane, opponent, tier, onClear }: { champion: string; lane: string; opponent: string; tier: string; onClear: () => void }) {
@@ -28,6 +29,8 @@ export function Versus({ champion, lane, opponent, tier, onClear }: { champion: 
             <Stat label="Gold @15" value={<Delta v={mu?.gold15} />} sub="against them" />
             <Stat label="CS @15" value={<Delta v={mu?.cs15} digits={1} />} sub="against them" />
           </div>
+
+          {(d.start || d.plan) && <div className="flex flex-col gap-3 border-b hair px-4 py-3">{d.start && <StartLine data={d.start} />}<PlanLine data={d.plan} /></div>}
 
           <div className="border-b hair">
             <div className="kicker px-4 pt-3">Add to your build</div>

@@ -5,6 +5,7 @@ import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { CorePaths, ImportBar } from './Builds';
 import { CoachPanel } from './Coach';
 import { SkillPath } from './SkillPath';
+import { MatchPlan } from './MatchPlan';
 import { applyFilters, CandidateFilters, CompBar, DEFAULT_FILTERS, LanePicker } from './DraftExtras';
 
 const PART_LABEL: Record<string, string> = { meta: 'Meta', counter: 'Matchups', synergy: 'Team', comfort: 'You' };
@@ -114,6 +115,7 @@ export default function Draft() {
                     <div><div className="kicker mb-1">Start</div><div className="flex gap-1.5">{(d.build.startItems || []).map((s: number, i: number) => <ItemIcon key={i} id={s} size={26} />)}</div></div>
                     <div><div className="kicker mb-1">Boots</div><ItemIcon id={d.build.boots} size={26} /></div>
                   </div>
+                  {d.build.matchup?.key && <div className="border-t hair px-4 py-3"><MatchPlan champion={d.build.key} lane={d.build.lane} opponent={d.build.matchup.key} /></div>}
                   <div className="border-t hair px-4 py-3"><SkillPath champion={d.build.key} lane={d.build.lane} skills={d.build.skills} /></div>
                   <div className="border-t hair"><CorePaths core={d.build.core} /></div>
                 </Section>

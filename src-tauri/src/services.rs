@@ -102,6 +102,62 @@ fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit
     )
 }
 
+const TRINKETS: [i64; 4] = [3340, 3363, 3364, 3330];
+const DORANS_SHIELD: i64 = 1054;
+
+/// A start as a sorted list without the trinket, so the same purchase always compares equal.
+fn start_set(ids: &Value) -> Vec<i64> {
+    let mut v: Vec<i64> = arr(ids).iter().filter_map(Value::as_i64).filter(|id| *id > 0 && !TRINKETS.contains(id)).collect();
+    v.sort();
+    v
+}
+
+/// What the players of the matchup games started with: (start, won).
+pub fn game_starts(raw: &Value) -> Vec<(Vec<i64>, bool)> {
+    arr(&raw["matches"]).iter().map(|m| &m["participants"][0]).filter(|p| p.is_object()).map(|p| (start_set(&p["startItems"]), truthy(&p["win"]))).filter(|(s, _)| !s.is_empty()).collect()
+}
+
+/// Starting items against one lane opponent, with the reason. In this order:
+/// what high-elo players of this exact matchup started with, if most of at least four games agree;
+/// a defensive start (Doran's Shield) as a melee champion into a ranged one or into a lane that is lost on average,
+/// if players of the champion do start with it; otherwise the most picked start.
+pub fn start_advice(me_key: &str, opp_key: &str, opp_name: &str, gold15: Option<f64>, options: &Value, games: &[(Vec<i64>, bool)], items: &Value) -> Value {
+    let opts: Vec<(Vec<i64>, f64, Option<f64>)> = arr(options).iter().map(|o| (start_set(&o["ids"]), o["pickrate"].as_f64().unwrap_or(0.0), o["winrate"].as_f64())).filter(|o| !o.0.is_empty()).collect();
+    let name = |id: i64| items[id.to_string()]["name"].as_str().unwrap_or("").to_string();
+    let mut seen: Vec<(Vec<i64>, usize, usize)> = Vec::new();
+    for (set, win) in games {
+        match seen.iter_mut().find(|x| &x.0 == set) {
+            Some(x) => {
+                x.1 += 1;
+                x.2 += *win as usize;
+            }
+            None => seen.push((set.clone(), 1, *win as usize)),
+        }
+    }
+    seen.sort_by(|a, b| b.1.cmp(&a.1));
+    let ranged = |key: &str| crate::coach::profile(key).is_some_and(|p| p["ranged"] == true);
+    let shield = opts.iter().find(|o| o.0.contains(&DORANS_SHIELD) && o.1 >= 3.0);
+    let agreed = seen.first().filter(|top| games.len() >= 4 && top.1 * 5 >= games.len() * 3);
+    let (set, reason, source): (Vec<i64>, String, &str) = if let Some(top) = agreed {
+        (top.0.clone(), format!("{} of {} high-elo games against {opp_name} started with it ({} won)", top.1, games.len(), top.2), "games")
+    } else if let Some(sh) = shield.filter(|_| ranged(opp_key) && !ranged(me_key)) {
+        (sh.0.clone(), format!("{opp_name} is ranged and pokes you in lane: {} sustains through it", name(DORANS_SHIELD)), "rule")
+    } else if let Some(sh) = shield.filter(|_| gold15.is_some_and(|g| g <= -250.0)) {
+        (sh.0.clone(), format!("A hard lane ({:+.0} gold at 15 on average): start defensive", gold15.unwrap_or(0.0)), "rule")
+    } else if let Some(first) = opts.first() {
+        (first.0.clone(), format!("The usual start ({:.0}% take it); nothing about {opp_name} calls for another", first.1), "default")
+    } else {
+        return Value::Null;
+    };
+    let stats = opts.iter().find(|o| o.0 == set);
+    json!({
+        "items": set, "names": set.iter().map(|id| name(*id)).collect::<Vec<_>>(), "reason": reason, "source": source,
+        "pickrate": stats.map(|o| o.1), "winrate": stats.and_then(|o| o.2),
+        "options": opts.iter().map(|o| json!({ "items": o.0, "pickrate": o.1, "winrate": o.2 })).collect::<Vec<_>>(),
+        "games": seen.iter().map(|x| json!({ "items": x.0, "games": x.1, "wins": x.2 })).collect::<Vec<_>>(),
+    })
+}
+
 /// The order in which Q, W and E reach five points in a level-up sequence (1 = Q ... 4 = R), unfinished ones by points.
 pub fn max_order(seq: &[i64]) -> Vec<i64> {
     let mut done: Vec<(i64, usize, usize)> =
@@ -1179,12 +1235,18 @@ impl Services {
         let (opp, opp_name) = key_of(s(&args["opponent"]))?;
         let lane = args["lane"].as_str().and_then(norm_lane).or_else(|| tl.main_lane(&key)).unwrap_or("MIDDLE");
         let b = self.provider.build(&key, lane, tier).await?;
-        let foe = crate::counter::Enemy { champion: opp_name, key: opp.clone(), items: vec![], opponent: true };
-        let advice = crate::counter::advise(&key, lane, &[], &[foe], &item_pool(&b.json), &sd.json["items"]);
+        let foes = [crate::counter::Enemy { champion: opp_name.clone(), key: opp.clone(), items: vec![], opponent: true }];
+        let pool = item_pool(&b.json);
+        let items = &sd.json["items"];
+        let advice = crate::counter::advise(&key, lane, &[], &foes, &pool, items);
         let raw = self.provider.matchup_games(&key, &opp, lane).await.unwrap_or(Value::Null);
-        Ok(
-            json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": b.matchup_json(lane, &opp), "advice": advice, "games": matchup_games(&sd, &raw) }),
-        )
+        let row = b.matchup_json(lane, &opp);
+        let start = start_advice(&key, &opp, &opp_name, row["gold15"].as_f64(), &b.json["options"]["startItems"], &game_starts(&raw), items);
+        // the way to the first item of the build
+        let core = &b.json["core"];
+        let first = ["3", "2", "4"].iter().find_map(|k| core[*k][0]["itemIds"][0].as_i64()).or_else(|| b.json["options"]["items"]["1"][0]["id"].as_i64());
+        let plan = first.map(|t| crate::counter::buy_plan(&key, &[], None, None, t, foes.first(), &pool, b.json["boots"].as_i64(), items)).unwrap_or(Value::Null);
+        Ok(json!({ "champion": key, "opponent": opp, "lane": lane, "base": b.base_wr(), "matchup": row, "advice": advice, "start": start, "plan": plan, "games": matchup_games(&sd, &raw) }))
     }
 
     /// The point to take at each level for a max order (`skills`, three ability numbers), from pro games with that order.
@@ -1207,6 +1269,26 @@ impl Services {
             .ok()
             .and_then(|b| arr(&b.json["skillOptions"]).iter().find(|o| arr(&o["order"]).iter().filter_map(Value::as_i64).eq(order.iter().copied())).cloned());
         Ok(json!({ "order": order, "levels": levels, "source": if games > 0 { "pros" } else { "derived" }, "games": games, "stats": stats }))
+    }
+
+    /// During a game: what to buy now on the way to `target` (the next item of the build path), against the lane opponent.
+    pub async fn buy_plan(&self, a: &Value) -> Res<Value> {
+        let champion = s(&a["champion"]);
+        let Some(target) = a["target"].as_i64() else { return Ok(Value::Null) };
+        let sd = self.sd.load().await?;
+        let ids = |v: &Value| arr(v).iter().filter_map(Value::as_i64).collect::<Vec<i64>>();
+        let lane = match a["lane"].as_str().filter(|l| !l.is_empty()) {
+            Some(l) => Some(l.to_string()),
+            None => self.provider.tierlist(None).await.ok().and_then(|tl| tl.main_lane(champion).map(String::from)),
+        };
+        let build = match &lane {
+            Some(lane) => self.provider.build(champion, lane, None).await.ok(),
+            None => None,
+        };
+        let pool = build.as_ref().map(|b| item_pool(&b.json)).unwrap_or_default();
+        let boots = build.as_ref().and_then(|b| b.json["boots"].as_i64());
+        let opp = arr(&a["enemies"]).iter().find(|e| e["opponent"] == true).map(|e| crate::counter::Enemy { champion: s(&e["champion"]).to_string(), key: s(&e["key"]).to_string(), items: ids(&e["items"]), opponent: true });
+        Ok(crate::counter::buy_plan(champion, &ids(&a["myItems"]), a["gold"].as_f64(), a["laneGold"].as_f64(), target, opp.as_ref(), &pool, boots, &sd.json["items"]))
     }
 
     pub async fn collection(&self) -> Res<Value> {
@@ -1459,6 +1541,33 @@ mod tests {
         // an early ended game is completed to 18 levels with 5/5/5/3 points
         let (levels, _) = skill_levels(&[1, 3, 2], &[qew[..14].to_vec()]);
         assert_eq!(levels, qew);
+    }
+
+    #[test]
+    fn start_items_follow_the_matchup_games_then_the_defensive_rule_then_the_usual_start() {
+        let items = json!({ "1054": { "name": "Doran's Shield" }, "1055": { "name": "Doran's Blade" }, "2003": { "name": "Health Potion" }, "1056": { "name": "Doran's Ring" } });
+        let options = json!([{ "ids": [1055, 2003, 3340], "pickrate": 70.0, "winrate": 0.5 }, { "ids": [2003, 1054], "pickrate": 25.0, "winrate": 0.51 }]);
+        let shield = (vec![1054, 2003], true);
+        let blade = (vec![1055, 2003], false);
+        // five games, four with the shield: the games decide
+        let a = start_advice("Trundle", "Garen", "Garen", Some(100.0), &options, &[shield.clone(), shield.clone(), blade.clone(), shield.clone(), shield.clone()], &items);
+        assert_eq!((a["items"].clone(), a["source"].as_str(), a["pickrate"].as_f64()), (json!([1054, 2003]), Some("games"), Some(25.0)));
+        assert_eq!(a["reason"], "4 of 5 high-elo games against Garen started with it (4 won)");
+        // too few games: melee into ranged takes the shield
+        let b = start_advice("Trundle", "Teemo", "Teemo", Some(-100.0), &options, &[blade.clone()], &items);
+        assert_eq!((b["items"].clone(), b["source"].as_str()), (json!([1054, 2003]), Some("rule")));
+        assert!(b["reason"].as_str().unwrap().starts_with("Teemo is ranged"));
+        // melee into melee, lane lost on average
+        let c = start_advice("Trundle", "Garen", "Garen", Some(-400.0), &options, &[], &items);
+        assert_eq!(c["reason"], "A hard lane (-400 gold at 15 on average): start defensive");
+        // nothing special: the usual start
+        let d = start_advice("Trundle", "Garen", "Garen", Some(50.0), &options, &[], &items);
+        assert_eq!((d["items"].clone(), d["source"].as_str()), (json!([1055, 2003]), Some("default")));
+        // no shield among the champion's starts: no defensive advice
+        let ring = json!([{ "ids": [1056, 2003, 2003], "pickrate": 90.0, "winrate": 0.5 }]);
+        let e = start_advice("Ryze", "Teemo", "Teemo", Some(-400.0), &ring, &[], &items);
+        assert_eq!((e["items"].clone(), e["source"].as_str()), (json!([1056, 2003, 2003]), Some("default")));
+        assert!(start_advice("Ryze", "Teemo", "Teemo", None, &json!([]), &[], &items).is_null());
     }
 
     #[test]

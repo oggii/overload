@@ -217,7 +217,7 @@ pub fn shape_build(sd: &Data, champion_key: &str, lane: Lane, tier: &str, raw: &
         "core": pick(&main["core"], json!({ "2": top(&raw["coreBuilds"]["coreItem2"], 5), "3": top(&raw["coreBuilds"]["coreItem3"], 5), "4": top(&raw["coreBuilds"]["coreItem4"], 5), "5": top(&raw["coreBuilds"]["coreItem5"], 5) })),
         "options": {
             "spells": options(&raw["summoners"], 4, &|s: &Value| json!({ "ids": [s["summonerId1"], s["summonerId2"]], "winrate": pct(&s["winrate"]), "pickrate": s["pickrate"] })),
-            "startItems": options(&raw["startItems"], 3, &|s: &Value| json!({ "ids": s["startItems"], "winrate": pct(&s["winrate"]), "pickrate": s["pickrate"] })),
+            "startItems": options(&raw["startItems"], 6, &|s: &Value| json!({ "ids": s["startItems"], "winrate": pct(&s["winrate"]), "pickrate": s["pickrate"] })),
             "boots": options(&raw["boots"], 4, &|s: &Value| json!({ "id": s["itemId"], "winrate": pct(&s["winrate"]), "pickrate": s["pickrate"] })),
             "items": (1..=5).map(|i| (i.to_string(), json!(options(&raw["items"][format!("item{i}")], 6, &rated)))).collect::<Map<String, Value>>(),
             "keystones": options(&raw["runes"]["primaryRuneId"], 4, &rated),

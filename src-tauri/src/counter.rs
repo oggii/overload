@@ -58,9 +58,189 @@ impl Items<'_> {
             }
         }
     }
+    /// The items `id` is combined from, one level down.
+    fn direct(&self, id: i64) -> Vec<i64> {
+        self.it(id)["from"].as_array().into_iter().flatten().filter_map(|x| x.as_i64().or_else(|| x.as_str().and_then(|s| s.parse().ok()))).collect()
+    }
     fn all_finished(&self, f: impl Fn(i64) -> bool) -> Vec<i64> {
         self.0.as_object().into_iter().flatten().filter_map(|(k, _)| k.parse().ok()).filter(|id| self.finished(*id) && f(*id)).collect()
     }
+}
+
+/// Items the statistics list in their transformed form; you buy the base form.
+const BASE_FORM: [(i64, i64); 3] = [(3040, 3003), (3042, 3004), (3121, 3119)];
+const BOOTS: i64 = 1001;
+const MERCS: i64 = 3111;
+const STEELCAPS: i64 = 3047;
+
+/// The damage an enemy deals now: what they bought decides once it is clear (an attack damage Teemo), else the champion.
+fn damage_kind(db: &Items, e: &Enemy) -> Option<&'static str> {
+    let gold = |tags: &[&str]| e.items.iter().filter(|id| tags.iter().any(|t| db.tag(**id, t))).map(|id| db.gold(*id)).sum::<f64>();
+    let (ap, ad) = (gold(&["SpellDamage"]), gold(&["Damage", "CriticalStrike"]));
+    if ap.max(ad) >= 800.0 && ap >= ad * 1.5 {
+        return Some("magic");
+    }
+    if ap.max(ad) >= 800.0 && ad >= ap * 1.5 {
+        return Some("physical");
+    }
+    let p = crate::coach::profile(&e.key)?;
+    let d = |k: &str| p["damage"][k].as_f64().unwrap_or(0.0);
+    if d("magic") >= 0.6 {
+        Some("magic")
+    } else if d("physical") >= 0.6 {
+        Some("physical")
+    } else {
+        None
+    }
+}
+
+/// Gold still needed for `id`: the recipe minus what is in the bag (each owned part counts once).
+fn need(db: &Items, id: i64, bag: &mut Vec<i64>) -> f64 {
+    if let Some(i) = bag.iter().position(|x| *x == id) {
+        bag.remove(i);
+        return 0.0;
+    }
+    let parts = db.direct(id);
+    if parts.is_empty() {
+        return db.gold(id);
+    }
+    let combine = (db.gold(id) - parts.iter().map(|p| db.gold(*p)).sum::<f64>()).max(0.0);
+    let mut rest = 0.0;
+    for p in parts {
+        rest += need(db, p, bag);
+    }
+    combine + rest
+}
+
+struct Part {
+    id: i64,
+    score: f64,
+    reason: String,
+    boots: bool,
+}
+
+/// The way to the next item (`target`) against the lane opponent: which part first, whether boots come before it,
+/// and, with `gold` known, what to buy right now.
+/// Parts: the one that defends against the opponent's damage first; health first when behind in lane; else damage.
+/// Boots before the item: Mercury's Treads into magic damage with crowd control, Plated Steelcaps into a basic
+/// attacker, each only if players of the champion buy them; plain Boots early as a melee champion into a ranged one.
+#[allow(clippy::too_many_arguments)]
+pub fn buy_plan(me_key: &str, my_items: &[i64], gold: Option<f64>, lane_gold: Option<f64>, target: i64, opponent: Option<&Enemy>, pool: &HashMap<i64, (f64, f64)>, default_boots: Option<i64>, items: &Value) -> Value {
+    let db = Items(items);
+    let target = BASE_FORM.iter().find(|(shown, _)| *shown == target).map(|(_, bought)| *bought).unwrap_or(target);
+    if !db.it(target).is_object() {
+        return Value::Null;
+    }
+    let me = crate::coach::profile(me_key);
+    let mine = |k: &str| me.map(|p| p["damage"][k].as_f64().unwrap_or(0.0)).unwrap_or(0.0);
+    let me_ranged = me.is_some_and(|p| p["ranged"] == true);
+    let kind = opponent.and_then(|o| damage_kind(&db, o));
+    let them = opponent.map(|o| o.champion.clone()).unwrap_or_else(|| "your opponent".to_string());
+    let prof = opponent.and_then(|o| crate::coach::profile(&o.key));
+    let pn = |k: &str| prof.map(|p| p[k].as_f64().unwrap_or(0.0)).unwrap_or(0.0);
+    let opp_ranged = prof.is_some_and(|p| p["ranged"] == true);
+    let cost = |id: i64| need(&db, id, &mut my_items.to_vec());
+    let owned = |id: i64| my_items.contains(&id);
+
+    // ---- boots: which, and whether they come before the item ----
+    let have_boots = my_items.iter().any(|id| db.boots(*id));
+    let bought = |id: i64| pool.get(&id).is_some_and(|x| x.0 >= 5.0) && db.it(id).is_object();
+    let usual = default_boots.filter(|id| db.it(*id).is_object());
+    let boots: Option<(i64, &'static str, String)> = if have_boots {
+        None
+    } else if kind == Some("magic") && pn("cc") >= 2.0 && bought(MERCS) {
+        Some((MERCS, "before", format!("{them} deals magic damage and has crowd control")))
+    } else if kind == Some("physical") && pn("sustained_dps") >= 3.0 && bought(STEELCAPS) {
+        Some((STEELCAPS, "before", format!("{them} fights with basic attacks, Steelcaps blunt them")))
+    } else if opponent.is_some() && opp_ranged && !me_ranged {
+        usual.map(|id| (id, "early", format!("{them} is ranged: plain Boots on the first back to dodge and close the gap")))
+    } else {
+        usual.map(|id| (id, "after", format!("nothing about {them} calls for early boots")))
+    };
+
+    // ---- the parts of the item, by what matters against this opponent ----
+    let defence = match kind {
+        Some("magic") => "SpellBlock",
+        Some("physical") => "Armor",
+        _ => "",
+    };
+    let rate = |id: i64| -> (f64, String) {
+        if !defence.is_empty() && db.tag(id, defence) {
+            return (3.0, format!("{them} deals {} damage", kind.unwrap_or("")));
+        }
+        if lane_gold.is_some_and(|g| g <= -300.0) && db.tag(id, "Health") {
+            return (2.0, "you are behind in lane: health first".to_string());
+        }
+        if (mine("magic") >= 0.55 && db.tag(id, "SpellDamage")) || (mine("physical") >= 0.55 && db.tag(id, "Damage")) {
+            let why = if lane_gold.is_some_and(|g| g >= 300.0) { "you are ahead: damage first" } else { "damage first" };
+            return (1.0 + db.gold(id) / 10_000.0, why.to_string());
+        }
+        (db.gold(id) / 10_000.0, String::new())
+    };
+    let mut order: Vec<Part> = Vec::new();
+    let mut bag = my_items.to_vec();
+    for d in db.direct(target) {
+        if let Some(i) = bag.iter().position(|x| *x == d) {
+            bag.remove(i);
+            continue;
+        }
+        if order.iter().any(|p| p.id == d) {
+            continue;
+        }
+        let (score, reason) = rate(d);
+        order.push(Part { id: d, score, reason, boots: false });
+    }
+    if let Some((id, when, why)) = &boots {
+        if *when == "before" {
+            order.push(Part { id: *id, score: 4.0, reason: why.clone(), boots: true });
+        } else if *when == "early" && !owned(BOOTS) {
+            order.push(Part { id: BOOTS, score: 3.5, reason: why.clone(), boots: true });
+        }
+    }
+    order.sort_by(|a, b| b.score.total_cmp(&a.score));
+
+    // ---- with the gold at hand ----
+    let full = cost(target);
+    let boots_first = boots.as_ref().is_some_and(|b| b.1 == "before");
+    let mut now = Value::Null;
+    let mut save = Value::Null;
+    if let Some(g) = gold {
+        if g >= full && !boots_first {
+            now = json!({ "id": target, "name": db.name(target), "gold": full, "reason": "you can finish it", "finish": true });
+        } else {
+            for p in &order {
+                if cost(p.id) <= g {
+                    now = json!({ "id": p.id, "name": db.name(p.id), "gold": cost(p.id), "reason": p.reason });
+                    break;
+                }
+                let mut subs: Vec<(f64, String, i64)> = db
+                    .direct(p.id)
+                    .into_iter()
+                    .filter(|s| !owned(*s))
+                    .map(|s| {
+                        let (score, why) = rate(s);
+                        (score, why, s)
+                    })
+                    .collect();
+                subs.sort_by(|a, b| b.0.total_cmp(&a.0));
+                if let Some(s) = subs.iter().find(|s| db.gold(s.2) <= g) {
+                    now = json!({ "id": s.2, "name": db.name(s.2), "gold": db.gold(s.2), "reason": if s.1.is_empty() { p.reason.clone() } else { s.1.clone() }, "toward": db.name(p.id) });
+                    break;
+                }
+            }
+            if now.is_null() {
+                if let Some(p) = order.first() {
+                    save = json!({ "id": p.id, "name": db.name(p.id), "missing": (cost(p.id) - g).max(0.0) });
+                }
+            }
+        }
+    }
+    json!({
+        "target": { "id": target, "name": db.name(target), "gold": full },
+        "now": now, "save": save, "kind": kind,
+        "order": order.iter().map(|p| json!({ "id": p.id, "name": db.name(p.id), "gold": cost(p.id), "reason": p.reason, "boots": p.boots })).collect::<Vec<_>>(),
+        "boots": boots.as_ref().map(|(id, when, why)| json!({ "id": id, "name": db.name(*id), "gold": cost(*id), "when": when, "reason": why })),
+    })
 }
 
 struct Need {
@@ -387,6 +567,58 @@ mod tests {
         let mr = find(&done, "mr").unwrap();
         assert_eq!((mr["have"]["id"].as_i64(), mr["item"].is_null(), mr["boots"].is_null()), (Some(3065), true, true));
         assert_eq!(done.last().unwrap()["kind"], "mr");
+    }
+
+    fn recipes() -> Value {
+        let it = |name: &str, gold: i64, tags: &[&str], from: &[i64]| json!({ "name": name, "gold": gold, "tags": tags, "from": from.iter().map(|x| x.to_string()).collect::<Vec<_>>(), "into": [], "maps11": true, "store": true });
+        json!({
+            "3065": it("Spirit Visage", 2700, &["Health", "SpellBlock"], &[3211, 3067]),
+            "3211": it("Spectre's Cowl", 1250, &["Health", "SpellBlock"], &[1028, 1033]),
+            "3067": it("Kindlegem", 800, &["Health"], &[1028]),
+            "1028": it("Ruby Crystal", 400, &["Health"], &[]),
+            "1033": it("Null-Magic Mantle", 400, &["SpellBlock"], &[]),
+            "1029": it("Cloth Armor", 300, &["Armor"], &[]),
+            "1036": it("Long Sword", 350, &["Damage"], &[]),
+            "1001": it("Boots", 300, &["Boots"], &[]),
+            "3111": it("Mercury's Treads", 1250, &["Boots", "SpellBlock"], &[1001, 1033]),
+            "3047": it("Plated Steelcaps", 1200, &["Boots", "Armor"], &[1001, 1029]),
+            "3006": it("Berserker's Greaves", 1100, &["Boots"], &[1001]),
+            "3078": it("Trinity Force", 3333, &["Health", "Damage"], &[3057, 3044]),
+            "3057": it("Sheen", 900, &[], &[]),
+            "3044": it("Phage", 1100, &["Health", "Damage"], &[1028, 1036]),
+        })
+    }
+
+    #[test]
+    fn buy_plan_orders_the_parts_against_the_opponent_and_moves_boots_forward_when_the_matchup_asks() {
+        let db = recipes();
+        let pool: HashMap<i64, (f64, f64)> = [(3111, (30.0, 0.5)), (3047, (12.0, 0.5))].into();
+        let ids = |v: &Value| v["order"].as_array().unwrap().iter().map(|p| p["id"].as_i64().unwrap()).collect::<Vec<_>>();
+        // Trundle into Teemo: Mercury's Treads before Spirit Visage, then the magic resist part, then the rest
+        let teemo = enemy("Teemo", &[], true);
+        let p = buy_plan("Trundle", &[], None, None, 3065, Some(&teemo), &pool, Some(3006), &db);
+        assert_eq!(ids(&p), [3111, 3211, 3067]);
+        assert_eq!((p["boots"]["id"].as_i64(), p["boots"]["when"].as_str(), p["now"].is_null()), (Some(3111), Some("before"), true));
+        // 450 gold: not enough for the boots, so their magic resist part
+        let p = buy_plan("Trundle", &[], Some(450.0), None, 3065, Some(&teemo), &pool, Some(3006), &db);
+        assert_eq!((p["now"]["id"].as_i64(), p["now"]["toward"].as_str(), p["now"]["reason"].as_str()), (Some(1033), Some("Mercury's Treads"), Some("Teemo deals magic damage")));
+        // nothing affordable: say what to save for
+        let p = buy_plan("Trundle", &[], Some(200.0), None, 3065, Some(&teemo), &pool, Some(3006), &db);
+        assert_eq!((p["now"].is_null(), p["save"]["id"].as_i64(), p["save"]["missing"].as_f64()), (true, Some(3111), Some(1050.0)));
+        // boots owned: no boots advice, the item's own parts, and what is owned is not asked for again
+        let p = buy_plan("Trundle", &[3111, 3211], Some(900.0), None, 3065, Some(&teemo), &pool, Some(3006), &db);
+        assert_eq!((p["boots"].is_null(), ids(&p), p["now"]["id"].as_i64(), p["target"]["gold"].as_f64()), (true, vec![3067], Some(3067), Some(1450.0)));
+        // an attack damage Teemo is answered by what he bought: Steelcaps instead of Mercury's Treads
+        let odd = enemy("Teemo", &[1036, 1036, 1036], true);
+        assert_eq!(buy_plan("Trundle", &[], None, None, 3065, Some(&odd), &pool, Some(3006), &db)["boots"]["id"], 3047);
+        // melee into melee without a reason: the usual boots after the item; ahead takes damage, behind takes health
+        let garen = enemy("Garen", &[], true);
+        let p = buy_plan("Trundle", &[], Some(3400.0), Some(400.0), 3078, Some(&garen), &pool, Some(3006), &db);
+        assert_eq!((p["boots"]["id"].as_i64(), p["boots"]["when"].as_str(), p["order"][0]["reason"].as_str()), (Some(3006), Some("after"), Some("you are ahead: damage first")));
+        assert_eq!((p["now"]["id"].as_i64(), p["now"]["finish"].as_bool()), (Some(3078), Some(true)));
+        let p = buy_plan("Trundle", &[], Some(1100.0), Some(-400.0), 3078, Some(&garen), &pool, Some(3006), &db);
+        assert_eq!((p["now"]["id"].as_i64(), p["now"]["reason"].as_str()), (Some(3044), Some("you are behind in lane: health first")));
+        assert!(buy_plan("Trundle", &[], None, None, 999, None, &pool, None, &db).is_null());
     }
 
     #[test]
