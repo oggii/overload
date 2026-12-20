@@ -236,7 +236,7 @@ pub fn buy_plan(
                     .collect();
                 subs.sort_by(|a, b| b.0.total_cmp(&a.0));
                 if let Some(s) = subs.iter().find(|s| db.gold(s.2) <= g) {
-                    now = json!({ "id": s.2, "name": db.name(s.2), "gold": db.gold(s.2), "reason": if s.1.is_empty() { p.reason.clone() } else { s.1.clone() }, "toward": db.name(p.id) });
+                    now = json!({ "id": s.2, "name": db.name(s.2), "gold": db.gold(s.2), "reason": if s.1.is_empty() && p.boots { p.reason.clone() } else { s.1.clone() }, "toward": db.name(p.id) });
                     break;
                 }
             }
