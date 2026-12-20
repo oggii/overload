@@ -17,12 +17,12 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactN
 const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
 
 /** The size slider. Keeps its own value while dragged, so it does not wait for the saved setting to come back. */
-function OverlaySize({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function OverlaySize({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
     <>
-      <input type="range" min={0.7} max={1.6} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label="Overlay size" />
+      <input type="range" min={0.7} max={1.6} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label={label} />
       <span className="num w-10 text-right text-meta text-ash">{Math.round(v * 100)}%</span>
     </>
   );
@@ -137,8 +137,10 @@ export default function SettingsPage() {
             </Section>
           </Col>
           <Col>
-            <Section title="Size and place" note="Both show the widgets on the game screen while you change them">
-              <Line label="Size"><OverlaySize value={ov.scale || 1} onChange={(v) => setOverlay({ scale: v })} /></Line>
+            <Section title="Size and place" note="Each widget has its own size. The widgets show on the game screen while you change them">
+              {([['alerts', 'Alert banners'], ['buy', 'Buy now'], ['skill', 'Skill point']] as const).map(([id, label]) => (
+                <Line key={id} label={label} hint="Size"><OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} /></Line>
+              ))}
               <Line label="Place the widgets" hint="Shows the widgets with a frame, so you can drag them. While this is on, clicks on the game screen go to the overlay; press Done there when finished."><button className="btn !h-7" onClick={() => call('overlay:move', { on: true }).then(() => toast('info', 'Move mode is on. Drag the widgets on the game screen, then press Done there.')).catch((e: any) => toast('error', e.message))}>Move widgets</button><button className="btn btn-ghost !h-7" onClick={() => call('overlay:move', { on: false })}>Stop</button></Line>
             </Section>
           </Col>

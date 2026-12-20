@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.10.1 (2026-12-20)
+- Overlay im Spiel: Alarm-Banner, «Jetzt kaufen» und der Skill-Punkt haben je eine eigene Grösse (Einstellungen > Overlay im Spiel).
+
 ## 0.10.0 (2026-12-20)
 - Die Einstellungen sind in Reiter sortiert: Allgemein, Champion-Auswahl, Overlay im Spiel, Alarme, Daten, Info und Updates.
 - Live-Seite: Der Build-Pfad und deine Matchup-Notizen stehen jetzt unter den Lanes, so sind beide Spalten gefüllt.

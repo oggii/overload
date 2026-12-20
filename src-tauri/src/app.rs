@@ -693,7 +693,7 @@ impl App {
                     o[k.as_str()] = v.clone();
                 }
                 self.store.set(&json!({ "overlay": o }));
-                if a.get("scale").is_some() {
+                if a.get("scale").is_some() || a.get("scales").is_some() {
                     // show the widgets for a moment, so the new size can be seen
                     self.overlay.preview_until.store(crate::util::now_ms() + 4000, std::sync::atomic::Ordering::Relaxed);
                 }

@@ -100,7 +100,8 @@ export default function Overlay() {
   const samples = moving || Date.now() < previewUntil;
   const banners = samples ? sample : o.alerts === false ? [] : visible;
   const place = (id: string) => ({ ...DEFAULTS[id], ...(o.widgets?.[id] || {}) });
-  const scale = o.scale || 1;
+  // each widget has its own size; one that was never set follows the old single size
+  const scale = (id: string) => o.scales?.[id] ?? o.scale ?? 1;
   const ready = sd && (live || samples);
   return (
     // the item icons read the game data from the app's context
@@ -114,11 +115,11 @@ export default function Overlay() {
             </div>
           </div>
         )}
-        <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale} label="Objective alerts">
+        <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale('alerts')} label="Objective alerts">
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
-        {ready && (samples || o.buy !== false) && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
-        {ready && (samples || o.skill !== false) && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
+        {ready && (samples || o.buy !== false) && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
+        {ready && (samples || o.skill !== false) && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>
   );

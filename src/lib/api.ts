@@ -45,7 +45,7 @@ export interface Settings {
   autoImportRunes: boolean; autoImportSpells: boolean; autoItemSet: boolean; flashKey: 'D' | 'F'; autoAccept: boolean; mains: string[]; chfPer1000Rp: number; notes: Record<string, Record<string, string>>;
   language?: 'en' | 'de';
   lastSeenVersion?: string;
-  overlay?: { enabled: boolean; alerts: boolean; buy?: boolean; skill?: boolean; scale: number; widgets: Record<string, { x: number; y: number }> };
+  overlay?: { enabled: boolean; alerts: boolean; buy?: boolean; skill?: boolean; scale: number; scales?: Record<string, number>; widgets: Record<string, { x: number; y: number }> };
   alerts?: { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean>; colors?: Record<string, string> };
 }
 export interface Status {

@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.10.1 (2026-12-20)
+- In-game overlay: alert banners, "Buy now" and the skill point each have their own size (Settings > In-game overlay).
+
 ## 0.10.0 (2026-12-20)
 - Settings are sorted into tabs: General, Champ select, In-game overlay, Alerts, Data, About and updates.
 - Live page: the build path and your matchup notes moved under the lanes, so both columns are filled.
