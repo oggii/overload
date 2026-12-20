@@ -8,6 +8,8 @@ public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -20,18 +22,22 @@ public static class W {
 }
 '@
 [void][W]::SetProcessDPIAware()
-$o = [W]::FindWindowW([NullString]::Value, 'OG Overload overlay')
-if ($o -eq [IntPtr]::Zero) { 'overlay window: none'; } else {
+# every overlay window: the installed app and a test build can both have one
+$all = @(); $h = [IntPtr]::Zero
+while (($h = [W]::FindWindowExW([IntPtr]::Zero, $h, [NullString]::Value, 'OG Overload overlay')) -ne [IntPtr]::Zero) { $all += $h }
+if (-not $all) { 'overlay window: none' }
+foreach ($o in $all) {
   $r = New-Object W+RECT; [void][W]::GetWindowRect($o, [ref]$r)
-  $ex = [W]::GetLong($o, -20).ToInt64()
-  "overlay window: visible=$([W]::IsWindowVisible($o)) at $($r.L),$($r.T) $($r.R - $r.L)x$($r.B - $r.T) clickThrough=$(($ex -band 0x20) -ne 0) noActivate=$(($ex -band 0x08000000) -ne 0) topmost=$(($ex -band 0x8) -ne 0)"
+  $ex = [W]::GetLong($o, -20).ToInt64(); $p = 0; [void][W]::GetWindowThreadProcessId($o, [ref]$p)
+  $who = if ((Get-CimInstance Win32_Process -Filter "ProcessId=$p").CommandLine -match '--mock') { 'mock' } else { 'installed' }
+  "overlay window ($who): visible=$([W]::IsWindowVisible($o)) at $($r.L),$($r.T) $($r.R - $r.L)x$($r.B - $r.T) clickThrough=$(($ex -band 0x20) -ne 0) noActivate=$(($ex -band 0x08000000) -ne 0) topmost=$(($ex -band 0x8) -ne 0)"
 }
 $f = [W]::GetForegroundWindow()
-"in front: '$([W]::Title($f))'" + $(if ($f -eq $o) { '  <-- THE OVERLAY HAS FOCUS' } else { '' })
+"in front: '$([W]::Title($f))'" + $(if ($all -contains $f) { '  <-- THE OVERLAY HAS FOCUS' } else { '' })
 if ($X -ge 0) {
   $p = New-Object W+POINT; $p.X = $X; $p.Y = $Y
   $hit = [W]::GetAncestor([W]::WindowFromPoint($p), 2)
-  "a click at $X,$Y lands on: '$([W]::Title($hit))'" + $(if ($hit -eq $o) { '  <-- ON THE OVERLAY' } else { '  (not the overlay)' })
+  "a click at $X,$Y lands on: '$([W]::Title($hit))'" + $(if ($all -contains $hit) { '  <-- ON THE OVERLAY' } else { '  (not the overlay)' })
 }
 if ($Shot) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

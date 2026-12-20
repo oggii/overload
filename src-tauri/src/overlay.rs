@@ -15,7 +15,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetForegroundWindow, GetWindowLongPtrW, IsIconic, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_HIDEWINDOW, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use crate::util::log;
@@ -65,6 +65,11 @@ fn foreground() -> isize {
     unsafe { GetForegroundWindow() }.0 as isize
 }
 
+/// What the window really does with a click right now, read from the window itself.
+fn is_click_through(raw: isize) -> bool {
+    unsafe { GetWindowLongPtrW(hwnd(raw), GWL_EXSTYLE) & WS_EX_TRANSPARENT.0 as isize != 0 }
+}
+
 /// Never activated by a click, and not in the Alt+Tab list.
 fn keep_passive(raw: isize) {
     let want = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
@@ -89,6 +94,7 @@ pub struct Overlay {
     interactive: AtomicBool,
     visible: AtomicBool,
     focus_warned: AtomicBool,
+    unsafe_warned: AtomicBool,
 }
 
 impl Overlay {
@@ -103,6 +109,7 @@ impl Overlay {
             interactive: AtomicBool::new(false),
             visible: AtomicBool::new(false),
             focus_warned: AtomicBool::new(false),
+            unsafe_warned: AtomicBool::new(false),
         }
     }
 
@@ -138,26 +145,37 @@ impl Overlay {
     }
 
     /// Mouse input: through to the game (normal), or to the overlay (move mode).
-    fn set_interactive(&self, w: &WebviewWindow, interactive: bool) {
-        let _ = w.set_ignore_cursor_events(!interactive);
-        if let Ok(h) = w.hwnd() {
-            self.own.store(h.0 as isize, Relaxed);
+    /// Checked against the window itself every round, and set again if it does not match.
+    fn set_interactive(&self, w: &WebviewWindow, raw: isize, interactive: bool) {
+        if self.interactive.swap(interactive, Relaxed) != interactive {
+            log(format!("[overlay] {}", if interactive { "move mode: takes the mouse" } else { "click-through" }));
         }
-        self.interactive.store(interactive, Relaxed);
-        log(format!("[overlay] {}", if interactive { "move mode: takes the mouse" } else { "click-through" }));
+        if is_click_through(raw) == interactive {
+            let _ = w.set_ignore_cursor_events(!interactive);
+        }
     }
 
     fn place(&self, r: Rect, moving: bool) {
         let Some(w) = self.window() else { return };
-        if self.own.load(Relaxed) == 0 || self.interactive.load(Relaxed) != moving {
-            self.set_interactive(&w, moving);
+        if self.own.load(Relaxed) == 0 {
+            if let Ok(h) = w.hwnd() {
+                self.own.store(h.0 as isize, Relaxed);
+            }
         }
         let raw = self.own.load(Relaxed);
         if raw == 0 {
             return;
         }
+        self.set_interactive(&w, raw, moving);
         // every round: the click-through switch above rewrites the window's style
         keep_passive(raw);
+        if !moving && !is_click_through(raw) {
+            // never on screen while it could take a click; the next round looks again
+            if !self.unsafe_warned.swap(true, Relaxed) {
+                log("[overlay] not shown yet: the window is not click-through");
+            }
+            return;
+        }
         if foreground() == raw && !self.focus_warned.swap(true, Relaxed) {
             log("[overlay] WARNING: the overlay window is in front (it should never take focus)");
         }
@@ -180,10 +198,16 @@ impl Overlay {
                 }
             }
         }
+        // leaving move mode with nothing to show: back to click-through right away, not at the next showing
+        let raw = self.own.load(Relaxed);
+        if raw != 0 && (self.interactive.load(Relaxed) || !is_click_through(raw)) {
+            if let Some(w) = self.app.get_webview_window(LABEL) {
+                self.set_interactive(&w, raw, false);
+            }
+        }
         if !self.visible.swap(false, Relaxed) {
             return;
         }
-        let raw = self.own.load(Relaxed);
         if raw != 0 {
             unsafe {
                 let _ = SetWindowPos(hwnd(raw), None, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
