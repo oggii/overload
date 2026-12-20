@@ -534,7 +534,8 @@ mod tests {
             }
             v
         };
-        let acts = [a(0, 157, true, Some(true)), a(5, 11, true, Some(false)), a(1, 0, true, Some(true)), a(6, 141, false, Some(false)), a(7, 39, true, None), a(2, 105, true, None)];
+        let acts =
+            [a(0, 157, true, Some(true)), a(5, 11, true, Some(false)), a(1, 0, true, Some(true)), a(6, 141, false, Some(false)), a(7, 39, true, None), a(2, 105, true, None)];
         let refs: Vec<&Value> = acts.iter().collect();
         let my_cells: HashSet<i64> = (0..5).collect();
         let empty = json!({ "myTeamBans": [], "theirTeamBans": [] });
