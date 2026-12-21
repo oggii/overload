@@ -255,9 +255,11 @@ impl Provider {
         if key.is_empty() {
             return Ok(Value::Null);
         }
+        // the fragment never reaches the site: it is the version of the reduced shape, so a cache written by an
+        // older app (without rune pages) is not served
         let path = match lane.and_then(crate::onetricks::role) {
-            Some(r) => format!("/champions/builds/{key}?role={r}"),
-            None => format!("/champions/builds/{key}"),
+            Some(r) => format!("/champions/builds/{key}?role={r}#2"),
+            None => format!("/champions/builds/{key}#2"),
         };
         Ok(self.onetricks.get_parsed(&path, Opts::ttl(6 * 3600), crate::onetricks::parse_page).await?)
     }

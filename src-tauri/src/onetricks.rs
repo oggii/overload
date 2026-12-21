@@ -194,28 +194,30 @@ pub fn blocks(root: &Value) -> Vec<Value> {
             _ => list(&n["children"]).iter().for_each(|c| parts(c, out)),
         }
     }
+    // videos sit anywhere: on their own, or inside a paragraph of a layout column
+    fn videos(n: &Value, out: &mut Vec<Value>) {
+        if n["type"] == "youtube" {
+            if let Some(id) = n["videoID"].as_str().filter(|i| !i.is_empty() && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+                out.push(json!({ "kind": "video", "url": format!("https://www.youtube.com/watch?v={id}") }));
+            }
+        }
+        list(&n["children"]).iter().for_each(|c| videos(c, out));
+    }
     fn walk(n: &Value, out: &mut Vec<Value>) {
         let kind = match (n["type"].as_str().unwrap_or(""), n["tag"].as_str().unwrap_or("")) {
             ("heading", "h1") => "h1",
             ("heading", _) => "h2",
             ("paragraph", _) | ("quote", _) => "p",
             ("listitem", _) => "li",
-            ("youtube", _) => {
-                if let Some(id) = n["videoID"].as_str().filter(|i| i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
-                    out.push(json!({ "kind": "video", "url": format!("https://www.youtube.com/watch?v={id}") }));
-                }
-                return;
-            }
-            _ => {
-                list(&n["children"]).iter().for_each(|c| walk(c, out));
-                return;
-            }
+            ("youtube", _) => return videos(n, out),
+            _ => return list(&n["children"]).iter().for_each(|c| walk(c, out)),
         };
         let mut p = Vec::new();
         parts(n, &mut p);
         if p.iter().any(|x| !x["t"].as_str().unwrap_or("").trim().is_empty()) {
             out.push(json!({ "kind": kind, "parts": p }));
         }
+        videos(n, out);
     }
     let mut out = Vec::new();
     walk(root, &mut out);
@@ -370,7 +372,7 @@ mod tests {
             { "type": "heading", "tag": "h1", "children": [text("About Riven", 0)] },
             { "type": "paragraph", "children": [text("Riven is a ", 0), text("highly mobile bruiser", 1), { "type": "linebreak" }, text("with combos.", 0)] },
             { "type": "paragraph", "children": [] },
-            { "type": "layout-container", "children": [{ "type": "layout-item", "children": [{ "type": "youtube", "videoID": "bWPzXYY3KQo" }, { "type": "list", "children": [{ "type": "listitem", "children": [text("Trade at level 3", 0)] }] }] }] },
+            { "type": "layout-container", "children": [{ "type": "layout-item", "children": [{ "type": "paragraph", "children": [{ "type": "youtube", "videoID": "bWPzXYY3KQo" }] }, { "type": "youtube", "videoID": "bad id/../x" }, { "type": "list", "children": [{ "type": "listitem", "children": [text("Trade at level 3", 0)] }] }] }] },
             { "type": "image", "src": "x" },
         ] } });
         let b = blocks(&doc["root"]);
