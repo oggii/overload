@@ -38,11 +38,7 @@ fn list(v: &Value) -> Vec<Value> {
 }
 /// `[[ids], share]` pairs, the first `n`, trinkets left out of item sets.
 fn sets(v: &Value, n: usize) -> Vec<Value> {
-    list(v)
-        .iter()
-        .take(n)
-        .map(|p| json!({ "ids": ids(&p[0]).into_iter().filter(|id| !matches!(id, 3340 | 3363 | 3364)).collect::<Vec<_>>(), "share": p[1] }))
-        .collect()
+    list(v).iter().take(n).map(|p| json!({ "ids": ids(&p[0]).into_iter().filter(|id| !matches!(id, 3340 | 3363 | 3364)).collect::<Vec<_>>(), "share": p[1] })).collect()
 }
 fn skill(slot: &Value) -> &'static str {
     match num(slot) {
@@ -123,8 +119,12 @@ mod tests {
         assert_eq!(r["components"][0]["ids"], json!([3070, 3803, 1026]));
         assert_eq!((r["boots"][0]["id"].as_i64(), r["skills"]["max"].clone(), r["skills"]["first"].clone()), (Some(3173), json!(["Q", "E", "W"]), json!(["E", "Q", "W"])));
         assert_eq!((r["spells"][0]["ids"].clone(), r["keystones"][0]["id"].as_i64()), (json!([6, 4]), Some(8992)));
-        assert_eq!((r["hardest"][0]["champion"].as_str(), r["recent"][0]["enemy"].as_i64(), r["recent"][0]["items"].clone()), (Some("Katarina"), Some(126), json!([1056, 6657, 3174])));
-        let html = format!("<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{}</script></html>", json!({ "page": "/champions/builds/[id]", "props": { "pageProps": pp } }));
+        assert_eq!(
+            (r["hardest"][0]["champion"].as_str(), r["recent"][0]["enemy"].as_i64(), r["recent"][0]["items"].clone()),
+            (Some("Katarina"), Some(126), json!([1056, 6657, 3174]))
+        );
+        let html =
+            format!("<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{}</script></html>", json!({ "page": "/champions/builds/[id]", "props": { "pageProps": pp } }));
         assert_eq!(parse_page(&html).unwrap()["games"], 500);
         assert_eq!(parse_page("<html>checkpoint</html>").unwrap_err().status, 200);
         let missing = "<script id=\"__NEXT_DATA__\" type=\"application/json\">{\"page\":\"/404\",\"props\":{}}</script>";

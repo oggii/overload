@@ -188,7 +188,11 @@ impl Bridge {
             return Ok(w);
         }
         let url = WebviewUrl::External(site.park.parse().expect("static url"));
-        let mut builder = WebviewWindowBuilder::new(&self.app, site.label, url).title(format!("{} (bridge)", site.name)).inner_size(1280.0, 860.0).visible(false).additional_browser_args(&browser_args());
+        let mut builder = WebviewWindowBuilder::new(&self.app, site.label, url)
+            .title(format!("{} (bridge)", site.name))
+            .inner_size(1280.0, 860.0)
+            .visible(false)
+            .additional_browser_args(&browser_args());
         if let Some(dir) = &self.data_dir {
             builder = builder.data_directory(dir.clone());
         }
@@ -230,7 +234,11 @@ impl Bridge {
         match self.eval(win, "({ host: location.host, title: document.title, ready: document.readyState })").await {
             Ok(s) => {
                 let title = s["title"].as_str().unwrap_or("").to_lowercase();
-                s["host"] == self.site.host && s["ready"] != "loading" && !title.contains("just a moment") && !title.contains("attention required") && !title.contains("security checkpoint")
+                s["host"] == self.site.host
+                    && s["ready"] != "loading"
+                    && !title.contains("just a moment")
+                    && !title.contains("attention required")
+                    && !title.contains("security checkpoint")
             }
             Err(_) => false,
         }
