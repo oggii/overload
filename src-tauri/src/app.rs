@@ -712,7 +712,7 @@ impl App {
                     o[k.as_str()] = v.clone();
                 }
                 self.store.set(&json!({ "overlay": o }));
-                if a.get("scale").is_some() || a.get("scales").is_some() || a.get("opacities").is_some() {
+                if a.get("scale").is_some() || a.get("scales").is_some() || a.get("opacities").is_some() || a.get("mapSize").is_some() {
                     // show the widgets for a moment, so the new size or opacity can be seen
                     self.overlay.preview_until.store(crate::util::now_ms() + 4000, std::sync::atomic::Ordering::Relaxed);
                 }
@@ -752,6 +752,10 @@ impl App {
                     o["widgets"] = json!({});
                 }
                 o["widgets"][id] = json!({ "x": x.clamp(0.0, 1.0), "y": y.clamp(0.0, 1.0) });
+                // the minimap frame keeps its bottom right corner when its size changes: remember the size it was placed at
+                if let (true, Some(size)) = (id == "map", a["size"].as_f64()) {
+                    o["mapAnchor"] = json!(size.clamp(0.05, 0.6));
+                }
                 self.store.set(&json!({ "overlay": o }));
                 let state = self.overlay_state();
                 self.send("overlay", state.clone());

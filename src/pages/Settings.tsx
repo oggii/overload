@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
-import { Section } from '../components/ui';
+import { Section, Tabs } from '../components/ui';
 import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
-import { widgetOpacity } from '../lib/overlay-look';
+import { MAP_SIZE, mapSize, widgetOpacity } from '../lib/overlay-look';
 import { fixedSeconds, frameThickness, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
@@ -21,7 +21,7 @@ const WIDGETS = [
   ['alerts', 'Alert banners', 'Dragon, Baron and the rest, the same as in this window. Which objectives and their colours: Alerts tab.'],
   ['buy', 'Buy now', 'What to buy with the gold you hold. Shows while you are dead and for 15 seconds when the advice changes.'],
   ['skill', 'Skill point', 'Which ability to level, while a point is open.'],
-  ['map', 'Minimap frame', 'Lights up around the minimap with each Map call (Alerts tab, Map training). Place it over your minimap and match its size.'],
+  ['map', 'Minimap frame', 'Lights up around the minimap with each Map call (Alerts tab, Map training). Its size is a share of the game\'s height, so it follows your resolution. Match it to your minimap: League\'s minimap scale makes the minimap about 18% to 36% tall.'],
 ] as const;
 
 // Text size of the app window. 100% is the size the app was designed at.
@@ -30,21 +30,21 @@ const TEXT_SIZES = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6];
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0">
-      <span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span>
+      <span><span className="block text-[14px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span>
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${value ? 'bg-rune' : 'bg-line'}`}><input type="checkbox" className="sr-only" checked={value} onChange={(e) => onChange(e.target.checked)} /><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink-deep transition-[left] ${value ? 'left-[18px]' : 'left-0.5'}`} /></span>
     </label>
   );
 }
-const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[13.5px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
+const Line = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <div className="flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0"><span><span className="block text-[14px] font-semibold">{label}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span><span className="flex shrink-0 items-center gap-2">{children}</span></div>;
 
 /** The size slider. Keeps its own value while dragged, so it does not wait for the saved setting to come back. */
-function OverlaySize({ value, onChange, label, min = 0.7, max = 1.6 }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number }) {
+function OverlaySize({ value, onChange, label, min = 0.7, max = 1.6, step = 0.05, digits = 0 }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number; step?: number; digits?: number }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
     <>
-      <input type="range" min={min} max={max} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label={label} />
-      <span className="num w-10 text-right text-meta text-ash">{Math.round(v * 100)}%</span>
+      <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => { setV(+e.target.value); onChange(+e.target.value); }} aria-label={label} />
+      <span className="num w-12 text-right text-meta text-ash">{(v * 100).toFixed(digits)}%</span>
     </>
   );
 }
@@ -90,12 +90,7 @@ export default function SettingsPage() {
 
   return (
     <div className="rise mx-auto max-w-[1180px] p-4">
-      <div className="mb-4 flex flex-wrap gap-1 border-b hair" role="tablist" aria-label="Settings">
-        {TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`-mb-px h-9 border-b-2 px-3.5 text-[13.5px] font-semibold ${tab === id ? 'border-rune text-rune' : 'border-transparent text-ash hover:text-bone'}`}>{label}</button>
-        ))}
-      </div>
+      <div className="mb-4"><Tabs tabs={TABS} value={tab} onChange={setTab} label="Settings" /></div>
 
       {tab === 'general' && (
         <Cols>
@@ -163,12 +158,14 @@ export default function SettingsPage() {
                 return (
                   <div key={id} className="border-b hair px-4 py-2.5 last:border-b-0">
                     <div className="flex items-center justify-between gap-4">
-                      <span><span className="block text-[13.5px] font-semibold">{label}</span><span className="block text-label text-ash">{hint}</span></span>
+                      <span><span className="block text-[14px] font-semibold">{label}</span><span className="block text-label text-ash">{hint}</span></span>
                       <Switch label={label} value={on} onChange={(v) => setOverlay({ [id]: v })} />
                     </div>
                     <div className={`mt-2 flex items-center justify-end gap-2 ${on ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!on}>
-                      <span className="text-meta text-dim">Size</span>
-                      <OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} />
+                      <span className="text-meta text-dim">{id === 'map' ? 'Size, of the game height' : 'Size'}</span>
+                      {id === 'map'
+                        ? <OverlaySize label="Size of the minimap frame" min={MAP_SIZE.min} max={MAP_SIZE.max} step={MAP_SIZE.step} digits={1} value={mapSize(ov)} onChange={(v) => setOverlay({ mapSize: v }).then(() => call('overlay:flash', { id: 'map', ms: 2500 })).catch(() => {})} />
+                        : <OverlaySize label={`Size of ${label}`} value={ov.scales?.[id] ?? ov.scale ?? 1} onChange={(v) => setOverlay({ scales: { ...(ov.scales || {}), [id]: v } })} />}
                     </div>
                     <div className={`mt-1.5 flex items-center justify-end gap-2 ${on ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!on}>
                       <span className="text-meta text-dim">Opacity</span>
@@ -223,7 +220,7 @@ export default function SettingsPage() {
           <Col>
             <Section title="DPM" note="Where the statistics come from">
               <Line label="DPM account" hint={status.dpm.me ? 'Signed in inside OG Overload. Premium pages use your own subscription.' : 'Not signed in: free data only. Sign in by hand in the DPM window; OG Overload never sees your password.'}><button className="btn" onClick={() => call('dpm:show', {})}>Open DPM window</button><button className="btn btn-ghost" onClick={async () => { const me = await call('dpm:me'); toast(me ? 'ok' : 'info', me ? 'Signed in to DPM.' : 'Not signed in to DPM.'); }}>Check</button></Line>
-              <Line label="DPM calls this session" hint={status.dpm.lastError ? `Last error: ${status.dpm.lastError}` : 'One call at a time, cached on disk.'}><span className="num text-[13px] text-ash">{status.dpm.calls ?? 0} sent · {status.dpm.cacheHits ?? 0} from cache</span></Line>
+              <Line label="DPM calls this session" hint={status.dpm.lastError ? `Last error: ${status.dpm.lastError}` : 'One call at a time, cached on disk.'}><span className="num text-label text-ash">{status.dpm.calls ?? 0} sent · {status.dpm.cacheHits ?? 0} from cache</span></Line>
             </Section>
           </Col>
           <Col>
@@ -239,7 +236,7 @@ export default function SettingsPage() {
         <Cols>
           <Col>
             <Section title="OG Overload" note="Private tool, not endorsed by Riot Games or DPM">
-              <Line label="Version" hint="Looks for a newer release at start and every three hours."><span className="num text-[13px] font-semibold">{status.version}</span><button className="btn !h-7" onClick={checkUpdates}>Check for updates</button></Line>
+              <Line label="Version" hint="Looks for a newer release at start and every three hours."><span className="num text-label font-semibold">{status.version}</span><button className="btn !h-7" onClick={checkUpdates}>Check for updates</button></Line>
               <p className="px-4 py-3 text-label text-ash">It reads the League client's local interface and the game's local live data. It injects nothing into the game and reads no memory.</p>
             </Section>
           </Col>

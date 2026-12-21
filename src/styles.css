@@ -45,6 +45,11 @@
 
   --radius-chip: 4px;
   --radius-box: 8px;
+
+  /* weights stop at 600: hierarchy comes from size and colour, not from heavier and heavier type */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 html, body, #root { height: 100%; }
@@ -65,7 +70,9 @@ body {
 .selectable { user-select: text; }
 
 .font-display { font-family: var(--font-display); font-variation-settings: 'wdth' 86; letter-spacing: -0.012em; }
-.kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--color-dim); }
+b, strong { font-weight: 600; }
+/* a quiet label above or beside a value: sentence case, no tracking */
+.kicker { font-size: 12px; font-weight: 500; color: var(--color-dim); }
 
 /* title bar drag strips (the window has no native frame): dragging is wired in src/lib/host.ts */
 .drag { user-select: none; }
@@ -86,7 +93,8 @@ body {
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
 
-/* rune-ring backdrop: one ambient motif, in the rail and behind the masthead only */
+/* rune-ring backdrop: one ambient motif, in the rail and behind the masthead only. It stands still: nothing on
+   screen moves unless something happened. */
 .rune-field {
   background-image:
     radial-gradient(circle at 78% 18%, oklch(0.43 0.125 262 / 0.42), transparent 46%),
@@ -96,12 +104,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 .rune-ring::before, .rune-ring::after { content: ''; position: absolute; inset: 9%; border-radius: 50%; border: 1px dashed oklch(0.81 0.125 228 / 0.13); }
 .rune-ring::after { inset: 24%; border-style: solid; border-color: oklch(0.68 0.18 300 / 0.14); }
 @media (prefers-reduced-motion: no-preference) {
-  .rune-ring { animation: rune-turn 90s linear infinite; }
-  .rune-ring.slow { animation-duration: 160s; animation-direction: reverse; }
   .pip-live { animation: pip 1.2s steps(1) infinite; }
   .rise { animation: rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
 }
-@keyframes rune-turn { to { transform: rotate(360deg); } }
 @keyframes pip { 50% { opacity: 0.25; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
@@ -109,7 +114,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .card { background: var(--color-ink-raised); border: 1px solid var(--color-line-soft); border-radius: var(--radius-box); min-width: 0; overflow-x: auto; }
 .hair { border-color: var(--color-line-soft); }
 .btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 13px;
   background: var(--color-ink-high); color: var(--color-bone); border: 1px solid var(--color-line);
 }
 .btn:hover:not(:disabled) { border-color: var(--color-rune-mid); }
@@ -117,13 +122,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 .btn-primary:hover:not(:disabled) { background: oklch(0.86 0.11 228); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--color-ash); }
 .btn-ghost:hover:not(:disabled) { color: var(--color-bone); border-color: var(--color-line); }
-.input { height: 30px; padding: 0 10px; border-radius: 6px; background: var(--color-ink-deep); border: 1px solid var(--color-line); color: var(--color-bone); font: inherit; font-size: 13px; }
+.input { height: 32px; padding: 0 12px; border-radius: 6px; background: var(--color-ink-deep); border: 1px solid var(--color-line); color: var(--color-bone); font: inherit; font-size: 13px; }
 .input:focus { outline: none; border-color: var(--color-rune-mid); }
 select.input { padding-right: 6px; }
 
 table.grid-table { width: 100%; border-collapse: collapse; }
-table.grid-table th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--color-dim); padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
-table.grid-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
+table.grid-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--color-dim); padding: 8px 12px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
+table.grid-table td { padding: 8px 12px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
 table.grid-table tr:last-child td { border-bottom: 0; }
 table.grid-table tbody tr:hover td { background: oklch(0.25 0.05 276 / 0.5); }
 /* a row that opens something: reachable by keyboard, with the focus ring inside the row */

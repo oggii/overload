@@ -30,20 +30,20 @@ export function OneTrickRunes({ pages, champion }: { pages: OtRunes[]; champion:
     try { await call('import:runepage', { champion, runes, label: 'one-tricks' }); toast('ok', 'Rune page sent to the client.'); } catch (e: any) { toast('error', e.message); } finally { setBusy(false); }
   };
   return (
-    <div className="border-b hair px-4 py-3">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="kicker">Rune page</span>
-        {pages.map((p, n) => (
-          <button key={n} type="button" onClick={() => setI(n)} aria-pressed={n === i} className={`flex h-7 items-center gap-1.5 rounded-[6px] border px-2 text-label ${n === i ? 'border-rune text-rune' : 'border-line text-ash hover:text-bone'}`}>
-            <RuneIcon id={p.keystone} size={18} /><span className="num">{share(p.share)}</span>
-          </button>
-        ))}
-        <span className="flex-1" />
-        <button type="button" className="btn !h-7" disabled={busy || !perks || !status.lcu.connected} title={!status.lcu.connected ? 'The League client is not running' : ''} onClick={send}>{busy ? 'Sending…' : 'Import this page'}</button>
-      </div>
-      <RunePage runes={runes} compact />
-      <div className="mt-2 flex items-center gap-1.5"><span className="text-meta text-dim">Shards</span>{page.shards.map((s, n) => <RuneIcon key={n} id={s} size={18} />)}</div>
-    </div>
+    <Section title="Rune page" note="What one-tricks play most"
+      right={<button type="button" className="btn btn-primary" disabled={busy || !perks || !status.lcu.connected} title={!status.lcu.connected ? 'The League client is not running' : ''} onClick={send}>{busy ? 'Sending…' : 'Import this page'}</button>}>
+      <div className="p-4"><RunePage runes={runes} /></div>
+      {pages.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-3">
+          <span className="kicker">Other pages</span>
+          {pages.map((p, n) => (
+            <button key={n} type="button" onClick={() => setI(n)} aria-pressed={n === i} className={`flex h-8 items-center gap-2 rounded-[6px] border px-2 text-label ${n === i ? 'border-rune text-rune' : 'border-line text-ash hover:text-bone'}`}>
+              <RuneIcon id={p.keystone} size={20} /><span className="num">{share(p.share)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -60,27 +60,29 @@ export function OneTrickCounters({ champion, lane, onPick }: { champion: string;
   const r = useCounters(champion, lane);
   const [sort, setSort] = useState<'hard' | 'easy' | 'games'>('hard');
   const [all, setAll] = useState(false);
+  const [find, setFind] = useState('');
   const d = r.data;
   const rows = useMemo(() => {
-    const list = [...(d?.matchups || [])];
+    const f = find.trim().toLowerCase();
+    const list = (d?.matchups || []).filter((m) => !f || champName(champs, m.champion).toLowerCase().includes(f));
     // few games say little: they go below the rest when sorting by win rate
     const solid = (m: Matchup) => (m.games >= 10 ? 0 : 1);
     if (sort === 'games') list.sort((a, b) => b.games - a.games);
     else list.sort((a, b) => solid(a) - solid(b) || (sort === 'hard' ? a.winrate - b.winrate : b.winrate - a.winrate));
     return list;
-  }, [d, sort]);
+  }, [d, sort, find, champs]);
   const name = champName(champs, champion);
   return (
     <Section title={`${name} counters`} note={d ? `Lane matchups of ${name} one-tricks${d.role ? ` · ${d.role}` : ''} · onetricks.gg` : 'onetricks.gg'}
-      right={<div className="flex gap-1">{([['hard', 'Hardest'], ['easy', 'Easiest'], ['games', 'Most played']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={`btn !h-7 ${sort === k ? '!border-rune !text-rune' : ''}`}>{l}</button>)}</div>}>
-      {!d ? <p className="px-4 py-3 text-label text-ash">{r.loading ? 'Asking onetricks.gg…' : r.error ? `onetricks.gg did not answer: ${r.error.message}` : 'No counter data for this champion.'}</p> : rows.length === 0 ? <Empty>No matchups on record.</Empty> : (
+      right={<div className="flex flex-wrap items-center gap-2"><input className="input !h-8 w-[160px]" placeholder="Find an opponent" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find an opponent" />{([['hard', 'Hardest'], ['easy', 'Easiest'], ['games', 'Most played']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={`btn !h-8 ${sort === k ? '!border-rune !text-rune' : ''}`}>{l}</button>)}</div>}>
+      {!d ? <p className="px-4 py-3 text-label text-ash">{r.loading ? 'Asking onetricks.gg…' : r.error ? `onetricks.gg did not answer: ${r.error.message}` : 'No counter data for this champion.'}</p> : rows.length === 0 ? <p className="px-4 py-3 text-label text-ash">{find ? 'No opponent by that name.' : 'No matchups on record.'}</p> : (
         <>
           <table className="grid-table">
             <thead><tr><th>Opponent</th><th>Games</th><th>Win</th><th>Gold@15</th><th>XP@15</th><th title="Solo kills on the opponent, and deaths to them">1v1</th></tr></thead>
             <tbody>
-              {(all ? rows : rows.slice(0, 10)).map((m) => (
+              {(all || find ? rows : rows.slice(0, 12)).map((m) => (
                 <tr key={m.champion} className={`${m.games < 10 ? 'opacity-60' : ''} ${onPick ? 'cursor-pointer hover:bg-ink-high' : ''}`} onClick={() => onPick?.(m.champion)} title={m.games < 10 ? 'Few games: read with care' : ''}>
-                  <td><span className="flex items-center gap-2"><ChampIcon k={m.champion} size={22} /><b>{champName(champs, m.champion)}</b></span></td>
+                  <td><span className="flex items-center gap-2"><ChampIcon k={m.champion} size={24} /><b>{champName(champs, m.champion)}</b></span></td>
                   <td className="num">{m.games}</td>
                   <td className={`num font-semibold ${m.winrate >= 0.5 ? 'text-win' : 'text-loss'}`}>{pct(m.winrate, 0)}</td>
                   <td className="num">{signed(m.gold15)}</td>
@@ -90,8 +92,8 @@ export function OneTrickCounters({ champion, lane, onPick }: { champion: string;
               ))}
             </tbody>
           </table>
-          {rows.length > 10 && <div className="border-t hair p-2 text-center"><button type="button" className="btn !h-7" onClick={() => setAll((a) => !a)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button></div>}
-          {d.bans.length > 0 && <div className="flex flex-wrap items-center gap-3 border-t hair px-4 py-2.5"><span className="kicker">What they ban</span>{d.bans.map((b) => <span key={b.champion} className="flex items-center gap-1.5 text-label"><ChampIcon k={b.champion} size={22} /><span className="num text-ash">{`${Math.round(b.share)}%`}</span></span>)}</div>}
+          {rows.length > 12 && !find && <div className="border-t hair p-2 text-center"><button type="button" className="btn !h-8" onClick={() => setAll((a) => !a)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button></div>}
+          {d.bans.length > 0 && <div className="flex flex-wrap items-center gap-4 border-t hair px-4 py-3"><span className="kicker">What they ban</span>{d.bans.map((b) => <span key={b.champion} className="flex items-center gap-2 text-label"><ChampIcon k={b.champion} size={24} /><span className="num text-ash">{`${Math.round(b.share)}%`}</span></span>)}</div>}
         </>
       )}
     </Section>
@@ -105,23 +107,25 @@ export function OneTrickRanking({ champion }: { champion: string }) {
   const { settings } = useApp();
   const r = useCall<{ season: string; players: Ranked[] }>('onetricks:ranking', { champion }, champion);
   const [all, setAll] = useState(false);
+  const [find, setFind] = useState('');
   const d = r.data;
   const name = champName(champs, champion);
   // profiles open for players on your own server, where the stats site knows them
   const home = (settings.accounts.find((a) => a.main) || settings.accounts[0])?.platform || 'EUW1';
   return (
-    <Section title={`Best ${name} players`} note={d ? `This season, all servers · ${d.players.length} players · onetricks.gg` : 'onetricks.gg'}>
+    <Section title={`Best ${name} players`} note={d ? `This season, all servers · ${d.players.length} players · onetricks.gg` : 'onetricks.gg'}
+      right={<input className="input !h-8 w-[180px]" placeholder="Find a player" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a player" />}>
       {!d ? <p className="px-4 py-3 text-label text-ash">{r.loading ? 'Asking onetricks.gg…' : r.error ? `onetricks.gg did not answer: ${r.error.message}` : 'No ranking for this champion.'}</p> : d.players.length === 0 ? <Empty>No players on record.</Empty> : (
         <>
           <table className="grid-table">
             <thead><tr><th>#</th><th>Player</th><th>Rank</th><th>Games</th><th>Win</th><th>KDA</th><th>CS/min</th><th>Gold@15</th><th>Build</th><th>Skills</th></tr></thead>
             <tbody>
-              {(all ? d.players : d.players.slice(0, 8)).map((p) => {
+              {(find.trim() ? d.players.filter((p) => p.player.toLowerCase().includes(find.trim().toLowerCase())) : all ? d.players : d.players.slice(0, 12)).map((p) => {
                 const id = p.player.replace(/\s+#/, '#');
                 return (
                   <tr key={p.rank + p.player}>
                     <td className="num text-ash">{p.rank}</td>
-                    <td><span className="flex items-center gap-1.5"><PlayerLink riotId={p.region === home ? id : null} className="max-w-[150px]"><b className="truncate">{id.split('#')[0]}</b></PlayerLink><span className="text-meta text-dim">{p.region?.replace(/\d+$/, '')}</span></span></td>
+                    <td><span className="flex items-center gap-2"><PlayerLink riotId={p.region === home ? id : null} className="max-w-[150px]"><b className="truncate">{id.split('#')[0]}</b></PlayerLink><span className="text-meta text-dim">{p.region?.replace(/\d+$/, '')}</span></span></td>
                     <td className="num whitespace-nowrap">{`${p.tier} ${num(p.lp)} LP`}</td>
                     <td className="num">{p.games}</td>
                     <td className={`num font-semibold ${p.winrate >= 50 ? 'text-win' : 'text-loss'}`}>{`${Math.round(p.winrate)}%`}</td>
@@ -135,7 +139,7 @@ export function OneTrickRanking({ champion }: { champion: string }) {
               })}
             </tbody>
           </table>
-          {d.players.length > 8 && <div className="border-t hair p-2 text-center"><button type="button" className="btn !h-7" onClick={() => setAll((a) => !a)}>{all ? 'Show fewer' : `Show all ${d.players.length}`}</button></div>}
+          {d.players.length > 12 && !find.trim() && <div className="border-t hair p-2 text-center"><button type="button" className="btn !h-8" onClick={() => setAll((a) => !a)}>{all ? 'Show fewer' : `Show all ${d.players.length}`}</button></div>}
         </>
       )}
     </Section>
@@ -163,10 +167,10 @@ export function OneTrickGuides({ champion, opponent }: { champion: string; oppon
       {!d ? <p className="px-4 py-3 text-label text-ash">{list.loading ? 'Asking onetricks.gg…' : list.error ? `onetricks.gg did not answer: ${list.error.message}` : 'No guides for this champion.'}</p> : d.guides.length === 0 ? <p className="px-4 py-3 text-label text-ash">{`Nobody has written a ${name} guide there yet.`}</p> : (
         <div className="flex flex-col">
           {d.guides.map((g) => (
-            <button key={g.id} type="button" onClick={() => setOpen(g)} className="flex items-center gap-3 border-b hair px-4 py-2.5 text-left last:border-b-0 hover:bg-ink-high">
+            <button key={g.id} type="button" onClick={() => setOpen(g)} className="flex items-center gap-3 border-b hair px-4 py-3 text-left last:border-b-0 hover:bg-ink-high">
               <span className="flex shrink-0 items-center gap-1">{g.keystone != null && <RuneIcon id={g.keystone} size={24} />}{g.coreItem != null && <ItemIcon id={g.coreItem} size={24} />}</span>
               <span className="min-w-0 flex-1">
-                <span data-no-i18n className="block truncate text-[13.5px] font-bold">{g.title}</span>
+                <span data-no-i18n className="block truncate text-[14px] font-bold">{g.title}</span>
                 <span className="block truncate text-meta text-ash">{`by ${g.author}${g.peak?.tier ? ` · peak ${g.peak.tier.charAt(0)}${g.peak.tier.slice(1).toLowerCase()}` : ''}${g.role ? ` · ${g.role}` : ''}${g.language && g.language !== 'en' ? ` · ${g.language.toUpperCase()}` : ''}`}</span>
               </span>
               <span className="num shrink-0 text-right text-meta text-ash"><span className="block">{`${num(g.words)} words${g.matchupWords ? `, ${num(g.matchupWords)} on matchups` : ''}`}</span><span className="block text-dim">{`${num(g.views)} views · ${dateShort(g.updated * 1000)}`}</span></span>
@@ -191,25 +195,25 @@ function GuideReader({ row, opponent, back }: { row: GuideRow; opponent?: string
   const tiers = useMemo(() => DIFF_ORDER.map((d) => ({ d, label: g?.matchups.find((m) => m.difficulty === d)?.label, list: (g?.matchups || []).filter((m) => m.difficulty === d && d) })).filter((t) => t.list.length), [g]);
   return (
     <Section title={<span data-no-i18n>{row.title}</span>} note={`by ${row.author} · ${num(row.views)} views · updated ${dateShort(row.updated * 1000)} · onetricks.gg`}
-      right={<div className="flex gap-1.5"><button type="button" className="btn !h-7" onClick={back}>Back to the guides</button><button type="button" className="btn !h-7" onClick={() => call('open:external', { url: guideUrl(row) }).catch(() => {})}>Open on onetricks.gg</button></div>}>
+      right={<div className="flex gap-2"><button type="button" className="btn !h-8" onClick={back}>Back to the guides</button><button type="button" className="btn !h-8" onClick={() => call('open:external', { url: guideUrl(row) }).catch(() => {})}>Open on onetricks.gg</button></div>}>
       {!g ? <p className="px-4 py-3 text-label text-ash">{r.loading ? 'Loading the guide…' : r.error ? `onetricks.gg did not answer: ${r.error.message}` : 'This guide could not be read.'}</p> : (
         <>
           {g.blocks.length === 0 && <p className="px-4 pt-3 text-label text-ash">This guide has no text, only builds and matchups.</p>}
-          <div data-no-i18n className="selectable max-h-[560px] overflow-y-auto px-4 py-3 text-[13.5px] leading-relaxed text-ash">
+          <div data-no-i18n className="selectable max-h-[560px] overflow-y-auto px-4 py-3 text-[14px] leading-relaxed text-ash">
                         {g.blocks.map((b, i) =>
-              b.kind === 'h1' ? <h3 key={i} className="mb-1 mt-4 font-display text-[17px] font-extrabold text-bone first:mt-0"><Parts parts={b.parts} /></h3>
-              : b.kind === 'h2' ? <h4 key={i} className="mb-1 mt-3 text-[14.5px] font-bold text-bone"><Parts parts={b.parts} /></h4>
+              b.kind === 'h1' ? <h3 key={i} className="mb-1 mt-4 font-display text-[18px] font-extrabold text-bone first:mt-0"><Parts parts={b.parts} /></h3>
+              : b.kind === 'h2' ? <h4 key={i} className="mb-1 mt-3 text-[14px] font-bold text-bone"><Parts parts={b.parts} /></h4>
               : b.kind === 'li' ? <p key={i} className="mb-1 flex gap-2"><span className="text-rune">•</span><span className="whitespace-pre-line"><Parts parts={b.parts} /></span></p>
-              : b.kind === 'video' ? <p key={i} className="mb-2"><button type="button" className="btn !h-7" onClick={() => call('open:external', { url: b.url }).catch(() => {})}>Open the video on YouTube</button></p>
+              : b.kind === 'video' ? <p key={i} className="mb-2"><button type="button" className="btn !h-8" onClick={() => call('open:external', { url: b.url }).catch(() => {})}>Open the video on YouTube</button></p>
               : <p key={i} className="mb-2 whitespace-pre-line"><Parts parts={b.parts} /></p>)}
           </div>
           {tiers.length > 0 && (
             <div className="border-t hair px-4 py-3">
               <div className="kicker mb-2">How hard the author rates each lane</div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {tiers.map((t) => (
                   <div key={t.d} className="flex items-start gap-3">
-                    <span className={`w-[104px] shrink-0 rounded-[4px] border px-1.5 py-0.5 text-center text-meta font-bold ${diffTone(t.d)}`}>{t.label || t.d}</span>
+                    <span className={`w-[104px] shrink-0 rounded-[4px] border px-2 py-1 text-center text-meta font-bold ${diffTone(t.d)}`}>{t.label || t.d}</span>
                     <span className="flex flex-wrap gap-1">{t.list.map((m) => <ChampIcon key={m.champion} k={m.champion} size={22} title={champName(champs, m.champion)} />)}</span>
                   </div>
                 ))}
@@ -218,14 +222,14 @@ function GuideReader({ row, opponent, back }: { row: GuideRow; opponent?: string
           )}
           {(notes.length > 0 || q) && (
             <div className="border-t hair">
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5"><span className="kicker">{`Matchup notes (${notes.length})`}</span><input className="input !h-7 w-[180px]" placeholder="Find an opponent" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find an opponent" /></div>
+              <div className="flex items-center justify-between gap-3 px-4 py-3"><span className="kicker">{`Matchup notes (${notes.length})`}</span><input className="input !h-8 w-[180px]" placeholder="Find an opponent" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find an opponent" /></div>
               <div className="selectable max-h-[420px] overflow-y-auto">
                 {notes.map((m) => (
-                  <div key={m.champion} className="flex gap-3 border-t hair px-4 py-2.5">
+                  <div key={m.champion} className="flex gap-3 border-t hair px-4 py-3">
                     <ChampIcon k={m.champion} size={30} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2"><b className="text-[13.5px]">{champName(champs, m.champion)}</b>{m.difficulty && <span className={`rounded-[4px] border px-1.5 text-meta font-bold ${diffTone(m.difficulty)}`}>{m.label || m.difficulty}</span>}</div>
-                      <p data-no-i18n className="mt-0.5 whitespace-pre-line text-label text-ash">{m.text}</p>
+                      <div className="flex flex-wrap items-center gap-2"><b className="text-[14px]">{champName(champs, m.champion)}</b>{m.difficulty && <span className={`rounded-[4px] border px-2 text-meta font-bold ${diffTone(m.difficulty)}`}>{m.label || m.difficulty}</span>}</div>
+                      <p data-no-i18n className="mt-1 whitespace-pre-line text-label text-ash">{m.text}</p>
                     </div>
                   </div>
                 ))}
@@ -239,23 +243,27 @@ function GuideReader({ row, opponent, back }: { row: GuideRow; opponent?: string
 }
 
 /** What a guide author wrote about one lane opponent, from the guide with the most matchup text (Draft, Live). */
-export function GuideNote({ champion, lane, opponent }: { champion: string; lane?: string | null; opponent: string }) {
+export function GuideNote({ champion, lane, opponent, lazy = false }: { champion: string; lane?: string | null; opponent: string; lazy?: boolean }) {
   const champs = useChamps();
   const [more, setMore] = useState(false);
-  const list = useCall<{ guides: GuideRow[] }>('onetricks:guides', { champion }, champion);
+  // `lazy` (Draft, Live): nothing is fetched until it is asked for
+  const [asked, setAsked] = useState('');
+  const on = !lazy || asked === `${champion}|${opponent}`;
+  const list = useCall<{ guides: GuideRow[] }>(on ? 'onetricks:guides' : null, { champion }, champion);
   const best = useMemo(() => {
     const role = lane ? ROLE[lane.toUpperCase()] : null;
     return [...(list.data?.guides || [])].filter((g) => g.matchupWords >= 150 && g.id && g.slug).sort((a, b) => Number(b.role === role) - Number(a.role === role) || b.matchupWords - a.matchupWords)[0] || null;
   }, [list.data, lane]);
   const g = useCall<Guide>(best ? 'onetricks:guide' : null, best ? { id: best.id, slug: best.slug } : null, best?.id || '');
   const m = g.data?.matchups.find((x) => x.champion.toLowerCase() === opponent.toLowerCase());
-  if (!best || !m || (!m.text && !m.difficulty)) return null;
+  if (!on) return <div className="border-b hair px-4 py-3 last:border-b-0"><button type="button" className="btn !h-8" onClick={() => setAsked(`${champion}|${opponent}`)}>{`Guide note vs ${champName(champs, opponent)}`}</button></div>;
+  if (!best || !m || (!m.text && !m.difficulty)) return lazy ? <p className="border-b hair px-4 py-3 text-label text-ash last:border-b-0">{list.loading || g.loading ? 'Looking for a guide note…' : 'No guide covers this lane'}</p> : null;
   const long = m.text.length > 260;
   return (
-    <div className="border-b hair px-4 py-2.5 last:border-b-0">
+    <div className="border-b hair px-4 py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="kicker">{`Guide note vs ${champName(champs, opponent)}`}</span>
-        {m.difficulty && <span className={`rounded-[4px] border px-1.5 text-meta font-bold ${diffTone(m.difficulty)}`}>{m.label || m.difficulty}</span>}
+        {m.difficulty && <span className={`rounded-[4px] border px-2 text-meta font-bold ${diffTone(m.difficulty)}`}>{m.label || m.difficulty}</span>}
         <span className="text-meta text-dim">{`by ${best.author}`}</span>
       </div>
       {m.text && <p data-no-i18n className="selectable mt-1 whitespace-pre-line text-label text-ash">{long && !more ? `${m.text.slice(0, 240).trimEnd()}…` : m.text}</p>}

@@ -20,9 +20,9 @@ export function TeamCompare({ g }: { g: any }) {
           const share = sum > 0 ? (x || 0) / sum : 0.5;
           return (
             <div key={label} className="grid grid-cols-[72px_minmax(0,1fr)_72px] items-center gap-3 px-4 py-1">
-              <b className={`num text-right text-[13px] ${x! > y! ? 'text-bone' : 'text-ash'}`}>{num(x)}</b>
+              <b className={`num text-right text-label ${x! > y! ? 'text-bone' : 'text-ash'}`}>{num(x)}</b>
               <div><div className="mb-0.5 text-center text-meta text-ash">{label}</div><div className="flex h-1.5 overflow-hidden rounded-full bg-ink-deep"><div className="bg-side-blue" style={{ width: `${share * 100}%` }} /><div className="flex-1 bg-side-red" /></div></div>
-              <b className={`num text-[13px] ${y! > x! ? 'text-bone' : 'text-ash'}`}>{num(y)}</b>
+              <b className={`num text-label ${y! > x! ? 'text-bone' : 'text-ash'}`}>{num(y)}</b>
             </div>
           );
         })}

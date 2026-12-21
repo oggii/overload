@@ -56,8 +56,8 @@ export function ItemAdvice({ champion, lane, myItems, enemies, data: given }: { 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="kicker">Your next situational item</span>
-                {top.now ? <span className="rounded-[4px] border border-warn/70 px-1.5 text-micro font-bold text-warn">BUY NOW</span> : <span className="text-meta text-dim">not urgent yet</span>}
-                {isFresh(top.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">NEW</span>}
+                {top.now ? <span className="rounded-[4px] border border-warn/70 px-1.5 text-micro font-bold text-warn">Buy now</span> : <span className="text-meta text-dim">not urgent yet</span>}
+                {isFresh(top.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">New</span>}
               </div>
               <div className="mt-0.5 font-display text-[18px] font-extrabold leading-tight">{`Buy ${pick.name}`} <span className="num text-[14px] font-bold text-ash">{num(pick.gold)}</span></div>
               <div className="mt-1 text-label text-bone">{`Why: ${top.reason}.`}</div>
@@ -88,7 +88,7 @@ export function ItemAdvice({ champion, lane, myItems, enemies, data: given }: { 
               <div key={r.kind} className="flex items-center gap-3 border-b hair px-4 py-2.5 last:border-b-0">
                 <ItemIcon id={pick.id} size={32} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 text-label"><span className="kicker">{r.title}</span><b>{pick.name}</b>{r.now ? <span className="text-micro font-bold text-warn">BUY NOW</span> : <span className="text-meta text-dim">later</span>}{isFresh(r.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">NEW</span>}</div>
+                  <div className="flex flex-wrap items-center gap-x-2 text-label"><span className="kicker">{r.title}</span><b>{pick.name}</b>{r.now ? <span className="text-micro font-bold text-warn">Buy now</span> : <span className="text-meta text-dim">later</span>}{isFresh(r.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">New</span>}</div>
                   <div className="text-meta text-ash">{r.reason}</div>
                 </div>
               </div>

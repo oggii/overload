@@ -94,7 +94,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="relative flex h-full">
         {/* rail */}
-        <aside className={`rune-field relative flex shrink-0 flex-col overflow-hidden border-r hair bg-ink-deep transition-[width] duration-150 ${narrow ? 'w-[56px]' : 'w-[188px]'}`}>
+        <aside className={`rune-field relative flex shrink-0 flex-col overflow-hidden border-r hair bg-ink-deep ${narrow ? 'w-[56px]' : 'w-[188px]'}`}>
           <div className="rune-ring" style={{ width: 300, height: 300, right: -170, top: -120 }} />
           <div className="rune-ring slow" style={{ width: 220, height: 220, left: -120, bottom: -60 }} />
           <div className={`drag relative flex h-[38px] items-center gap-2 ${narrow ? 'justify-center px-0' : 'pl-4 pr-1.5'}`}>
@@ -110,7 +110,7 @@ export default function App() {
                 {narrow ? (gi > 0 && <div className="mx-1.5 mb-2 border-t hair" />) : <div className="kicker px-2 pb-1">{g}</div>}
                 {NAV.filter((n) => n.group === g).map((n) => (
                   <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined} aria-label={narrow ? n.label : undefined} title={narrow ? n.label : undefined}
-                    className={`relative flex h-8 w-full items-center rounded-[6px] text-left text-[13px] font-semibold ${narrow ? 'justify-center' : 'gap-2.5 px-2'} ${page === n.id ? 'bg-rune-wash text-rune' : 'text-ash hover:bg-ink-raised hover:text-bone'}`}>
+                    className={`relative flex h-8 w-full items-center rounded-[6px] text-left text-label font-semibold ${narrow ? 'justify-center' : 'gap-2.5 px-2'} ${page === n.id ? 'bg-rune-wash text-rune' : 'text-ash hover:bg-ink-raised hover:text-bone'}`}>
                     <n.icon size={narrow ? 17 : 15} strokeWidth={2} />
                     {!narrow && <span className="flex-1 whitespace-nowrap">{n.label}</span>}
                     {hot(n.id) && <span className={`pip-live h-1.5 w-1.5 rounded-full bg-loss ${narrow ? 'absolute right-1.5 top-1.5' : ''}`} title="Happening now" />}
@@ -147,7 +147,7 @@ export default function App() {
             <div className="flex-1" />
             {status.mock && status.mockSteps && (
               <div className="no-drag flex items-center gap-1.5 text-meta">
-                <span className="rounded-[4px] bg-arcane-wash px-1.5 py-0.5 font-bold text-arcane">MOCK CLIENT</span>
+                <span className="rounded-[4px] bg-arcane-wash px-1.5 py-0.5 font-bold text-arcane">Mock client</span>
                 <select className="input !h-7" value={status.mockStep ?? 0} onChange={(e) => call('mock:step', { step: +e.target.value })} aria-label="Mock step">
                   {status.mockSteps.map((s, i) => <option key={s.key} value={i}>{i}. {s.label}</option>)}
                 </select>
@@ -173,7 +173,7 @@ export default function App() {
 
         {/* toasts */}
         <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] flex-col gap-2">
-          {toasts.map((t) => <div key={t.id} role="status" className={`rise selectable pointer-events-auto rounded-[8px] border px-3 py-2 text-[13px] shadow-lg ${t.kind === 'error' ? 'border-loss/50 bg-loss-wash' : t.kind === 'ok' ? 'border-win/40 bg-win-wash' : 'border-line bg-ink-high'}`}><b className={t.kind === 'error' ? 'text-loss' : t.kind === 'ok' ? 'text-win' : 'text-rune'}>{t.kind === 'error' ? 'Failed' : t.kind === 'ok' ? 'Done' : 'Note'}</b> {t.text}</div>)}
+          {toasts.map((t) => <div key={t.id} role="status" className={`rise selectable pointer-events-auto rounded-[8px] border px-3 py-2 text-label shadow-lg ${t.kind === 'error' ? 'border-loss/50 bg-loss-wash' : t.kind === 'ok' ? 'border-win/40 bg-win-wash' : 'border-line bg-ink-high'}`}><b className={t.kind === 'error' ? 'text-loss' : t.kind === 'ok' ? 'text-win' : 'text-rune'}>{t.kind === 'error' ? 'Failed' : t.kind === 'ok' ? 'Done' : 'Note'}</b> {t.text}</div>)}
         </div>
       </div>
     </Ctx.Provider>

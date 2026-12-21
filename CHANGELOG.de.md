@@ -2,6 +2,13 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.15.0 (2026-12-21)
+- Builds-Seite in fünf Reitern: Build, One-Tricks, Matchups, Spieler, Guides. Jeder Reiter lädt seine Daten erst beim Öffnen. Suchfelder für Gegner und Spieler.
+- Runenseiten sehen überall gleich aus (Builds, Draft, One-Tricks): jede Rune und jeder Splitter gleich gross, beide Bäume gleich hoch.
+- Minimap-Rahmen: eigene Grösse als Anteil der Spielhöhe (10% bis 45%), passt so zu jeder Auflösung und Minimap-Skalierung. Beim Ändern der Grösse bleibt die Ecke unten rechts, wo du sie hingesetzt hast.
+- Leichter: Das versteckte onetricks.gg-Fenster schliesst nach zwei Minuten ohne Gebrauch und öffnet bei Bedarf wieder. Die Guide-Notiz in Draft und Live lädt erst auf Klick. Die Ringe in der Seitenleiste drehen sich nicht mehr.
+- Aussehen: Beschriftungen in normaler Schreibweise statt Grossbuchstaben, ruhigere Schriftstärken, weniger Schriftgrössen, gleichmässige Abstände in Tabellen und Knöpfen.
+
 ## 0.14.0 (2026-12-21)
 Mehr von onetricks.gg auf der Builds-Seite:
 - Runenseite: die ganzen Seiten der One-Tricks (beide Bäume und Splitter), mit «Diese Seite importieren» in den Client.

@@ -28,7 +28,7 @@ export function TagPill({ t }: { t: Tag }) {
       {at && createPortal(
         <span role="tooltip" className="pointer-events-none fixed z-[60] w-64 rounded-[6px] border border-line bg-ink-raised px-3 py-2 shadow-lg"
           style={{ left: Math.max(8, Math.min(at.left + at.width / 2 - 128, innerWidth - 264)), top: at.top - 8, transform: 'translateY(-100%)' }}>
-          <span className={`block text-[13px] font-bold ${TONE[t.tone].split(' ')[1]}`}>{t.label}</span>
+          <span className={`block text-label font-bold ${TONE[t.tone].split(' ')[1]}`}>{t.label}</span>
           <span className="mt-0.5 block text-label text-bone">{t.hint}</span>
         </span>,
         document.body,
@@ -53,7 +53,7 @@ export function ProfileOverview({ p, rows }: { p: any; rows: GameRow[] }) {
       <TagRow tags={tags} empty="Not enough games for tags yet." />
       <div className="border-t hair px-4 py-3">
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <span className="text-[13.5px] font-bold">Personal patterns</span>
+          <span className="text-[14px] font-bold">Personal patterns</span>
           {pat && <span className="text-meta text-dim">{`Ranked Solo/Duo, ${pat.n} games, ${pct(pat.base, 0)} won overall`}</span>}
         </div>
         {!pat ? <p className="text-label text-ash">Needs 20 Ranked Solo/Duo games in the recent history.</p>
@@ -112,13 +112,13 @@ export function BasicStats({ p }: { p: any }) {
                 return <circle key={r.lane} cx="50" cy="50" r={R} fill="none" stroke={LANE_COLOR[r.lane] || 'var(--color-ash)'} strokeWidth="12" strokeDasharray={`${Math.max(len - 1.2, 0.5)} ${C}`} strokeDashoffset={-off} />;
               })}
               <g className="rotate-90" style={{ transformOrigin: '50px 50px' }}>
-                <text x="50" y="45" textAnchor="middle" className="fill-ash" style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em' }}>MAIN</text>
+                <text x="50" y="45" textAnchor="middle" className="fill-ash" style={{ fontSize: 10, fontWeight: 600 }}>Main</text>
                 <text x="50" y="60" textAnchor="middle" className="fill-bone" style={{ fontSize: 14, fontWeight: 800 }}>{laneLabel(roles[0].lane)}</text>
               </g>
             </svg>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               {roles.map((r) => (
-                <div key={r.lane} className="grid grid-cols-[10px_18px_minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 text-[13px]">
+                <div key={r.lane} className="grid grid-cols-[10px_18px_minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 text-label">
                   <span className="h-2.5 w-2.5 rounded-[2px]" style={{ background: LANE_COLOR[r.lane] || 'var(--color-ash)' }} />
                   <LaneIcon lane={r.lane} size={16} />
                   <span className="truncate font-semibold">{laneLabel(r.lane)}</span>

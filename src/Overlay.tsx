@@ -7,13 +7,13 @@ import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick, startSe
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
-import { widgetOpacity } from './lib/overlay-look';
+import { mapPlace, mapSize, widgetOpacity } from './lib/overlay-look';
 
 const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
 
 /** A widget at a place given as a share of the game window. In move mode it shows a frame and follows the pointer. */
-function Widget({ id, pos, moving, scale, opacity = 1, label, children }: { id: string; pos: { x: number; y: number }; moving: boolean; scale: number; opacity?: number; label: string; children: ReactNode }) {
+function Widget({ id, pos, moving, scale, opacity = 1, label, placed, children }: { id: string; pos: { x: number; y: number }; moving: boolean; scale: number; opacity?: number; label: string; placed?: Record<string, number>; children: ReactNode }) {
   const [at, setAt] = useState(pos);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const latest = useRef(at);
@@ -28,7 +28,7 @@ function Widget({ id, pos, moving, scale, opacity = 1, label, children }: { id: 
     latest.current = { x: clamp(e.clientX / innerWidth - drag.current.dx), y: clamp(e.clientY / innerHeight - drag.current.dy) };
     setAt(latest.current);
   };
-  const up = () => { if (!drag.current) return; drag.current = null; call('overlay:place', { id, ...latest.current }).catch(() => {}); };
+  const up = () => { if (!drag.current) return; drag.current = null; call('overlay:place', { id, ...latest.current, ...(placed || {}) }).catch(() => {}); };
   return (
     <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       className={`absolute ${moving ? 'cursor-move rounded-[8px] outline-dashed outline-2 outline-offset-8 outline-rune' : ''}`}
@@ -41,11 +41,11 @@ function Widget({ id, pos, moving, scale, opacity = 1, label, children }: { id: 
 }
 
 /** A frame around the minimap that lights up with a Map call: a plain border fading in and out, nothing running in between. */
-function MapFrame({ litUntil, sample, color, thickness }: { litUntil: number; sample: boolean; color: string; thickness: number }) {
+function MapFrame({ litUntil, sample, color, thickness, size }: { litUntil: number; sample: boolean; color: string; thickness: number; size: number }) {
   const [, tick] = useState(0);
   const lit = sample || Date.now() < litUntil;
   useEffect(() => { const left = litUntil - Date.now(); if (left <= 0) return; const t = setTimeout(() => tick((n) => n + 1), left + 50); return () => clearTimeout(t); }, [litUntil]);
-  const side = Math.round(innerHeight * 0.2);
+  const side = Math.round(innerHeight * size);
   return <div data-map-frame="" style={{ width: side, height: side, opacity: lit ? 1 : 0, transition: lit ? 'opacity 120ms ease-out' : 'opacity 600ms ease-in', border: `${thickness}px solid ${color}`, borderRadius: 6 }} />;
 }
 
@@ -130,9 +130,8 @@ export default function Overlay() {
   const samples = moving || Date.now() < previewUntil;
   // a widget that is switched off stays off, also in the previews and in move mode
   const banners = o.alerts === false ? [] : samples ? sample : visible;
-  // the minimap frame's first place: 6 px inside the bottom right corner, whatever the window's shape
-  const mapCorner = { x: 1 - (innerHeight * 0.1 + 6) / innerWidth, y: 1 - (innerHeight * 0.2 + 6) / innerHeight };
-  const place = (id: string) => ({ ...(id === 'map' ? mapCorner : DEFAULTS[id]), ...(o.widgets?.[id] || {}) });
+  // the minimap frame is sized as a share of the game's height and keeps its bottom right corner (overlay-look.ts)
+  const place = (id: string) => (id === 'map' ? mapPlace(o, innerWidth, innerHeight) : { ...DEFAULTS[id], ...(o.widgets?.[id] || {}) });
   // each widget has its own size; one that was never set follows the old single size
   const scale = (id: string) => o.scales?.[id] ?? o.scale ?? 1;
   const opacity = (id: string) => widgetOpacity(o, id);
@@ -153,7 +152,7 @@ export default function Overlay() {
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
         {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} opacity={opacity('buy')} label="Buy now"><BuyCard d={live} sample={samples} sd={sd} /></Widget>}
-        {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={scale('map')} opacity={opacity('map')} label="Minimap frame"><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} /></Widget>}
+        {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={1} opacity={opacity('map')} label="Minimap frame" placed={{ size: mapSize(o) }}><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} size={mapSize(o)} /></Widget>}
         {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} opacity={opacity('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>

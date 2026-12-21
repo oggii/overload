@@ -147,7 +147,7 @@ export function Banner({ s, nowGame, color, onClick }: { s: Shown; nowGame: numb
   const inner = (
     <>
       <span className="whitespace-nowrap font-display text-[20px] font-extrabold leading-none" style={{ color: c }}>{now ? s.text : s.text.replace(/ in .*$/, '')}</span>
-      {!now && <span className="num font-display text-[26px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
+      {!now && <span className="num font-display text-[28px] font-extrabold leading-none text-bone">{clock(Math.max(0, s.at - nowGame))}</span>}
     </>
   );
   return onClick ? <button onClick={onClick} className={`pointer-events-auto ${frame}`} style={style}>{inner}</button> : <div className={frame} style={style}>{inner}</div>;

@@ -34,7 +34,7 @@ export default function TierList() {
               {rows.map((r, i) => (
                 <tr key={r.key + r.lane} {...rowLink(() => go('builds', { champion: r.key, lane: r.lane }), i === 0)}>
                   <td className="text-dim">{i + 1}</td>
-                  <td><span className="flex items-center gap-2"><ChampIcon id={r.id} size={26} /><b>{champName(champs, r.key)}</b>{mains.has(r.key.toLowerCase()) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">MAIN</span>}</span></td>
+                  <td><span className="flex items-center gap-2"><ChampIcon id={r.id} size={26} /><b>{champName(champs, r.key)}</b>{mains.has(r.key.toLowerCase()) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">Main</span>}</span></td>
                   <td className="text-ash"><LaneIcon lane={r.lane} /></td>
                   <td className={`font-display text-[15px] font-bold ${letterTone(r.tier)}`}>{r.tier}</td>
                   <td>{r.score.toFixed(1)}</td>

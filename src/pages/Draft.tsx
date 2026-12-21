@@ -73,7 +73,7 @@ export default function Draft() {
         <div className="w-[300px] min-[1400px]:w-[420px]">
           {wp ? (
             <>
-              <div className="flex items-end justify-between"><span className="num font-display text-[26px] font-extrabold leading-none text-side-blue">{pct(wp.p, 0)}</span><span className="kicker whitespace-nowrap">Draft win chance</span><span className="num font-display text-[26px] font-extrabold leading-none text-side-red">{pct(1 - wp.p, 0)}</span></div>
+              <div className="flex items-end justify-between"><span className="num font-display text-[28px] font-extrabold leading-none text-side-blue">{pct(wp.p, 0)}</span><span className="kicker whitespace-nowrap">Draft win chance</span><span className="num font-display text-[28px] font-extrabold leading-none text-side-red">{pct(1 - wp.p, 0)}</span></div>
               <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-ink"><div className="bg-side-blue transition-[width] duration-500" style={{ width: `${wp.p * 100}%` }} /><div className="flex-1 bg-side-red" /></div>
               <div className="num mt-1 flex flex-wrap justify-center gap-x-4 text-meta text-ash">{Object.entries(wp.parts as Record<string, number>).map(([k, v]) => <span key={k} className="whitespace-nowrap">{PART_LABEL[k]} <b className={v > 0.005 ? 'text-win' : v < -0.005 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}<span className="whitespace-nowrap text-dim">{wp.picked[0]} vs {wp.picked[1]} picks</span></div>
             </>
@@ -101,7 +101,7 @@ export default function Draft() {
                         <span className="num w-5 text-label text-dim">{i + 1}</span>
                         <ChampIcon id={c.id} size={36} />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-[13px] font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">MAIN</span>}{c.mastery && <span className="num rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-ash" title={num(c.mastery.points) + ' mastery points'}>M{c.mastery.level}</span>}{c.offMeta && <span className="rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-warn">off-meta</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
+                          <div className="flex items-center gap-2"><b className="truncate text-[14px]">{champName(champs, c.key)}</b><span className={`font-display text-label font-bold ${letterTone(c.letter)}`}>{c.letter}</span>{c.isMain && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">Main</span>}{c.mastery && <span className="num rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-ash" title={num(c.mastery.points) + ' mastery points'}>M{c.mastery.level}</span>}{c.offMeta && <span className="rounded-[4px] bg-ink-deep px-1.5 text-micro font-semibold text-warn">off-meta</span>}{c.current && <Pill tone="text-rune">{d.me?.locked ? 'locked' : 'hovering'}</Pill>}</div>
                           <div className="num flex flex-wrap gap-x-3 text-meta text-ash">{Object.entries(c.parts as Record<string, number>).map(([k, v]) => <span key={k}>{PART_LABEL[k]} <b className={v > 0.01 ? 'text-win' : v < -0.01 ? 'text-loss' : 'text-ash'}>{v >= 0 ? '+' : '−'}{Math.abs(pts(v)).toFixed(1)}</b></span>)}{c.personal && <span className="text-dim">{c.personal.games} games, {pct(c.personal.wins / c.personal.games, 0)}</span>}</div>
                         </div>
                         <div className="num text-right"><div className={`font-display text-[20px] font-bold leading-none ${c.expectedWr >= 0.52 ? 'text-win' : c.expectedWr < 0.49 ? 'text-loss' : 'text-bone'}`}>{pct(c.expectedWr)}</div><div className="text-micro text-dim">expected</div></div>
@@ -124,7 +124,7 @@ export default function Draft() {
               {d.build ? (
                 <Section title={`${champName(champs, d.build.key)} ${LANE_LABEL[d.build.lane]}`} note={d.build.forIntent ? 'Build for your hover' : 'Build for your pick'} right={<ImportBar champion={d.build.key} lane={d.build.lane} />}>
                   {d.build.matchup?.key && <div className="flex items-center gap-2 border-b hair px-4 py-2 text-label"><span className="text-ash">Lane vs</span><ChampIcon k={d.build.matchup.key} size={20} /><b>{champName(champs, d.build.matchup.key)}</b>{d.build.matchup.wr != null ? <><Wr v={d.build.matchup.wr} n={d.build.matchup.n} base={d.build.baseWr} />{d.build.matchup.gold15 != null && <span className="num text-ash">gold@15 <b className={d.build.matchup.gold15 >= 0 ? 'text-win' : 'text-loss'}>{d.build.matchup.gold15 >= 0 ? '+' : '−'}{num(Math.abs(d.build.matchup.gold15))}</b></span>}</> : <span className="text-dim">no data for this matchup</span>}</div>}
-                  <div className="p-4"><RunePage runes={d.build.runes} compact /></div>
+                  <div className="p-4"><RunePage runes={d.build.runes} /></div>
                   <div className="flex flex-wrap items-center gap-5 border-t hair px-4 py-3">
                     <div><div className="kicker mb-1">Spells</div><div className="flex gap-1.5">{(d.build.spells || []).map((s: number) => <SpellIcon key={s} id={s} size={26} />)}</div></div>
                     <div><div className="kicker mb-1">Start</div><div className="flex gap-1.5">{(d.build.startItems || []).map((s: number, i: number) => <ItemIcon key={i} id={s} size={26} />)}</div></div>
@@ -166,7 +166,7 @@ function TeamColumn({ title, tone, team, bans, enemy, comp }: { title: string; t
         <div key={p.cellId} className={`flex items-center gap-2.5 border-b hair px-3 py-2.5 min-[1300px]:gap-3 min-[1300px]:px-4 ${p.isMe ? 'bg-rune-wash' : ''}`}>
           <span className="shrink-0 origin-left scale-[0.82] min-[1300px]:scale-100"><ChampIcon id={p.championId || null} size={44} dim={p.intent} /></span>
           <div className="min-w-0">
-            <div className="truncate text-[13.5px] font-bold">{p.key ? champName(champs, p.key) : <span className="font-normal text-dim">picking…</span>}{p.isMe && <span className="ml-1.5 text-meta font-semibold text-rune">you</span>}</div>
+            <div className="truncate text-[14px] font-bold">{p.key ? champName(champs, p.key) : <span className="font-normal text-dim">picking…</span>}{p.isMe && <span className="ml-1.5 text-meta font-semibold text-rune">you</span>}</div>
             <div className="flex flex-wrap items-center gap-x-1.5 text-meta text-ash"><LanePicker seat={p} />{enemy && p.laneGuessed && p.key && <span className="text-dim">guessed</span>}{p.intent && <span className="text-dim">hover</span>}{p.locked && <span className="text-win">locked</span>}</div>
           </div>
           {!enemy && (p.spells?.[0] > 0) && <div className="ml-auto hidden shrink-0 flex-col gap-1 min-[1300px]:flex"><SpellIcon id={p.spells[0]} size={18} /><SpellIcon id={p.spells[1]} size={18} /></div>}

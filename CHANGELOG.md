@@ -4,6 +4,13 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.15.0 (2026-12-21)
+- Builds page in five tabs: Build, One-tricks, Matchups, Players, Guides. Each tab loads its data when you open it. Search fields for opponents and players.
+- Rune pages look the same everywhere (Builds, Draft, one-tricks): every rune and shard the same size, both trees the same height.
+- Minimap frame: its own size setting, as a share of the game's height (10% to 45%), so it fits every resolution and minimap scale. Changing the size keeps the frame's bottom right corner where you put it.
+- Lighter: the hidden onetricks.gg window closes after two minutes without use and opens again when needed. The guide note in Draft and Live loads when you ask for it. The rings in the side rail no longer turn.
+- Look: labels in sentence case instead of capitals, calmer type weights, fewer text sizes, even spacing in tables and buttons.
+
 ## 0.14.0 (2026-12-21)
 More from onetricks.gg on the Builds page:
 - Rune page: the full pages one-tricks play (both trees and shards), with "Import this page" into the client.

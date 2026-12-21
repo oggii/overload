@@ -21,7 +21,7 @@ export function CandidateFilters({ value, onChange, hidden }: { value: Filters; 
     setQ('');
     await call('draft:add', { champion: c.key });
   };
-  const chip = (on: boolean) => `rounded-[5px] border px-2 py-1 text-meta font-semibold ${on ? 'border-rune bg-rune-wash text-rune' : 'border-line-soft text-ash hover:text-bone'}`;
+  const chip = (on: boolean) => `rounded-[6px] border px-2 py-1 text-meta font-semibold ${on ? 'border-rune bg-rune-wash text-rune' : 'border-line-soft text-ash hover:text-bone'}`;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b hair px-4 py-2">
       <button className={chip(value.pool)} aria-pressed={value.pool} onClick={() => onChange({ ...value, pool: !value.pool })} title="Only your mains and champions you played 3+ games this season">My pool</button>
@@ -33,7 +33,7 @@ export function CandidateFilters({ value, onChange, hidden }: { value: Filters; 
       </label>
       {hidden > 0 && <span className="text-meta text-dim">{hidden} hidden</span>}
       <form className="ml-auto flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <input className="input !h-7 w-[176px] !text-label" list="draft-champs" placeholder="Score a champion…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Add a champion to the list" />
+        <input className="input !h-7 w-[176px] !text-label" list="draft-champs" placeholder="Score a champion" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Add a champion to the list" />
         <datalist id="draft-champs">{sd.champions.map((c) => <option key={c.key} value={c.name} />)}</datalist>
         <button className="btn !h-7 !px-2 !text-meta" disabled={!q.trim()}>Add</button>
       </form>

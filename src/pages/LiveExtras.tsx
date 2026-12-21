@@ -80,7 +80,7 @@ export function Scout({ ally, enemy }: { ally: any[]; enemy: any[] }) {
       <div className={`flex items-center gap-2.5 px-3 py-1.5 ${right ? 'flex-row-reverse text-right' : ''}`}>
         <ChampIcon k={p.key} size={28} />
         <div className="min-w-0 flex-1">
-          <div className={`flex items-center gap-1.5 ${right ? 'flex-row-reverse' : ''}`}><b className="selectable truncate text-label">{p.name}</b>{tag && <span className={`rounded-[3px] px-1 text-micro font-bold ${tag === 'one-trick' ? 'bg-rune-wash text-rune' : 'bg-ink-deep text-ash'}`}>{tag}</span>}</div>
+          <div className={`flex items-center gap-1.5 ${right ? 'flex-row-reverse' : ''}`}><b className="selectable truncate text-label">{p.name}</b>{tag && <span className={`rounded-[4px] px-1 text-micro font-bold ${tag === 'one-trick' ? 'bg-rune-wash text-rune' : 'bg-ink-deep text-ash'}`}>{tag}</span>}</div>
           <div className="num text-meta text-ash">
             {!s ? (r.loading ? 'looking up…' : '–') : !s.found ? <span className="text-dim">not found on DPM</span> : (
               <>

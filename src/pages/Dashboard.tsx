@@ -76,7 +76,7 @@ export default function Dashboard() {
           <img src={profileIconUrl(a.profileIcon, sd.version)} alt="" className="h-[72px] w-[72px] rounded-[8px] border border-line" draggable={false} />
           <div className="min-w-0">
             <div className="kicker">{a.platform} · level {a.level}{a.isLive ? ' · in game now' : ''}</div>
-            <h1 className="selectable font-display text-[40px] font-extrabold leading-none" style={{ fontVariationSettings: "'wdth' 78" }}>{a.gameName}<span className="ml-1 text-[22px] font-semibold text-dim">#{a.tagLine}</span></h1>
+            <h1 className="selectable font-display text-[36px] font-extrabold leading-none" style={{ fontVariationSettings: "'wdth' 78" }}>{a.gameName}<span className="ml-1 text-[22px] font-semibold text-dim">#{a.tagLine}</span></h1>
             <div className="mt-1 flex items-center gap-2 text-label text-ash">
               <span>DPM data {a.updatedAt ? timeAgo(new Date(a.updatedAt).getTime()) : 'never updated'}</span>
               {stale && <Pill tone="text-warn">stale</Pill>}
@@ -89,7 +89,7 @@ export default function Dashboard() {
               <RankEmblem tier={solo.tier} width={104} />
               <div>
                 <div className="kicker">Ranked Solo/Duo</div>
-                <div className={`font-display text-[30px] font-extrabold leading-none ${tierTone(solo.tier)}`}>{rankLabel(solo.tier, solo.division)}</div>
+                <div className={`font-display text-[28px] font-extrabold leading-none ${tierTone(solo.tier)}`}>{rankLabel(solo.tier, solo.division)}</div>
                 <div className="num mt-1 text-[14px]"><b>{solo.lp} LP</b> <span className="text-ash">· {solo.wins}W {solo.losses}L · {games ? pct(solo.wins / games, 0) : '–'}</span></div>
                 {solo.top != null && <div className="num text-meta text-dim">top {solo.top.toFixed(1)}% of the ladder</div>}
               </div>
@@ -163,13 +163,13 @@ function MatchLine({ m, onOpen }: { m: MatchRow; onOpen: () => void }) {
   const tone = m.remake ? 'text-ash' : m.win ? 'text-win' : 'text-loss';
   return (
     <button onClick={onOpen} className={`flex w-full items-center gap-4 border-b hair px-4 py-2 text-left last:border-b-0 hover:brightness-125 ${wash}`}>
-      <div className="w-[92px] shrink-0"><div className={`text-[13px] font-bold ${tone}`}>{label}</div><div className="num text-meta text-ash">{queueName(m.queue)} · {clock(m.duration)}</div><div className="text-meta text-dim">{timeAgo(m.start)}</div></div>
+      <div className="w-[92px] shrink-0"><div className={`text-label font-bold ${tone}`}>{label}</div><div className="num text-meta text-ash">{queueName(m.queue)} · {clock(m.duration)}</div><div className="text-meta text-dim">{timeAgo(m.start)}</div></div>
       <div className="flex shrink-0 items-center gap-2">
         <ChampIcon k={m.champion} size={40} />
         <div className="flex flex-col gap-0.5"><SpellIcon id={m.spells[0]} size={19} /><SpellIcon id={m.spells[1]} size={19} /></div>
         <div className="flex flex-col items-center gap-0.5"><RuneIcon id={m.keystone} size={19} /><StyleIcon id={m.subStyle} size={15} /></div>
       </div>
-      <div className="w-[120px] shrink-0"><div className="truncate text-[13px] font-bold">{champName(champs, m.champion)}</div><div className="flex items-center gap-1.5 text-meta text-ash"><LaneTag lane={m.lane} />{m.opponent && <><span>vs</span><ChampIcon k={m.opponent} size={16} /></>}</div></div>
+      <div className="w-[120px] shrink-0"><div className="truncate text-label font-bold">{champName(champs, m.champion)}</div><div className="flex items-center gap-1.5 text-meta text-ash"><LaneTag lane={m.lane} />{m.opponent && <><span>vs</span><ChampIcon k={m.opponent} size={16} /></>}</div></div>
       <div className="num w-[96px] shrink-0"><div className="text-[14px] font-bold">{m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}</div><div className="text-meta text-ash">{kda(m.kills, m.deaths, m.assists)} KDA · {m.kp != null ? `${m.kp.toFixed(0)}% KP` : ''}</div></div>
       <div className="num hidden w-[78px] shrink-0 text-label text-ash lg:block"><div><b className="text-bone">{m.cs}</b> CS</div><div>{m.csm?.toFixed(1)} / min</div></div>
       <div className="num hidden w-[110px] shrink-0 text-label text-ash 2xl:block"><div>CS@15 <Delta v={m.cs15} /></div><div>Gold@15 <Delta v={m.gold15} /></div></div>

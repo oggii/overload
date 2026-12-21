@@ -112,7 +112,7 @@ export function LaneTag({ lane }: { lane?: string | null }) { return lane ? <Lan
 export function Spinner({ label = 'Loading' }: { label?: string }) { return <div className="flex items-center gap-2 px-4 py-6 text-ash"><span className="pip-live inline-block h-2 w-2 rounded-full bg-rune" />{label}…</div>; }
 export function ErrorNote({ error, retry }: { error: { message: string; status?: number | null } | null; retry?: () => void }) {
   if (!error) return null;
-  return <div className="m-3 flex items-center justify-between gap-3 rounded-[6px] border border-loss/40 bg-loss-wash px-3 py-2 text-[13px]"><span className="selectable"><b className="text-loss">Could not load.</b> {error.message}</span>{retry && <button className="btn" onClick={retry}>Retry</button>}</div>;
+  return <div className="m-3 flex items-center justify-between gap-3 rounded-[6px] border border-loss/40 bg-loss-wash px-3 py-2 text-label"><span className="selectable"><b className="text-loss">Could not load.</b> {error.message}</span>{retry && <button className="btn" onClick={retry}>Retry</button>}</div>;
 }
 export function Empty({ children }: { children: ReactNode }) { return <div className="px-4 py-8 text-center text-ash">{children}</div>; }
 
@@ -135,26 +135,34 @@ export function Spark({ values, width = 120, height = 28, color = 'var(--color-r
 }
 
 /** Full rune page: two trees + shards, picked ones lit. */
-export function RunePage({ runes, compact }: { runes: { primaryStyle: number; subStyle: number; perks: number[] } | null; compact?: boolean }) {
+/** Every rune icon in the app's rune pages has this size: keystones, small runes and shards alike. */
+export const RUNE_SIZE = 28;
+/**
+ * A rune page: both trees and the shards. One size everywhere (Builds, Draft, one-tricks): every icon the same,
+ * both columns four rows tall, so two pages side by side line up.
+ */
+export function RunePage({ runes }: { runes: { primaryStyle: number; subStyle: number; perks: number[] } | null }) {
   const { sd } = useApp();
   if (!runes) return <div className="text-ash">No complete rune page in the data.</div>;
   const picked = new Set(runes.perks);
-  const size = compact ? 22 : 28;
-  const tree = (styleId: number, secondary: boolean) => {
-    const s = sd.styles.find((x) => x.id === styleId);
-    if (!s) return null;
-    const rows = s.slots.filter((sl) => sl.type !== 'kStatMod');
-    return (
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1.5 text-label font-semibold text-ash"><StyleIcon id={styleId} />{s.name}</div>
-        {(secondary ? rows.slice(1) : rows).map((sl, i) => <div key={i} className="flex gap-1.5">{sl.perks.map((p) => <RuneIcon key={p} id={p} size={!secondary && i === 0 ? size + 6 : size} dim={!picked.has(p)} />)}</div>)}
-      </div>
-    );
-  };
+  const rows = (styleId: number) => (sd.styles.find((x) => x.id === styleId)?.slots || []).filter((sl) => sl.type !== 'kStatMod');
+  const head = (styleId: number) => <div className="flex h-6 items-center gap-2 text-label font-semibold text-ash"><StyleIcon id={styleId} />{sd.styles.find((x) => x.id === styleId)?.name}</div>;
+  const row = (perks: number[], key: number | string) => <div key={key} className="flex gap-2">{perks.map((p, n) => <RuneIcon key={`${p}-${n}`} id={p} size={RUNE_SIZE} dim={!picked.has(p)} />)}</div>;
   return (
-    <div className="flex flex-wrap gap-6">
-      {tree(runes.primaryStyle, false)}
-      <div className="flex flex-col gap-3">{tree(runes.subStyle, true)}<div className="flex gap-1.5">{runes.perks.slice(6).map((p, i) => <RuneIcon key={i} id={p} size={20} />)}</div></div>
+    <div className="flex flex-wrap gap-x-8 gap-y-4">
+      <div className="flex flex-col gap-2">{head(runes.primaryStyle)}{rows(runes.primaryStyle).map((sl, n) => row(sl.perks, n))}</div>
+      <div className="flex flex-col gap-2">{head(runes.subStyle)}{rows(runes.subStyle).slice(1).map((sl, n) => row(sl.perks, n))}<div className="flex gap-2">{runes.perks.slice(6).map((p, n) => <RuneIcon key={n} id={p} size={RUNE_SIZE} />)}</div></div>
+    </div>
+  );
+}
+/** A row of tabs: one topic each, so a page can be tapped through instead of scrolled. */
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly (readonly [T, string])[]; value: T; onChange: (t: T) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap gap-1 border-b hair" role="tablist" aria-label={label}>
+      {tabs.map(([id, text]) => (
+        <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)}
+          className={`-mb-px h-9 border-b-2 px-4 text-[14px] font-semibold ${value === id ? 'border-rune text-rune' : 'border-transparent text-ash hover:text-bone'}`}>{text}</button>
+      ))}
     </div>
   );
 }

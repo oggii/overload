@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -31,8 +31,11 @@ pub struct Site {
     /// Plain text on the same origin: no site scripts and no ads run in the hidden window.
     pub park: &'static str,
     pub accept: &'static str,
+    /// Close the hidden window after this many seconds without a call (0 = keep it for as long as the app runs).
+    /// A window that is only asked now and then gives its memory back in between.
+    pub idle_close: u64,
 }
-pub static DPM: Site = Site { label: LABEL, name: "DPM", host: "dpm.lol", origin: "https://dpm.lol", park: "https://dpm.lol/robots.txt", accept: "application/json" };
+pub static DPM: Site = Site { label: LABEL, name: "DPM", host: "dpm.lol", origin: "https://dpm.lol", park: "https://dpm.lol/robots.txt", accept: "application/json", idle_close: 0 };
 pub static ONETRICKS: Site = Site {
     label: "onetricks",
     name: "onetricks.gg",
@@ -40,6 +43,7 @@ pub static ONETRICKS: Site = Site {
     origin: "https://www.onetricks.gg",
     park: "https://www.onetricks.gg/robots.txt",
     accept: "text/html",
+    idle_close: 120,
 };
 
 /// Browser arguments for every window of the app (they share one WebView2 environment, so they must be identical).
@@ -118,6 +122,8 @@ pub struct Bridge {
     ready: Mutex<bool>,
     /// Set when the page was navigated outside `ready()`: the next call re-checks it.
     moved: Arc<AtomicBool>,
+    /// Time of the last call, for sites whose window closes when idle.
+    last_use: Arc<AtomicU64>,
     stats: StdMutex<Stats>,
 }
 
@@ -152,6 +158,7 @@ impl Bridge {
             gate: Mutex::new(Instant::now() - GAP),
             ready: Mutex::new(false),
             moved: Arc::new(AtomicBool::new(false)),
+            last_use: Arc::new(AtomicU64::new(0)),
             stats: StdMutex::new(Stats::default()),
         }
     }
@@ -357,7 +364,39 @@ impl Bridge {
     }
 
     /// One call through the hidden window: the body of a 2xx answer, or the error.
+    /// Marks the window as used; on a site with `idle_close` the window is closed once nothing has used it for
+    /// that long. The next call opens it again (about two seconds).
+    fn touch(&self) {
+        let site = self.site;
+        if site.idle_close == 0 {
+            return;
+        }
+        let stamp = now_ms();
+        self.last_use.store(stamp, Ordering::SeqCst);
+        let (app, last, moved) = (self.app.clone(), self.last_use.clone(), self.moved.clone());
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(site.idle_close)).await;
+            if last.load(Ordering::SeqCst) != stamp {
+                return; // used again since
+            }
+            if let Some(w) = app.get_webview_window(site.label) {
+                if !w.is_visible().unwrap_or(false) {
+                    moved.store(true, Ordering::SeqCst);
+                    let _ = w.destroy();
+                    log(format!("[{}] idle, window closed", site.label));
+                }
+            }
+        });
+    }
+
     async fn fetch_body(&self, path: &str) -> Result<String, ApiError> {
+        self.touch();
+        let r = self.fetch_page(path).await;
+        self.touch();
+        r
+    }
+
+    async fn fetch_page(&self, path: &str) -> Result<String, ApiError> {
         let mut last = self.gate.lock().await;
         let win = self.ready().await?;
         let since = last.elapsed();
