@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.15.1 (2026-12-21)
+- LP-Verlauf: Die linke Achse stapelt bei Master-, Grandmaster- und Challenger-Spielern nicht mehr Dutzende Beschriftungen übereinander. Sie zeigt höchstens neun Linien, über Master stehen LP-Werte.
+
 ## 0.15.0 (2026-12-21)
 - Builds-Seite in fünf Reitern: Build, One-Tricks, Matchups, Spieler, Guides. Jeder Reiter lädt seine Daten erst beim Öffnen. Suchfelder für Gegner und Spieler.
 - Runenseiten sehen überall gleich aus (Builds, Draft, One-Tricks): jede Rune und jeder Splitter gleich gross, beide Bäume gleich hoch.

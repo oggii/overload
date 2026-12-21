@@ -198,7 +198,7 @@ function ClimbGraph({ history, samples }: { history: any[]; samples: any[] }) {
   }, [pts.length >= 2]);
   if (pts.length < 2) return <Empty>Not enough rank points yet. Each game played with the client open adds an exact one.</Empty>;
   const H = 230, padL = 86, padR = 16, padT = 14, padB = 24;
-  const axis = ladderTicks(Math.min(...pts.map((p) => p.v)) - 20, Math.max(...pts.map((p) => p.v)) + 20);
+  const axis = ladderTicks(Math.min(...pts.map((p) => p.v)) - 20, Math.max(...pts.map((p) => p.v)) + 20, 9);
   const tMin = pts[0].t, tMax = pts[pts.length - 1].t, vMin = axis.min, vMax = axis.max;
   const x = (t: number) => padL + ((t - tMin) / Math.max(tMax - tMin, 1)) * (W - padL - padR);
   const y = (v: number) => padT + (1 - (v - vMin) / Math.max(vMax - vMin, 1)) * (H - padT - padB);

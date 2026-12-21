@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.15.1 (2026-12-21)
+- LP over time: the left axis no longer stacks dozens of labels on top of each other for Master, Grandmaster and Challenger players. It shows at most nine lines, and above Master the labels are LP values.
+
 ## 0.15.0 (2026-12-21)
 - Builds page in five tabs: Build, One-tricks, Matchups, Players, Guides. Each tab loads its data when you open it. Search fields for opponents and players.
 - Rune pages look the same everywhere (Builds, Draft, one-tricks): every rune and shard the same size, both trees the same height.
