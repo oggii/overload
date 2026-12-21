@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { call, Ctx, useCall, useEvent } from './lib/api';
 import { alertSettings, Banner, type Shown, useAlertFeed } from './lib/alerts';
-import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick } from './lib/buy';
+import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick, startSet } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
@@ -57,13 +57,24 @@ function BuyCard({ d, sample, sd }: { d: any; sample: boolean; sd: any }) {
   const advice = useCall<any[]>(aArgs ? 'itemadvice' : null, aArgs, JSON.stringify(aArgs));
   const extra = (advice.data || []).map(situationalPick).filter(Boolean).map((x: any) => x.id);
   const { buyId, ownedIds, started } = buyTarget(d, sd?.items, extra);
-  const args = !sample && d?.guide && buyId ? buyPlanArgs(d, buyId, ownedIds) : null;
+  // the first shop: the start set, not a part of the first item
+  const opening = sample ? null : startSet(d, sd?.items);
+  const args = !sample && !opening && d?.guide && buyId ? buyPlanArgs(d, buyId, ownedIds) : null;
   const r = useCall<any>(args ? 'buyplan' : null, args, JSON.stringify(args));
   const now = sample ? { id: 1033, name: 'Null-Magic Mantle', gold: 400, toward: "Mercury's Treads", reason: 'Teemo deals magic damage' } : r.data?.now;
   const changed = useRef<{ id: number | null; at: number }>({ id: null, at: 0 });
   if ((now?.id ?? null) !== changed.current.id) changed.current = { id: now?.id ?? null, at: Date.now() };
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
+  if (opening) return (
+    <div className={CARD}>
+      <div className="flex gap-1">{opening.ids.map((id, i) => <ItemIcon key={i} id={id} size={34} />)}</div>
+      <div className="min-w-0">
+        <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight"><span className="text-rune">Start with</span> {opening.label} <span className="num text-[14px] font-bold text-ash">{num(opening.gold)}</span></div>
+        <div className="whitespace-nowrap text-meta text-ash">{`the usual start for ${d?.me?.champion || 'your champion'} in this lane`}</div>
+      </div>
+    </div>
+  );
   if (!now) return null;
   if (!sample && !d?.me?.dead && Date.now() - changed.current.at > 15_000) return null;
   return (

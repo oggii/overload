@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.8 (2026-12-21)
+- In game, before the first purchase: Buy now and the Live page show the start items (for Ryze Doran's Ring and 2 Health Potions) instead of a part of the first item.
+
 ## 0.12.7 (2026-12-21)
 - Buy now: finish what you started. When you hold a part of an item from your build path or of the item picked against their team, that item comes next, before the rest of the path. Tear, Dark Seal and plain Boots do not count, they are bought early on purpose.
 - Buy against them: one clear pick with the reason, the part to start with and whether it is urgent. Other threats are folded below.

@@ -45,6 +45,28 @@ export function buyTarget(d: any, items?: Items, extra: number[] = []) {
   return { ownedIds, has, path, next, buyId, started, situational: buyId != null && next == null };
 }
 
+/** Trinkets, potions and wards: they do not count as "has bought something" at the start. */
+const NOT_A_BUY = new Set([3340, 3363, 3364, 2003, 2031, 2033, 2055, 2138, 2139, 2140]);
+
+/**
+ * The start of the game: nothing bought yet but the trinket, in the first four minutes, and the guide knows the
+ * champion's start. Then the shop advice is the start set (Doran's Ring and potions), not a part of the first item.
+ */
+export function startSet(d: any, items?: Record<string, { name: string; gold: number }>) {
+  const ids: number[] = (d?.guide?.startItems || []).filter((x: any) => typeof x === 'number');
+  if (!ids.length || !(d?.time < 240)) return null;
+  const bought = (d?.me?.items || []).map((i: any) => i.id).filter((id: number) => !NOT_A_BUY.has(id));
+  if (bought.length) return null;
+  const count = new Map<number, number>();
+  for (const id of ids) count.set(id, (count.get(id) || 0) + 1);
+  const parts = [...count].map(([id, n]) => ({ id, n, name: items?.[String(id)]?.name || String(id) }));
+  return {
+    ids, parts,
+    gold: ids.reduce((s, id) => s + (items?.[String(id)]?.gold || 0), 0),
+    label: parts.map((p) => (p.n > 1 ? `${p.n}× ${p.name}` : p.name)).join(' + '),
+  };
+}
+
 /** The arguments of the `itemadvice` call for a live snapshot (all enemies; the lane opponent marked). */
 export function adviceArgs(d: any) {
   const me = d?.me, opp = d?.myLane?.opponent;

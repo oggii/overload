@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.8 (2026-12-21)
+- Im Spiel vor dem ersten Kauf: Buy now und die Live-Seite zeigen die Start-Items (bei Ryze Dorans Ring und 2 Heiltränke) statt eines Teils des ersten Items.
+
 ## 0.12.7 (2026-12-21)
 - Buy now: Fertigstellen, was du angefangen hast. Hast du ein Teil eines Items aus deinem Build-Pfad oder des Items gegen ihr Team, kommt dieses Item als Nächstes, vor dem Rest des Pfads. Träne, Dunkles Siegel und einfache Stiefel zählen nicht, die kauft man absichtlich früh.
 - Dagegen kaufen: ein klarer Vorschlag mit Grund, dem Teil zum Anfangen und ob es dringend ist. Weitere Gefahren sind darunter eingeklappt.
