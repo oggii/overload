@@ -71,7 +71,7 @@ export function OneTrickPanel({ champion, lane, opponent, compact = false }: { c
             {hard ? `${hard.games} games, ${pct(hard.winrate, 0)} won, ${signed(hard.gold15)} gold at 15` : `${vs!.games} of their recent games, ${vs!.wins} won`}
             {hard && <span className="text-loss">{' · one of their hardest lanes'}</span>}
           </span>
-          {vs?.first && vs.games >= 3 && <span className="flex items-center gap-1 text-meta text-ash">{'first item there'}<ItemIcon id={vs.first.id} size={20} />{`${vs.first.n} of ${vs.games}`}</span>}
+          {vs?.first && vs.games >= 5 && vs.first.n * 2 > vs.games && <span className="flex items-center gap-1 text-meta text-ash">{'first item there'}<ItemIcon id={vs.first.id} size={20} />{`${vs.first.n} of ${vs.games}`}</span>}
         </Row>
       ) : null}
       {!compact && d.hardest.length > 0 && (
