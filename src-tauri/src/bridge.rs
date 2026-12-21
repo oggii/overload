@@ -35,7 +35,8 @@ pub struct Site {
     /// A window that is only asked now and then gives its memory back in between.
     pub idle_close: u64,
 }
-pub static DPM: Site = Site { label: LABEL, name: "DPM", host: "dpm.lol", origin: "https://dpm.lol", park: "https://dpm.lol/robots.txt", accept: "application/json", idle_close: 0 };
+pub static DPM: Site =
+    Site { label: LABEL, name: "DPM", host: "dpm.lol", origin: "https://dpm.lol", park: "https://dpm.lol/robots.txt", accept: "application/json", idle_close: 0 };
 pub static ONETRICKS: Site = Site {
     label: "onetricks",
     name: "onetricks.gg",
