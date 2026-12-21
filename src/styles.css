@@ -5,6 +5,10 @@
  * Rules carried over from the Thresh tracker's DESIGN.md: no pure black or white, every neutral carries a little
  * chroma, flat surfaces separated by background steps and hairlines, small radii, tabular numerals,
  * win green / loss red always with a text label.
+ *
+ * Polish pass (0.15.0) after the unslop checklist by Damir Sokolovsky (@heydamir), CC BY 4.0,
+ * https://github.com/heydamir/unslop: sentence-case labels, weights up to 600, a 4px rhythm in controls and
+ * tables, no looping decoration, no animated layout.
  */
 @theme {
   --color-ink-deep: oklch(0.125 0.032 276);
