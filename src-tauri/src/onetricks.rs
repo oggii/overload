@@ -87,7 +87,12 @@ fn rune_pages(pop: &Value, shards: &Value) -> Vec<Value> {
         .flat_map(|v| list(v))
         .filter_map(|p| {
             let (runes, trees) = (ids(&p[0]), ids(&p[2]));
-            (runes.len() == 6 && trees.len() == 3).then(|| (p[1].as_f64().unwrap_or(0.0), json!({ "runes": runes, "primaryStyle": trees[0], "subStyle": trees[1], "keystone": trees[2], "shards": ids(shards), "share": p[1] })))
+            (runes.len() == 6 && trees.len() == 3).then(|| {
+                (
+                    p[1].as_f64().unwrap_or(0.0),
+                    json!({ "runes": runes, "primaryStyle": trees[0], "subStyle": trees[1], "keystone": trees[2], "shards": ids(shards), "share": p[1] }),
+                )
+            })
         })
         .collect();
     pages.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -141,7 +146,8 @@ pub fn parse_counters(body: &str) -> Result<Value, ApiError> {
 pub fn parse_ranking(body: &str) -> Result<Value, ApiError> {
     let pp = props(body, "/champions/ranking/[id]", "ranking")?;
     let seasons = pp["rankings"].as_object().cloned().unwrap_or_default();
-    let (season, board) = seasons.iter().filter(|(k, _)| !k.contains("all_time")).max_by_key(|(_, v)| list(&v["mainsData"]).len()).map(|(k, v)| (k.clone(), v.clone())).unwrap_or_default();
+    let (season, board) =
+        seasons.iter().filter(|(k, _)| !k.contains("all_time")).max_by_key(|(_, v)| list(&v["mainsData"]).len()).map(|(k, v)| (k.clone(), v.clone())).unwrap_or_default();
     let split = |v: &Value| v.as_str().map(|s| s.split(',').filter_map(|x| x.trim().parse::<i64>().ok()).collect::<Vec<_>>()).unwrap_or_default();
     let players: Vec<Value> = list(&board["mainsData"])
         .iter()
@@ -217,7 +223,12 @@ pub fn blocks(root: &Value) -> Vec<Value> {
 }
 
 fn plain(blocks: &[Value]) -> String {
-    blocks.iter().map(|b| list(&b["parts"]).iter().map(|p| p["t"].as_str().unwrap_or("").to_string()).collect::<String>()).filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join("\n")
+    blocks
+        .iter()
+        .map(|b| list(&b["parts"]).iter().map(|p| p["t"].as_str().unwrap_or("").to_string()).collect::<String>())
+        .filter(|t| !t.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// One guide: its text as blocks, and the author's notes per lane opponent with the difficulty they gave it.
@@ -232,7 +243,8 @@ pub fn parse_guide(body: &str) -> Result<Value, ApiError> {
             // the short note field is often a leftover; the written text is in the rich content
             let text = if rich.trim().chars().count() >= 20 { rich } else { m["notes"].as_str().filter(|n| n.split_whitespace().count() >= 4).unwrap_or("").to_string() };
             let diff = m["difficulty"].as_str().unwrap_or("");
-            (!text.is_empty() || !diff.is_empty()).then(|| json!({ "champion": m["matchup"], "id": num(&m["key"]), "difficulty": diff, "label": g["sublabels"][diff], "text": text }))
+            (!text.is_empty() || !diff.is_empty())
+                .then(|| json!({ "champion": m["matchup"], "id": num(&m["key"]), "difficulty": diff, "label": g["sublabels"][diff], "text": text }))
         })
         .collect();
     Ok(json!({
@@ -305,22 +317,31 @@ mod tests {
         });
         let r = rune_pages(&pop, &json!([5005, 5010, 5011]));
         assert_eq!(r.iter().map(|p| p["share"].as_f64().unwrap()).collect::<Vec<_>>(), [0.15, 0.12, 0.02]);
-        assert_eq!((r[0]["primaryStyle"].as_i64(), r[0]["subStyle"].as_i64(), r[0]["keystone"].as_i64(), r[0]["shards"].clone()), (Some(8200), Some(8400), Some(8992), json!([5005, 5010, 5011])));
+        assert_eq!(
+            (r[0]["primaryStyle"].as_i64(), r[0]["subStyle"].as_i64(), r[0]["keystone"].as_i64(), r[0]["shards"].clone()),
+            (Some(8200), Some(8400), Some(8992), json!([5005, 5010, 5011]))
+        );
     }
 
     #[test]
     fn counters_give_averages_per_game_and_the_bans() {
-        let html = page("/champions/counter/[id]", json!({
-            "counters": { "role": "mid", "roles": ["mid", "top"], "all": [
-                { "id": "Syndra", "numGames": 97, "w": 47, "l": 50, "gd15": -20538, "expd15": -17216, "t15": 95, "sk": 39, "sd": 47 },
-                { "id": "Nobody", "numGames": 0, "w": 0, "l": 0, "gd15": 0, "expd15": 0, "t15": 0, "sk": 0, "sd": 0 },
-            ] },
-            "bans": [{ "banId": "Leblanc", "count": 2, "percentage": 12.5 }],
-        }));
+        let html = page(
+            "/champions/counter/[id]",
+            json!({
+                "counters": { "role": "mid", "roles": ["mid", "top"], "all": [
+                    { "id": "Syndra", "numGames": 97, "w": 47, "l": 50, "gd15": -20538, "expd15": -17216, "t15": 95, "sk": 39, "sd": 47 },
+                    { "id": "Nobody", "numGames": 0, "w": 0, "l": 0, "gd15": 0, "expd15": 0, "t15": 0, "sk": 0, "sd": 0 },
+                ] },
+                "bans": [{ "banId": "Leblanc", "count": 2, "percentage": 12.5 }],
+            }),
+        );
         let r = parse_counters(&html).unwrap();
         assert_eq!(r["matchups"].as_array().unwrap().len(), 1);
         let m = &r["matchups"][0];
-        assert_eq!((m["champion"].as_str(), m["games"].as_i64(), m["gold15"].as_f64(), m["xp15"].as_f64(), m["soloKills"].as_i64()), (Some("Syndra"), Some(97), Some(-216.0), Some(-181.0), Some(39)));
+        assert_eq!(
+            (m["champion"].as_str(), m["games"].as_i64(), m["gold15"].as_f64(), m["xp15"].as_f64(), m["soloKills"].as_i64()),
+            (Some("Syndra"), Some(97), Some(-216.0), Some(-181.0), Some(39))
+        );
         assert!((m["winrate"].as_f64().unwrap() - 47.0 / 97.0).abs() < 1e-9);
         assert_eq!((r["bans"][0]["champion"].as_str(), r["role"].as_str()), (Some("Leblanc"), Some("mid")));
     }
@@ -329,11 +350,17 @@ mod tests {
     fn ranking_takes_the_current_season_and_splits_the_builds() {
         let p = json!({ "player": "TwTv LaMzes #LIVE", "region": "EUW1", "tier": "Grandmaster", "lp": 2308, "mainGames": 518, "winrate": 56, "kda": 2.655, "cspm": 8.89, "gd15": 331, "otp": false,
             "rune": 8230, "sumSpell": "6,4", "startItem": 1056, "boots": "3171", "path": "6657,3040,2522", "skill": "Q-E", "streamUrl": "" });
-        let html = page("/champions/ranking/[id]", json!({ "rankings": { "small_all_time": { "mainsData": [p.clone(), p.clone(), p.clone()] }, "S2026_1": { "mainsData": [p.clone(), p] } } }));
+        let html = page(
+            "/champions/ranking/[id]",
+            json!({ "rankings": { "small_all_time": { "mainsData": [p.clone(), p.clone(), p.clone()] }, "S2026_1": { "mainsData": [p.clone(), p] } } }),
+        );
         let r = parse_ranking(&html).unwrap();
         assert_eq!((r["season"].as_str(), r["players"].as_array().unwrap().len()), (Some("S2026_1"), 2));
         let a = &r["players"][0];
-        assert_eq!((a["rank"].as_i64(), a["player"].as_str(), a["path"].clone(), a["spells"].clone(), a["boots"].as_i64(), a["keystone"].as_i64()), (Some(1), Some("TwTv LaMzes #LIVE"), json!([6657, 3040, 2522]), json!([6, 4]), Some(3171), Some(8230)));
+        assert_eq!(
+            (a["rank"].as_i64(), a["player"].as_str(), a["path"].clone(), a["spells"].clone(), a["boots"].as_i64(), a["keystone"].as_i64()),
+            (Some(1), Some("TwTv LaMzes #LIVE"), json!([6657, 3040, 2522]), json!([6, 4]), Some(3171), Some(8230))
+        );
     }
 
     #[test]
@@ -348,21 +375,30 @@ mod tests {
         ] } });
         let b = blocks(&doc["root"]);
         assert_eq!(b.iter().map(|x| x["kind"].as_str().unwrap()).collect::<Vec<_>>(), ["h1", "p", "video", "li"]);
-        assert_eq!(b[1]["parts"], json!([{ "t": "Riven is a ", "b": false }, { "t": "highly mobile bruiser", "b": true }, { "t": "\n", "b": false }, { "t": "with combos.", "b": false }]));
+        assert_eq!(
+            b[1]["parts"],
+            json!([{ "t": "Riven is a ", "b": false }, { "t": "highly mobile bruiser", "b": true }, { "t": "\n", "b": false }, { "t": "with combos.", "b": false }])
+        );
         assert_eq!(b[2]["url"], "https://www.youtube.com/watch?v=bWPzXYY3KQo");
         let rich = |t: &str| json!({ "editorState": { "root": { "type": "root", "children": [{ "type": "paragraph", "children": [text(t, 0)] }] } } });
-        let html = page("/guide/[id]/[slug]", json!({
-            "authorName": "TTV HXHOPE #VIH", "isAuthorVerified": true, "onetricksChampionRank": 10,
-            "guideData": { "id": "v1ru246", "publish_url": "riven-hail-of-blades-mid", "title": "Riven Hail of Blades MID", "champion": "Riven", "role": "mid", "views": "27164", "likes": 5, "updated_at": "1785939665",
-                "content": doc.to_string(), "sublabels": { "S": "Very Hard", "A": "Hard" },
-                "matchupData": [
-                    { "key": "103", "matchup": "Ahri", "difficulty": "S", "notes": "dasdasdaasd", "richContent": rich("Ahri is a very difficult champion to kill because of her mobility.") },
-                    { "key": "84", "matchup": "Akali", "difficulty": "A", "notes": "", "richContent": {} },
-                    { "key": "1", "matchup": "Annie", "difficulty": "", "notes": "", "richContent": {} },
-                ] },
-        }));
+        let html = page(
+            "/guide/[id]/[slug]",
+            json!({
+                "authorName": "TTV HXHOPE #VIH", "isAuthorVerified": true, "onetricksChampionRank": 10,
+                "guideData": { "id": "v1ru246", "publish_url": "riven-hail-of-blades-mid", "title": "Riven Hail of Blades MID", "champion": "Riven", "role": "mid", "views": "27164", "likes": 5, "updated_at": "1785939665",
+                    "content": doc.to_string(), "sublabels": { "S": "Very Hard", "A": "Hard" },
+                    "matchupData": [
+                        { "key": "103", "matchup": "Ahri", "difficulty": "S", "notes": "dasdasdaasd", "richContent": rich("Ahri is a very difficult champion to kill because of her mobility.") },
+                        { "key": "84", "matchup": "Akali", "difficulty": "A", "notes": "", "richContent": {} },
+                        { "key": "1", "matchup": "Annie", "difficulty": "", "notes": "", "richContent": {} },
+                    ] },
+            }),
+        );
         let g = parse_guide(&html).unwrap();
-        assert_eq!((g["title"].as_str(), g["author"].as_str(), g["views"].as_i64(), g["blocks"].as_array().unwrap().len(), g["matchups"].as_array().unwrap().len()), (Some("Riven Hail of Blades MID"), Some("TTV HXHOPE #VIH"), Some(27164), 4, 2));
+        assert_eq!(
+            (g["title"].as_str(), g["author"].as_str(), g["views"].as_i64(), g["blocks"].as_array().unwrap().len(), g["matchups"].as_array().unwrap().len()),
+            (Some("Riven Hail of Blades MID"), Some("TTV HXHOPE #VIH"), Some(27164), 4, 2)
+        );
         assert_eq!((g["matchups"][0]["champion"].as_str(), g["matchups"][0]["label"].as_str(), g["matchups"][0]["id"].as_i64()), (Some("Ahri"), Some("Very Hard"), Some(103)));
         assert!(g["matchups"][0]["text"].as_str().unwrap().starts_with("Ahri is a very difficult"));
         assert_eq!((g["matchups"][1]["text"].as_str(), g["matchups"][1]["difficulty"].as_str()), (Some(""), Some("A")));
@@ -370,10 +406,19 @@ mod tests {
 
     #[test]
     fn guides_list_and_safe_path_parts() {
-        let html = page("/champions/guides/[id]", json!({ "guidesData": { "total": 1, "guides": [{ "id": "kkco32d", "publishUrl": "s16-yasuo-midtop", "title": "[S16] Yasuo Mid/Top", "role": "mid", "language": "en",
-            "authorName": "DzuRevive #Clugi", "contentWordCount": 3836, "matchupWordCount": 902, "views": "45828", "likes": 9, "tags": ["AD"], "coreItem": "6672", "keystone": "8008", "peakElo": { "tier": "MASTER", "lp": 19 }, "timeModified": 1774995322 }] } }));
+        let html = page(
+            "/champions/guides/[id]",
+            json!({ "guidesData": { "total": 1, "guides": [{ "id": "kkco32d", "publishUrl": "s16-yasuo-midtop", "title": "[S16] Yasuo Mid/Top", "role": "mid", "language": "en",
+            "authorName": "DzuRevive #Clugi", "contentWordCount": 3836, "matchupWordCount": 902, "views": "45828", "likes": 9, "tags": ["AD"], "coreItem": "6672", "keystone": "8008", "peakElo": { "tier": "MASTER", "lp": 19 }, "timeModified": 1774995322 }] } }),
+        );
         let r = parse_guides(&html).unwrap();
-        assert_eq!((r["total"].as_i64(), r["guides"][0]["slug"].as_str(), r["guides"][0]["views"].as_i64(), r["guides"][0]["coreItem"].as_i64()), (Some(1), Some("s16-yasuo-midtop"), Some(45828), Some(6672)));
-        assert_eq!((safe_segment("26.10-s16-riven-mid-guide"), safe_segment("v1ru246"), safe_segment("../x"), safe_segment("a/b"), safe_segment("a?b"), safe_segment("")), (Some("26.10-s16-riven-mid-guide"), Some("v1ru246"), None, None, None, None));
+        assert_eq!(
+            (r["total"].as_i64(), r["guides"][0]["slug"].as_str(), r["guides"][0]["views"].as_i64(), r["guides"][0]["coreItem"].as_i64()),
+            (Some(1), Some("s16-yasuo-midtop"), Some(45828), Some(6672))
+        );
+        assert_eq!(
+            (safe_segment("26.10-s16-riven-mid-guide"), safe_segment("v1ru246"), safe_segment("../x"), safe_segment("a/b"), safe_segment("a?b"), safe_segment("")),
+            (Some("26.10-s16-riven-mid-guide"), Some("v1ru246"), None, None, None, None)
+        );
     }
 }
