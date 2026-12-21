@@ -79,7 +79,7 @@ export function OneTrickPanel({ champion, lane, opponent, compact = false }: { c
           <div className="kicker mb-1.5">Their hardest lanes</div>
           <div className="flex flex-col gap-1">
             {d.hardest.map((h) => (
-              <div key={h.champion} className="grid grid-cols-[22px_minmax(0,1fr)_auto_auto_auto] items-center gap-3 text-label">
+              <div key={h.champion} className="grid grid-cols-[22px_110px_70px_120px_auto] items-center gap-3 text-label">
                 <ChampIcon k={h.champion} size={22} /><b className="truncate">{champName(champs, h.champion)}</b>
                 <span className="num text-loss">{`${pct(h.winrate, 0)} won`}</span><span className="num text-ash">{`${signed(h.gold15)} gold at 15`}</span><span className="num text-dim">{`${h.games} games`}</span>
               </div>
