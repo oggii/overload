@@ -37,6 +37,22 @@ export function pointsToRank(points: number): string {
   const tier = TIER_ORDER[Math.max(0, Math.min(TIER_ORDER.length - 1, Math.floor(step / 4)))];
   return `${tier[0]}${tier.slice(1).toLowerCase()} ${['IV', 'III', 'II', 'I'][((step % 4) + 4) % 4]}`;
 }
+/**
+ * The lines of a climb chart between two ladder values: at most `max`, on a step that keeps tier borders on a line
+ * (100 = one division, 400 = one tier). The chart's own range stays close to the data. Above Master every 100 points
+ * would be the same label thirty times over, so there the label is the LP itself.
+ */
+export function ladderTicks(lo: number, hi: number, max = 7): { step: number; min: number; max: number; ticks: { v: number; label: string }[] } {
+  const apex = TIER_ORDER.length * 400;
+  const min = Math.max(0, Math.floor(lo / 100) * 100), top = Math.max(min + 100, Math.ceil(hi / 100) * 100);
+  // lines are counted from Master, so Master itself is always one of them
+  const first = (s: number) => apex + Math.ceil((min - apex) / s) * s;
+  const count = (s: number) => Math.floor((top - first(s)) / s) + 1;
+  const step = [100, 200, 400, 800, 1600, 3200].find((s) => count(s) <= max) ?? 6400;
+  const ticks = [];
+  for (let v = first(step); v <= top; v += step) ticks.push({ v, label: v < apex ? pointsToRank(v) : v === apex ? 'Master' : `${new Intl.NumberFormat('de-CH').format(v - apex)} LP` });
+  return { step, min, max: top, ticks };
+}
 export function rankLabel(tier?: string | null, division?: string | null) {
   if (!tier || tier === 'NONE') return 'Unranked';
   const p = tier[0] + tier.slice(1).toLowerCase();

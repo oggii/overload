@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
 import { BasicStats, ProfileOverview } from './ProfileExtras';
-import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, pointsToRank, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo } from '../lib/format';
+import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo, ladderTicks } from '../lib/format';
 
 export interface MatchRow {
   id: string; queue: number; start: number; duration: number; win: boolean; remake: boolean; champion: string; lane: string | null; opponent: string | null;
@@ -198,16 +198,16 @@ function ClimbGraph({ history, samples }: { history: any[]; samples: any[] }) {
   }, [pts.length >= 2]);
   if (pts.length < 2) return <Empty>Not enough rank points yet. Each game played with the client open adds an exact one.</Empty>;
   const H = 230, padL = 86, padR = 16, padT = 14, padB = 24;
-  const tMin = pts[0].t, tMax = pts[pts.length - 1].t, vMin = Math.floor((Math.min(...pts.map((p) => p.v)) - 20) / 100) * 100, vMax = Math.ceil((Math.max(...pts.map((p) => p.v)) + 20) / 100) * 100;
+  const axis = ladderTicks(Math.min(...pts.map((p) => p.v)) - 20, Math.max(...pts.map((p) => p.v)) + 20);
+  const tMin = pts[0].t, tMax = pts[pts.length - 1].t, vMin = axis.min, vMax = axis.max;
   const x = (t: number) => padL + ((t - tMin) / Math.max(tMax - tMin, 1)) * (W - padL - padR);
   const y = (v: number) => padT + (1 - (v - vMin) / Math.max(vMax - vMin, 1)) * (H - padT - padB);
-  const lines: number[] = []; for (let v = vMin; v <= vMax; v += 100) lines.push(v);
   const h = hover != null ? pts[hover] : null;
   return (
     <div ref={box} className="relative px-2 py-3">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label="LP over time" onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; let best = 0, bd = Infinity; pts.forEach((p, i) => { const d = Math.abs(x(p.t) - px); if (d < bd) { bd = d; best = i; } }); setHover(best); }}>
-        {lines.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--color-line-soft)" strokeWidth={1} /><text x={padL - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-dim)">{pointsToRank(v)}</text></g>)}
+        {axis.ticks.map(({ v, label }) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--color-line-soft)" strokeWidth={1} /><text x={padL - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-dim)">{label}</text></g>)}
         <polyline points={pts.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')} fill="none" stroke="var(--color-rune)" strokeWidth={2} strokeLinejoin="round" />
         {pts.map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.v)} r={hover === i ? 4.5 : p.exact ? 2.6 : 2} fill={p.exact ? 'var(--color-arcane)' : 'var(--color-rune)'} />)}
         {h && <line x1={x(h.t)} x2={x(h.t)} y1={padT} y2={H - padB} stroke="var(--color-line)" strokeDasharray="3 3" />}
