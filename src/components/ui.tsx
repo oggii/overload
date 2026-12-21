@@ -136,7 +136,7 @@ export function Spark({ values, width = 120, height = 28, color = 'var(--color-r
 
 /** Full rune page: two trees + shards, picked ones lit. */
 /** Every rune icon in the app's rune pages has this size: keystones, small runes and shards alike. */
-export const RUNE_SIZE = 28;
+export const RUNE_SIZE = 36;
 /**
  * A rune page: both trees and the shards. One size everywhere (Builds, Draft, one-tricks): every icon the same,
  * both columns four rows tall, so two pages side by side line up.

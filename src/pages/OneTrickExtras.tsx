@@ -35,7 +35,7 @@ export function OneTrickRunes({ pages, champion }: { pages: OtRunes[]; champion:
       <div className="p-4"><RunePage runes={runes} /></div>
       {pages.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-3">
-          <span className="kicker">Other pages</span>
+          <span className="kicker">Pages</span>
           {pages.map((p, n) => (
             <button key={n} type="button" onClick={() => setI(n)} aria-pressed={n === i} className={`flex h-8 items-center gap-2 rounded-[6px] border px-2 text-label ${n === i ? 'border-rune text-rune' : 'border-line text-ash hover:text-bone'}`}>
               <RuneIcon id={p.keystone} size={20} /><span className="num">{share(p.share)}</span>

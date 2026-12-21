@@ -585,7 +585,7 @@ export const DE: Record<string, string> = {
   "Filter by skin or champion": "Nach Skin oder Champion filtern",
   "New": "Neu",
   "Main": "Main",
-  "Other pages": "Andere Seiten",
+  "Pages": "Seiten",
   "What one-tricks play most": "Was One-Tricks am meisten spielen",
   "Where one-tricks win least": "Wo One-Tricks am wenigsten gewinnen",
   "One-tricks": "One-Tricks",
