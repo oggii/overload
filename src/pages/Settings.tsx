@@ -5,7 +5,7 @@ import { TIERS } from './Builds';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
 import { ChangelogList } from '../lib/changelog';
 import { widgetOpacity } from '../lib/overlay-look';
-import { fixedSeconds, frameThickness, loadMapVoice, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
+import { fixedSeconds, frameThickness, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
 
 /** The on/off switch alone, for rows that hold more than one control. */
@@ -268,9 +268,6 @@ function MapTraining() {
     r.onload = () => set({ file: String(r.result), fileName: f.name, sound: 'file' });
     r.readAsDataURL(f);
   };
-  // is the video's "Map" in the sounds folder? Looked up again each time this opens
-  const [video, setVideo] = useState<boolean | null>(null);
-  useEffect(() => { loadMapVoice(true).then((v) => setVideo(!!v)); }, []);
   // colour and thickness: saved, then shown over the game for a moment
   const look = (patch: Partial<MapCall>) => set(patch).then(() => call('overlay:flash', { id: 'map', ms: 2500 })).catch(() => {});
   return (
@@ -283,7 +280,7 @@ function MapTraining() {
         </select>
         {mc.every === 'fixed' && <><SecondsInput value={fixedSeconds(mc)} onSave={(n) => set({ seconds: n })} /><span className="text-label text-ash">seconds</span></>}
       </Line>
-      <Line label="Sound" hint={video ? 'Spoken: the "Map" from the map awareness video. Or a short tone, or a sound file of your own (up to 1 MB).' : 'A spoken Map (a Windows voice), a short tone, or a sound file of your own (up to 1 MB).'}>
+      <Line label="Sound" hint={'The "Map" call from the map awareness video, a short tone, or a sound file of your own (up to 1 MB).'}>
         <select className="input" value={mc.sound} onChange={(e) => set({ sound: e.target.value as MapCall['sound'] })} aria-label="Sound">
           <option value="voice">Spoken: Map</option><option value="tone">Short tone</option><option value="file" disabled={!mc.file}>My sound file</option>
         </select>

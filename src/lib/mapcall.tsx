@@ -3,7 +3,7 @@
 // around the minimap (a bordered box fading in and out: no blur, no running animation). Paused while you are dead.
 import { useEffect, useRef } from 'react';
 import { call, useApp, useEvent } from './api';
-import { speak } from './alerts';
+import mapVoice from '../assets/map-call.mp3';
 
 export interface MapCall { enabled: boolean; volume: number; every: 'fast' | 'often' | 'normal' | 'rare' | 'fixed'; seconds: number; sound: 'voice' | 'tone' | 'file'; file?: string; fileName?: string; flash: boolean; color: string; thickness: number }
 export const MAP_FRAME_COLOR = '#4cc2f5';
@@ -39,20 +39,13 @@ function tone(volume: number) {
   } catch { /* no audio */ }
 }
 
-// The "Map" line from the map awareness video, read from the app's data folder (sounds/map-call.mp3).
-// Undefined until looked for; null when the file is not there, and the spoken call is a Windows voice instead.
-let videoVoice: string | null | undefined;
-export async function loadMapVoice(again = false): Promise<string | null> {
-  if (videoVoice !== undefined && !again) return videoVoice;
-  try { videoVoice = (await call<{ data: string | null }>('sound:map')).data || null; } catch { videoVoice = null; }
-  return videoVoice;
-}
-
+// The spoken call: the "Map" from the map awareness video (METHOD // DRUM & BASS MIXES, 2014), 0.43 s, shipped
+// with the app on oggi's decision. Falls back to the short tone if it cannot play.
 export function playMapCall(m: MapCall) {
-  if (m.sound === 'file' && m.file) { const a = new Audio(m.file); a.volume = Math.min(1, m.volume); a.play().catch(() => tone(m.volume)); return; }
+  const clip = (src: string) => { const a = new Audio(src); a.volume = Math.min(1, m.volume); a.play().catch(() => tone(m.volume)); };
+  if (m.sound === 'file' && m.file) return clip(m.file);
   if (m.sound === 'tone') return tone(m.volume);
-  if (videoVoice) { const a = new Audio(videoVoice); a.volume = Math.min(1, m.volume); a.play().catch(() => speak('Map!', m.volume)); return; }
-  speak('Map!', m.volume);
+  clip(mapVoice);
 }
 
 /** Mounted once in the app's window: runs the calls while a game is on. */
@@ -61,7 +54,6 @@ export function MapCaller() {
   const cfg = useRef(mapSettings(settings));
   cfg.current = mapSettings(settings);
   const state = useRef({ playing: false, alive: false, next: 0, rule: '' });
-  useEffect(() => { loadMapVoice(); }, []);
   useEvent('live', (d) => { state.current.playing = !!d && d.time >= 90; state.current.alive = !!d && !d.me?.dead; });
   useEffect(() => {
     const i = setInterval(() => {

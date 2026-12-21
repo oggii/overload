@@ -499,6 +499,7 @@ export const DE: Record<string, string> = {
   ", and it answers the enemy team": ", und es hilft gegen das gegnerische Team",
   "finish it: you already have {0}": "fertigstellen: du hast schon {0}",
   "toward {0}: you already have {1}, finish it first": "für {0}: du hast schon {1}, stell es zuerst fertig",
+  "The \"Map\" call from the map awareness video, a short tone, or a sound file of your own (up to 1 MB).": "Der «Map»-Ruf aus dem Map-Awareness-Video, ein kurzer Ton oder eine eigene Tondatei (bis 1 MB).",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
 };
