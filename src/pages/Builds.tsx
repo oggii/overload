@@ -6,6 +6,7 @@ import { SkillPath } from './SkillPath';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { OneTrickPanel } from './OneTricks';
+import { OneTrickCounters, OneTrickGuides, OneTrickRanking } from './OneTrickExtras';
 
 // values DPM accepts (checked 19.12.2026); 'all' is rejected
 export const TIERS = [['platinum_plus', 'Platinum+'], ['emerald_plus', 'Emerald+'], ['diamond_plus', 'Diamond+'], ['master_plus', 'Master+'], ['gold_plus', 'Gold+'], ['gold', 'Gold only'], ['platinum', 'Platinum only'], ['emerald', 'Emerald only'], ['diamond', 'Diamond only']] as const;
@@ -109,6 +110,7 @@ export default function Builds() {
             <Section title="Skill order" note="What to max, and the point at every level"><div className="p-4"><SkillPath champion={d.key} lane={d.lane} skills={d.skills} /></div></Section>
             <Section title="Core paths" note="Item order by win rate"><CorePaths core={d.core} /></Section>
             <OneTrickPanel champion={d.key} lane={d.lane} opponent={versus} />
+            <OneTrickGuides champion={d.key} opponent={versus} />
             <ProBuilds champion={d.key} lane={d.lane} />
             <Section title="Item options by slot" note="Most bought">
               <div className="grid grid-cols-5 gap-0 [&>*]:border-r [&>*]:border-line-soft">
@@ -126,11 +128,13 @@ export default function Builds() {
                 {Object.entries(d.synergies as Record<string, any[]>).map(([l, rows]) => <div key={l} className="p-3"><div className="mb-2 text-ash"><LaneIcon lane={l} /></div><div className="flex flex-col gap-1.5">{rows.map((r) => <div key={r.key} className="flex items-center gap-2 text-label"><ChampIcon k={r.key} size={22} /><span className="flex-1 truncate">{champName(champs, r.key)}</span><Wr v={r.wr} base={d.baseWr} /></div>)}{rows.length === 0 && <span className="text-dim">no data</span>}</div></div>)}
               </div>
             </Section>
+            <OneTrickCounters champion={d.key} lane={d.lane} onPick={setVersus} />
             <Section title="Win rate by game length" note="When this pick is strong"><LengthCurve points={d.winrateOverTime} /></Section>
             {d.variants?.length > 1 && <Section title="Other builds" note="Variants"><div className="flex flex-col">{d.variants.slice(1, 4).map((v: any, i: number) => <div key={i} className="flex items-center gap-3 border-b hair px-4 py-2 last:border-b-0"><div className="flex gap-1">{v.coreItems.map((id: number) => <ItemIcon key={id} id={id} size={26} />)}</div><Wr v={v.winrate} n={v.games} base={d.baseWr} /><Pill>{v.pickrate.toFixed(0)}% picked</Pill></div>)}</div></Section>}
           </div>
         </div>
       )}
+      {d && <OneTrickRanking champion={d.key} />}
     </div>
   );
 }

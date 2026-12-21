@@ -262,6 +262,47 @@ impl Provider {
         Ok(self.onetricks.get_parsed(&path, Opts::ttl(6 * 3600), crate::onetricks::parse_page).await?)
     }
 
+    fn onetricks_key(champion: &str) -> String {
+        champion.chars().filter(|c| c.is_ascii_alphanumeric()).collect()
+    }
+
+    /// Every lane matchup of the champion's one-tricks, and their bans.
+    pub async fn onetricks_counters(&self, champion: &str, lane: Option<&str>) -> Res<Value> {
+        let key = Self::onetricks_key(champion);
+        if key.is_empty() {
+            return Ok(Value::Null);
+        }
+        let path = match lane.and_then(crate::onetricks::role) {
+            Some(r) => format!("/champions/counter/{key}?role={r}"),
+            None => format!("/champions/counter/{key}"),
+        };
+        Ok(self.onetricks.get_parsed(&path, Opts::ttl(6 * 3600), crate::onetricks::parse_counters).await?)
+    }
+
+    /// The best players of the champion this season.
+    pub async fn onetricks_ranking(&self, champion: &str) -> Res<Value> {
+        let key = Self::onetricks_key(champion);
+        if key.is_empty() {
+            return Ok(Value::Null);
+        }
+        Ok(self.onetricks.get_parsed(&format!("/champions/ranking/{key}"), Opts::ttl(6 * 3600), crate::onetricks::parse_ranking).await?)
+    }
+
+    /// The guides written for the champion (list only).
+    pub async fn onetricks_guides(&self, champion: &str) -> Res<Value> {
+        let key = Self::onetricks_key(champion);
+        if key.is_empty() {
+            return Ok(Value::Null);
+        }
+        Ok(self.onetricks.get_parsed(&format!("/champions/guides/{key}"), Opts::ttl(6 * 3600), crate::onetricks::parse_guides).await?)
+    }
+
+    /// One guide's text and matchup notes, cached for a day.
+    pub async fn onetricks_guide(&self, id: &str, slug: &str) -> Res<Value> {
+        let (Some(id), Some(slug)) = (crate::onetricks::safe_segment(id), crate::onetricks::safe_segment(slug)) else { return Ok(Value::Null) };
+        Ok(self.onetricks.get_parsed(&format!("/guide/{id}/{slug}"), Opts::ttl(24 * 3600), crate::onetricks::parse_guide).await?)
+    }
+
     // ---------- accounts ----------
     pub async fn account(&self, game_name: &str, tag_line: &str) -> Res<Value> {
         let a = self.bridge.get(&format!("/v1/players/search?gameName={}&tagLine={}", enc(game_name), enc(tag_line)), Opts::ttl(120)).await?;

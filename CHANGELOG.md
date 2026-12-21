@@ -4,6 +4,14 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.14.0 (2026-12-21)
+More from onetricks.gg on the Builds page:
+- Rune page: the full pages one-tricks play (both trees and shards), with "Import this page" into the client.
+- Counters: every lane matchup of the champion's one-tricks with games, win rate, gold and XP at 15 and 1v1 kills. Sort by hardest, easiest or most played. Plus what they ban.
+- Best players: the season's ranking for the champion with rank, win rate, KDA and each player's build.
+- Guides: the guides written for the champion, readable in the app, with the author's difficulty per lane and matchup notes.
+- Draft and Live: the guide author's note on your lane opponent, when there is one.
+
 ## 0.13.0 (2026-12-21)
 - One-tricks from onetricks.gg: what Masters+ players who mostly play your champion do. Start items, core and full build, which parts they buy first, boots, skill order, spells and keystone, and their hardest lanes, on the Builds page. A short version with your lane opponent on Draft and Live.
 

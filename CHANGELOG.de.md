@@ -2,6 +2,14 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.14.0 (2026-12-21)
+Mehr von onetricks.gg auf der Builds-Seite:
+- Runenseite: die ganzen Seiten der One-Tricks (beide Bäume und Splitter), mit «Diese Seite importieren» in den Client.
+- Konter: jedes Lane-Matchup der One-Tricks des Champions mit Spielen, Siegrate, Gold und XP nach 15 und 1v1-Kills. Sortierbar nach schwersten, leichtesten oder meistgespielten. Dazu, was sie bannen.
+- Beste Spieler: die Saison-Rangliste des Champions mit Rang, Siegrate, KDA und dem Build jedes Spielers.
+- Guides: die Guides zum Champion, lesbar in der App, mit der Schwierigkeit pro Lane laut Autor und Matchup-Notizen.
+- Draft und Live: die Notiz des Guide-Autors zu deinem Lane-Gegner, wenn es eine gibt.
+
 ## 0.13.0 (2026-12-21)
 - One-Tricks von onetricks.gg: was Masters+-Spieler machen, die fast nur deinen Champion spielen. Start-Items, Core und ganzer Build, welche Teile sie zuerst kaufen, Stiefel, Fähigkeiten-Reihenfolge, Zauber und Schlüsselrune und ihre schwersten Lanes, auf der Builds-Seite. Eine Kurzfassung mit deinem Lane-Gegner in Draft und Live.
 

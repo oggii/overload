@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 import { useCall } from '../lib/api';
 import { ChampIcon, champName, ItemIcon, RuneIcon, Section, SpellIcon, useChamps } from '../components/ui';
 import { num, pct, signed } from '../lib/format';
+import { GuideNote, OneTrickRunes, type OtRunes } from './OneTrickExtras';
 
 interface Set { ids: number[]; share: number }
 export interface OneTricks {
   role: string; games: number; start: Set[]; core: Set[]; path: Set[]; components: Set[]; boots: { id: number; share: number }[];
-  skills: { max: string[] | null; share: number; first: string[] }; spells: Set[]; keystones: { id: number; share: number }[];
+  skills: { max: string[] | null; share: number; first: string[] }; spells: Set[]; runes?: OtRunes[]; keystones: { id: number; share: number }[];
   overall: { winrate: number; gold15: number }; hardest: { champion: string; games: number; winrate: number; gold15: number; fightWinrate: number; banRate: number; lowSample: boolean }[];
   recent: { enemy: number | null; win: boolean; gold15: number | null; items: number[]; player: string; tier: string }[];
 }
@@ -74,6 +75,8 @@ export function OneTrickPanel({ champion, lane, opponent, compact = false }: { c
           {vs?.first && vs.games >= 5 && vs.first.n * 2 > vs.games && <span className="flex items-center gap-1 text-meta text-ash">{'first item there'}<ItemIcon id={vs.first.id} size={20} />{`${vs.first.n} of ${vs.games}`}</span>}
         </Row>
       ) : null}
+      {opponent && <GuideNote champion={champion} lane={lane} opponent={opponent} />}
+      {!compact && d.runes && d.runes.length > 0 && <OneTrickRunes pages={d.runes} champion={champion} />}
       {!compact && d.hardest.length > 0 && (
         <div className="px-4 py-2.5">
           <div className="kicker mb-1.5">Their hardest lanes</div>

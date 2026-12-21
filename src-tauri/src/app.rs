@@ -759,6 +759,10 @@ impl App {
             }
             "versus" => sv.versus(a).await?,
             "onetricks" => sv.provider.onetricks(s(&a["champion"]), a["lane"].as_str()).await?,
+            "onetricks:counters" => sv.provider.onetricks_counters(s(&a["champion"]), a["lane"].as_str()).await?,
+            "onetricks:ranking" => sv.provider.onetricks_ranking(s(&a["champion"])).await?,
+            "onetricks:guides" => sv.provider.onetricks_guides(s(&a["champion"])).await?,
+            "onetricks:guide" => sv.provider.onetricks_guide(s(&a["id"]), s(&a["slug"])).await?,
             "skillpath" => sv.skill_path(a).await?,
             "buyplan" => sv.buy_plan(a).await?,
             "update:check" => self.update_check().await?,
