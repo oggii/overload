@@ -86,7 +86,8 @@ impl App {
         let store = Arc::new(Store::new(&data));
         let sd = Arc::new(StaticData::new(data.join("cache")));
         let bridge = Arc::new(Bridge::new(handle.clone(), data.join("cache").join("dpm"), webview_dir.clone()));
-        let provider = Arc::new(Provider::new(bridge.clone(), sd.clone(), store.clone()));
+        let onetricks = Arc::new(Bridge::for_site(&crate::bridge::ONETRICKS, handle.clone(), data.join("cache").join("onetricks"), webview_dir.clone()));
+        let provider = Arc::new(Provider::new(bridge.clone(), onetricks, sd.clone(), store.clone()));
         let (lcu_tx, lcu_rx) = unbounded_channel();
         let (live_tx, live_rx) = unbounded_channel();
         let mock_lcu = mock.then(|| Arc::new(MockLcu::new(lcu_tx.clone())));
@@ -757,6 +758,7 @@ impl App {
                 state
             }
             "versus" => sv.versus(a).await?,
+            "onetricks" => sv.provider.onetricks(s(&a["champion"]), a["lane"].as_str()).await?,
             "skillpath" => sv.skill_path(a).await?,
             "buyplan" => sv.buy_plan(a).await?,
             "update:check" => self.update_check().await?,

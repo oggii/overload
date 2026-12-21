@@ -11,6 +11,7 @@ pub mod lcu;
 pub mod live;
 pub mod live_derive;
 pub mod mock;
+pub mod onetricks;
 pub mod overlay;
 pub mod provider;
 pub mod services;

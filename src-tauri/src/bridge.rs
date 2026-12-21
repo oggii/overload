@@ -22,6 +22,26 @@ use crate::util::{log, now_ms};
 
 pub const LABEL: &str = "dpm";
 
+/// A site read through its own hidden window. DPM is the main one; onetricks.gg adds one-trick builds.
+pub struct Site {
+    pub label: &'static str,
+    pub name: &'static str,
+    pub host: &'static str,
+    pub origin: &'static str,
+    /// Plain text on the same origin: no site scripts and no ads run in the hidden window.
+    pub park: &'static str,
+    pub accept: &'static str,
+}
+pub static DPM: Site = Site { label: LABEL, name: "DPM", host: "dpm.lol", origin: "https://dpm.lol", park: "https://dpm.lol/robots.txt", accept: "application/json" };
+pub static ONETRICKS: Site = Site {
+    label: "onetricks",
+    name: "onetricks.gg",
+    host: "www.onetricks.gg",
+    origin: "https://www.onetricks.gg",
+    park: "https://www.onetricks.gg/robots.txt",
+    accept: "text/html",
+};
+
 /// Browser arguments for every window of the app (they share one WebView2 environment, so they must be identical).
 /// Tauri's own defaults, plus: alerts may play sound without a click first.
 pub fn browser_args() -> String {
@@ -31,9 +51,6 @@ pub fn browser_args() -> String {
         _ => base.to_string(),
     }
 }
-const ORIGIN: &str = "https://dpm.lol";
-/// Plain text on the same origin: no site scripts and no ads run in the hidden window, and it stays small.
-const PARK_URL: &str = "https://dpm.lol/robots.txt";
 const GAP: Duration = Duration::from_millis(180);
 
 #[derive(Debug, Clone)]
@@ -90,6 +107,7 @@ impl Opts {
 }
 
 pub struct Bridge {
+    site: &'static Site,
     app: AppHandle,
     cache_dir: PathBuf,
     /// Own browser profile folder (mock client); None = the app's default one.
@@ -120,8 +138,13 @@ fn forget_files(dir: &std::path::Path, needle: &str) {
 
 impl Bridge {
     pub fn new(app: AppHandle, cache_dir: PathBuf, data_dir: Option<PathBuf>) -> Self {
+        Self::for_site(&DPM, app, cache_dir, data_dir)
+    }
+
+    pub fn for_site(site: &'static Site, app: AppHandle, cache_dir: PathBuf, data_dir: Option<PathBuf>) -> Self {
         let _ = std::fs::create_dir_all(&cache_dir);
         Self {
+            site,
             app,
             cache_dir,
             data_dir,
@@ -160,15 +183,16 @@ impl Bridge {
     }
 
     fn window(&self) -> Result<WebviewWindow, ApiError> {
-        if let Some(w) = self.app.get_webview_window(LABEL) {
+        let site = self.site;
+        if let Some(w) = self.app.get_webview_window(site.label) {
             return Ok(w);
         }
-        let url = WebviewUrl::External(PARK_URL.parse().expect("static url"));
-        let mut builder = WebviewWindowBuilder::new(&self.app, LABEL, url).title("DPM (bridge)").inner_size(1280.0, 860.0).visible(false).additional_browser_args(&browser_args());
+        let url = WebviewUrl::External(site.park.parse().expect("static url"));
+        let mut builder = WebviewWindowBuilder::new(&self.app, site.label, url).title(format!("{} (bridge)", site.name)).inner_size(1280.0, 860.0).visible(false).additional_browser_args(&browser_args());
         if let Some(dir) = &self.data_dir {
             builder = builder.data_directory(dir.clone());
         }
-        let w = builder.build().map_err(|e| ApiError::local(format!("could not open the DPM window: {e}")))?;
+        let w = builder.build().map_err(|e| ApiError::local(format!("could not open the {} window: {e}", site.name)))?;
         // Closing it only hides it (the app needs the page for as long as it runs) and sends it back to the
         // parking page, so the full site does not keep running out of sight.
         let handle = w.clone();
@@ -177,7 +201,7 @@ impl Bridge {
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
                 let _ = handle.hide();
-                let _ = handle.navigate(PARK_URL.parse().expect("static url"));
+                let _ = handle.navigate(site.park.parse().expect("static url"));
                 moved.store(true, Ordering::SeqCst);
             }
         });
@@ -188,16 +212,16 @@ impl Bridge {
     async fn eval(&self, win: &WebviewWindow, expression: &str) -> Result<Value, ApiError> {
         let params = json!({ "expression": expression, "awaitPromise": true, "returnByValue": true }).to_string();
         let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
-        win.with_webview(move |wv| imp::call_devtools(&wv, "Runtime.evaluate", &params, tx)).map_err(|e| ApiError::local(format!("DPM window is gone: {e}")))?;
+        win.with_webview(move |wv| imp::call_devtools(&wv, "Runtime.evaluate", &params, tx)).map_err(|e| ApiError::local(format!("{} window is gone: {e}", self.site.name)))?;
         let raw = tokio::time::timeout(Duration::from_secs(60), rx)
             .await
-            .map_err(|_| ApiError::local("the DPM page did not answer within 60 s"))?
-            .map_err(|_| ApiError::local("the DPM page dropped the call"))?
+            .map_err(|_| ApiError::local(format!("the {} page did not answer within 60 s", self.site.name)))?
+            .map_err(|_| ApiError::local(format!("the {} page dropped the call", self.site.name)))?
             .map_err(ApiError::local)?;
         let v: Value = serde_json::from_str(&raw).map_err(|e| ApiError::local(format!("unreadable script result: {e}")))?;
         if let Some(ex) = v.get("exceptionDetails") {
             let text = ex.pointer("/exception/description").or_else(|| ex.get("text")).and_then(Value::as_str).unwrap_or("script error");
-            return Err(ApiError::local(format!("script failed in the DPM page: {text}")));
+            return Err(ApiError::local(format!("script failed in the {} page: {text}", self.site.name)));
         }
         Ok(v.pointer("/result/value").cloned().unwrap_or(Value::Null))
     }
@@ -206,7 +230,7 @@ impl Bridge {
         match self.eval(win, "({ host: location.host, title: document.title, ready: document.readyState })").await {
             Ok(s) => {
                 let title = s["title"].as_str().unwrap_or("").to_lowercase();
-                s["host"] == "dpm.lol" && s["ready"] != "loading" && !title.contains("just a moment") && !title.contains("attention required")
+                s["host"] == self.site.host && s["ready"] != "loading" && !title.contains("just a moment") && !title.contains("attention required") && !title.contains("security checkpoint")
             }
             Err(_) => false,
         }
@@ -222,13 +246,13 @@ impl Bridge {
         if *ready {
             return Ok(win);
         }
-        let on_site = win.url().map(|u| u.as_str().starts_with(ORIGIN)).unwrap_or(false);
+        let on_site = win.url().map(|u| u.as_str().starts_with(self.site.origin)).unwrap_or(false);
         if !on_site {
             // Open and on another site: oggi is in the middle of a sign-in. Never pull the page away from him.
             if win.is_visible().unwrap_or(false) {
-                return Err(ApiError::local("The DPM window is open on another site (a sign-in?). Finish there or close the window, then try again."));
+                return Err(ApiError::local(format!("The {} window is open on another site (a sign-in?). Finish there or close the window, then try again.", self.site.name)));
             }
-            let _ = win.navigate(PARK_URL.parse().expect("static url"));
+            let _ = win.navigate(self.site.park.parse().expect("static url"));
         }
         let deadline = Instant::now() + Duration::from_secs(45);
         while Instant::now() < deadline {
@@ -238,7 +262,7 @@ impl Bridge {
             }
             tokio::time::sleep(Duration::from_millis(700)).await;
         }
-        Err(ApiError::local("dpm.lol did not get past the bot wall in 45 s. Open the DPM window (Settings) and solve it by hand."))
+        Err(ApiError::local(format!("{} did not get past the bot wall in 45 s.", self.site.host)))
     }
 
     /// Show the window so oggi can log in or solve a challenge by hand.
@@ -267,6 +291,16 @@ impl Bridge {
 
     /// GET a dpm.lol API path, as parsed JSON. 401 means "login / premium needed".
     pub async fn get(&self, path: &str, opts: Opts) -> Result<Value, ApiError> {
+        let name = self.site.name;
+        self.get_parsed(path, opts, move |body| {
+            let short = path.split('?').next().unwrap_or(path);
+            serde_json::from_str(body).map_err(|e| ApiError { status: 200, message: format!("{name} {short}: unreadable answer ({e})") })
+        })
+        .await
+    }
+
+    /// GET a path and turn the body into the cached value with `parse` (a page's embedded data, for example).
+    pub async fn get_parsed(&self, path: &str, opts: Opts, parse: impl Fn(&str) -> Result<Value, ApiError>) -> Result<Value, ApiError> {
         let mut known: Option<Value> = None;
         if let Some((t, v)) = self.mem.lock().unwrap().get(path) {
             if Self::fresh(*t, opts.ttl) {
@@ -288,7 +322,7 @@ impl Bridge {
                 }
             }
         }
-        match self.fetch(path).await {
+        match self.fetch_body(path).await.and_then(|b| parse(&b)) {
             Ok(v) => {
                 self.mem.lock().unwrap().insert(path.to_string(), (SystemTime::now(), v.clone()));
                 if opts.ttl > 0 {
@@ -305,19 +339,13 @@ impl Bridge {
                 }
                 match known {
                     Some(v) if opts.stale && !err.is_client() => {
-                        log(format!("[dpm] serving stale {path}"));
+                        log(format!("[{}] serving stale {path}", self.site.label));
                         Ok(v)
                     }
                     _ => Err(err),
                 }
             }
         }
-    }
-
-    async fn fetch(&self, path: &str) -> Result<Value, ApiError> {
-        let body = self.fetch_body(path).await?;
-        let short = path.split('?').next().unwrap_or(path);
-        serde_json::from_str(&body).map_err(|e| ApiError { status: 200, message: format!("DPM {short}: unreadable answer ({e})") })
     }
 
     /// One call through the hidden window: the body of a 2xx answer, or the error.
@@ -331,20 +359,20 @@ impl Bridge {
         *last = Instant::now();
         self.stats.lock().unwrap().calls += 1;
         let js = format!(
-            "fetch({}, {{ credentials: 'include', headers: {{ accept: 'application/json' }} }}).then(async (r) => ({{ status: r.status, body: await r.text() }})).catch((e) => ({{ status: 0, body: String(e) }}))",
-            serde_json::to_string(path).unwrap_or_default()
+            "fetch({}, {{ credentials: 'include', headers: {{ accept: {} }} }}).then(async (r) => ({{ status: r.status, body: await r.text() }})).catch((e) => ({{ status: 0, body: String(e) }}))",
+            serde_json::to_string(path).unwrap_or_default(),
+            serde_json::to_string(self.site.accept).unwrap_or_default()
         );
         let mut res = self.eval(&win, &js).await?;
+        // Cloudflare answers 403 "just a moment", Vercel 429 "security checkpoint"
         let challenged = |r: &Value| {
-            r["status"] == 403 && {
-                let b = r["body"].as_str().unwrap_or("").to_lowercase();
-                b.contains("just a moment") || b.contains("challenge")
-            }
+            let b = r["body"].as_str().unwrap_or("").to_lowercase();
+            (r["status"] == 403 && (b.contains("just a moment") || b.contains("challenge"))) || (r["status"] == 429 && b.contains("security checkpoint"))
         };
         if challenged(&res) {
             // clearance expired: reload the parked page once and retry
             *self.ready.lock().await = false;
-            let _ = win.navigate(PARK_URL.parse().expect("static url"));
+            let _ = win.navigate(self.site.park.parse().expect("static url"));
             tokio::time::sleep(Duration::from_millis(1200)).await;
             let win = self.ready().await?;
             res = self.eval(&win, &js).await?;
@@ -361,7 +389,7 @@ impl Bridge {
                     _ => {}
                 }
             }
-            return Err(ApiError { status, message: format!("DPM {status} {short}: {message}") });
+            return Err(ApiError { status, message: format!("{} {status} {short}: {message}", self.site.name) });
         }
         Ok(body.to_string())
     }

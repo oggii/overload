@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.13.0 (2026-12-21)
+- One-tricks from onetricks.gg: what Masters+ players who mostly play your champion do. Start items, core and full build, which parts they buy first, boots, skill order, spells and keystone, and their hardest lanes, on the Builds page. A short version with your lane opponent on Draft and Live.
+
 ## 0.12.8 (2026-12-21)
 - In game, before the first purchase: Buy now and the Live page show the start items (for Ryze Doran's Ring and 2 Health Potions) instead of a part of the first item.
 

@@ -237,14 +237,29 @@ pub fn shape_build(sd: &Data, champion_key: &str, lane: Lane, tier: &str, raw: &
 
 pub struct Provider {
     pub bridge: Arc<Bridge>,
+    /// onetricks.gg: builds of Masters+ one-tricks, read through its own hidden window.
+    pub onetricks: Arc<Bridge>,
     sd: Arc<StaticData>,
     store: Arc<Store>,
     tier_cache: Mutex<HashMap<String, (Instant, Arc<TierList>)>>,
 }
 
 impl Provider {
-    pub fn new(bridge: Arc<Bridge>, sd: Arc<StaticData>, store: Arc<Store>) -> Self {
-        Self { bridge, sd, store, tier_cache: Mutex::new(HashMap::new()) }
+    pub fn new(bridge: Arc<Bridge>, onetricks: Arc<Bridge>, sd: Arc<StaticData>, store: Arc<Store>) -> Self {
+        Self { bridge, onetricks, sd, store, tier_cache: Mutex::new(HashMap::new()) }
+    }
+
+    /// What Masters+ one-tricks of a champion do in a lane (onetricks.gg), cached for six hours.
+    pub async fn onetricks(&self, champion: &str, lane: Option<&str>) -> Res<Value> {
+        let key: String = champion.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        if key.is_empty() {
+            return Ok(Value::Null);
+        }
+        let path = match lane.and_then(crate::onetricks::role) {
+            Some(r) => format!("/champions/builds/{key}?role={r}"),
+            None => format!("/champions/builds/{key}"),
+        };
+        Ok(self.onetricks.get_parsed(&path, Opts::ttl(6 * 3600), crate::onetricks::parse_page).await?)
     }
 
     // ---------- accounts ----------

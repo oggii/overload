@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.13.0 (2026-12-21)
+- One-Tricks von onetricks.gg: was Masters+-Spieler machen, die fast nur deinen Champion spielen. Start-Items, Core und ganzer Build, welche Teile sie zuerst kaufen, Stiefel, Fähigkeiten-Reihenfolge, Zauber und Schlüsselrune und ihre schwersten Lanes, auf der Builds-Seite. Eine Kurzfassung mit deinem Lane-Gegner in Draft und Live.
+
 ## 0.12.8 (2026-12-21)
 - Im Spiel vor dem ersten Kauf: Buy now und die Live-Seite zeigen die Start-Items (bei Ryze Dorans Ring und 2 Heiltränke) statt eines Teils des ersten Items.
 
