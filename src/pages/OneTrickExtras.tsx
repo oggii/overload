@@ -160,7 +160,7 @@ export function OneTrickGuides({ champion, opponent }: { champion: string; oppon
   if (open && open.id) return <GuideReader row={open} opponent={opponent} back={() => setOpen(null)} />;
   return (
     <Section title={`${name} guides`} note={d ? `Written by players on onetricks.gg · ${d.guides.length} guides` : 'onetricks.gg'}>
-      {!d ? <p className="px-4 py-3 text-label text-ash">{list.loading ? 'Asking onetricks.gg…' : list.error ? `onetricks.gg did not answer: ${list.error.message}` : 'No guides for this champion.'}</p> : d.guides.length === 0 ? <Empty>{`Nobody has written a ${name} guide there yet.`}</Empty> : (
+      {!d ? <p className="px-4 py-3 text-label text-ash">{list.loading ? 'Asking onetricks.gg…' : list.error ? `onetricks.gg did not answer: ${list.error.message}` : 'No guides for this champion.'}</p> : d.guides.length === 0 ? <p className="px-4 py-3 text-label text-ash">{`Nobody has written a ${name} guide there yet.`}</p> : (
         <div className="flex flex-col">
           {d.guides.map((g) => (
             <button key={g.id} type="button" onClick={() => setOpen(g)} className="flex items-center gap-3 border-b hair px-4 py-2.5 text-left last:border-b-0 hover:bg-ink-high">
