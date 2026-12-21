@@ -3,15 +3,62 @@
 /** Stat data lists the finished form of items that transform in game; you buy and hold the base form. */
 export const BASE: Record<number, number> = { 3040: 3003, 3042: 3004, 3121: 3119 };
 
-export function buyTarget(d: any) {
+type Items = Record<string, { name: string; from?: string[] }> | undefined;
+/** Bought early on purpose and finished much later (they stack): owning one does not mean "finish this next". */
+const EARLY_PARTS = new Set([1001, 3070, 1082]); // Boots, Tear of the Goddess, Dark Seal
+
+/** An owned item that is a part (at any depth) of `id`, or null. Each owned item counts once. */
+export function startedWith(id: number, ownedIds: number[], items: Items): number | null {
+  if (!items) return null;
+  const bag = ownedIds.filter((x) => !EARLY_PARTS.has(x));
+  const walk = (x: number): number | null => {
+    for (const p of (items[String(x)]?.from || []).map(Number)) {
+      if (bag.includes(p)) return p;
+      const deeper = walk(p);
+      if (deeper != null) return deeper;
+    }
+    return null;
+  };
+  return walk(id);
+}
+
+/**
+ * The item to buy toward next. Finish what you started: an item of the build path, or a situational pick (`extra`),
+ * whose part is already in your bag comes first, build path before situational. Otherwise the next item of the path.
+ */
+export function buyTarget(d: any, items?: Items, extra: number[] = []) {
   const g = d?.guide;
   const ownedIds: number[] = (d?.me?.items || []).map((i: any) => i.id);
   const owned = new Set<number>(ownedIds);
   const has = (id: number) => owned.has(id) || (BASE[id] != null && owned.has(BASE[id]));
   const path: number[] = g?.core?.[5]?.[0]?.itemIds || g?.core?.[4]?.[0]?.itemIds || g?.core?.[3]?.[0]?.itemIds || [];
-  const next = path.find((id) => !has(id));
-  const buyId = next ? BASE[next] ?? next : null;
-  return { ownedIds, has, path, next, buyId };
+  const first = path.find((id) => !has(id));
+  const open = [...path.filter((id) => !has(id)).map((id) => BASE[id] ?? id), ...extra.filter((id) => !has(id))];
+  let buyId: number | null = first ? BASE[first] ?? first : null;
+  let started: { id: number; name: string } | null = null;
+  for (const id of open) {
+    const part = startedWith(id, ownedIds, items);
+    if (part != null) { buyId = id; started = { id: part, name: items?.[String(part)]?.name || '' }; break; }
+  }
+  // the path item that is being bought, for marking it in the path (none when a situational item comes first)
+  const next = buyId == null ? undefined : path.find((id) => (BASE[id] ?? id) === buyId && !has(id));
+  return { ownedIds, has, path, next, buyId, started, situational: buyId != null && next == null };
+}
+
+/** The arguments of the `itemadvice` call for a live snapshot (all enemies; the lane opponent marked). */
+export function adviceArgs(d: any) {
+  const me = d?.me, opp = d?.myLane?.opponent;
+  if (!me?.key) return null;
+  return {
+    champion: me.key, lane: d?.guide?.lane || me.lane, myItems: (me.items || []).map((i: any) => i.id),
+    enemies: (d.players?.enemy || []).map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!opp && p.champion === opp.champion })),
+  };
+}
+
+/** The one item to buy for a situational need: upgraded boots first while you have none, else the item. */
+export function situationalPick(r: any): { id: number; name: string; gold: number; pick?: number | null; winrate?: number | null } | null {
+  if (!r || r.have) return null;
+  return r.boots || r.item || null;
 }
 
 /** The arguments of the `buyplan` call for a live snapshot. Gold in steps of 50, so it is not asked for every second. */

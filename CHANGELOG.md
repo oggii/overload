@@ -4,6 +4,11 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.12.7 (2026-12-21)
+- Buy now: finish what you started. When you hold a part of an item from your build path or of the item picked against their team, that item comes next, before the rest of the path. Tear, Dark Seal and plain Boots do not count, they are bought early on purpose.
+- Buy against them: one clear pick with the reason, the part to start with and whether it is urgent. Other threats are folded below.
+- Plain Boots in the bag no longer hide Mercury's Treads or Plated Steelcaps advice.
+
 ## 0.12.6 (2026-12-20)
 - Dashboard on wide screens: the match history column is narrower, and Basic stats, Champions and Played with sit in two columns beside it. The LP chart keeps its text size at any width.
 - Post-game on wide screens: Teams, "Where the score came from" and "You vs the average" in one row, the scoreboard beside the player overview and item path.

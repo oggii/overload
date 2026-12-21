@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { call, Ctx, useCall, useEvent } from './lib/api';
 import { alertSettings, Banner, type Shown, useAlertFeed } from './lib/alerts';
-import { buyPlanArgs, buyTarget, nextSkill } from './lib/buy';
+import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
@@ -52,8 +52,11 @@ function MapFrame({ litUntil, sample, color, thickness }: { litUntil: number; sa
 const CARD = 'rise flex items-center gap-3 rounded-[8px] border-2 border-rune bg-ink-raised px-4 py-2 shadow-lg';
 
 /** What to buy with the gold at hand. Shown while you are dead (shop time) and for a while after the advice changes. */
-function BuyCard({ d, sample }: { d: any; sample: boolean }) {
-  const { buyId, ownedIds } = buyTarget(d);
+function BuyCard({ d, sample, sd }: { d: any; sample: boolean; sd: any }) {
+  const aArgs = sample ? null : adviceArgs(d);
+  const advice = useCall<any[]>(aArgs ? 'itemadvice' : null, aArgs, JSON.stringify(aArgs));
+  const extra = (advice.data || []).map(situationalPick).filter(Boolean).map((x: any) => x.id);
+  const { buyId, ownedIds, started } = buyTarget(d, sd?.items, extra);
   const args = !sample && d?.guide && buyId ? buyPlanArgs(d, buyId, ownedIds) : null;
   const r = useCall<any>(args ? 'buyplan' : null, args, JSON.stringify(args));
   const now = sample ? { id: 1033, name: 'Null-Magic Mantle', gold: 400, toward: "Mercury's Treads", reason: 'Teemo deals magic damage' } : r.data?.now;
@@ -68,7 +71,7 @@ function BuyCard({ d, sample }: { d: any; sample: boolean }) {
       <ItemIcon id={now.id} size={40} />
       <div className="min-w-0">
         <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight"><span className="text-rune">Buy</span> {now.name} <span className="num text-[14px] font-bold text-ash">{num(now.gold)}</span></div>
-        <div className="whitespace-nowrap text-meta text-ash">{[now.toward && `toward ${now.toward}`, now.reason].filter(Boolean).join(' · ')}</div>
+        <div className="whitespace-nowrap text-meta text-ash">{started && r.data?.target ? (now.finish ? `finish it: you already have ${started.name}` : `toward ${r.data.target.name}: you already have ${started.name}, finish it first`) : [now.toward && `toward ${now.toward}`, now.reason].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
   );
@@ -138,7 +141,7 @@ export default function Overlay() {
         <Widget id="alerts" pos={place('alerts')} moving={moving} scale={scale('alerts')} opacity={opacity('alerts')} label="Objective alerts">
           <div className="flex flex-col items-center gap-1.5">{banners.map((s) => <Banner key={s.key + s.stage} s={s} nowGame={nowGame} color={a.colors[s.tone]} />)}</div>
         </Widget>
-        {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} opacity={opacity('buy')} label="Buy now"><BuyCard d={live} sample={samples} /></Widget>}
+        {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} opacity={opacity('buy')} label="Buy now"><BuyCard d={live} sample={samples} sd={sd} /></Widget>}
         {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={scale('map')} opacity={opacity('map')} label="Minimap frame"><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} /></Widget>}
         {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} opacity={opacity('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>

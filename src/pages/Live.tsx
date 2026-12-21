@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { call, useApp, useEvent } from '../lib/api';
+import { call, useApp, useEvent, useCall } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr, LaneIcon } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { CoachPanel } from './Coach';
-import { buyTarget } from '../lib/buy';
+import { adviceArgs, buyTarget, situationalPick } from '../lib/buy';
 import { SkillPath } from './SkillPath';
 import { LivePlan } from './MatchPlan';
 import { ItemAdvice } from './ItemAdvice';
@@ -27,7 +27,10 @@ export default function Live() {
 
   const g = d?.guide;
   const me = d?.me;
-  const { ownedIds, has, path, next, buyId } = buyTarget(d);
+  const aArgs = adviceArgs(d);
+  const advice = useCall<any[]>(aArgs ? 'itemadvice' : null, aArgs, JSON.stringify(aArgs));
+  const extra = (advice.data || []).map(situationalPick).filter(Boolean).map((x: any) => x.id);
+  const { ownedIds, has, path, next, buyId, started, situational } = buyTarget(d, sd.items, extra);
   // Gold still needed: the recipe minus the components already in the inventory.
   const nextCost = useMemo(() => {
     if (!buyId || !sd.items[String(buyId)]) return null;
@@ -129,7 +132,8 @@ export default function Live() {
                 {g ? (
                   <div className="p-4">
                     <div className="flex flex-wrap items-center gap-1.5">{path.map((id, i) => <span key={i} className="flex items-center gap-1.5"><span className={`relative rounded-[6px] p-0.5 ${has(id) ? 'bg-win-wash ring-1 ring-win/50' : id === next ? 'bg-rune-wash ring-1 ring-rune' : ''}`}><ItemIcon id={id} size={34} />{has(id) && <span className="absolute -right-1 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-win text-micro font-black text-ink-deep">✓</span>}</span>{i < path.length - 1 && <span className="text-dim">›</span>}</span>)}{g.boots && <span className="ml-2 flex items-center gap-1.5 border-l hair pl-3"><ItemIcon id={g.boots} size={30} /></span>}</div>
-                    {next ? <div className="num mt-3 text-[13px]">Next: <b className="text-rune">{sd.items[String(buyId)]?.name || next}</b>{nextCost != null && <span className="text-ash"> · {num(nextCost)} g left to pay{d.active?.gold != null && <> · you hold {num(d.active.gold)} g{nextCost - d.active.gold > 0 ? `, ${num(nextCost - d.active.gold)} short` : ', enough to finish it'}</>}</span>}</div> : path.length ? <div className="mt-3 text-[13px] text-win">Core complete.</div> : <div className="text-ash">No core path in the data.</div>}
+                    {started && <div className="mt-3 rounded-[6px] border border-rune/40 bg-rune-wash px-3 py-2 text-label"><b className="text-rune">{`Finish ${sd.items[String(buyId)]?.name || ''} first.`}</b>{' '}{`You already have its ${started.name}${situational ? ', and it answers the enemy team' : ''}. The build path goes on after it.`}</div>}
+                    {buyId ? <div className="num mt-3 text-[13px]">Next: <b className="text-rune">{sd.items[String(buyId)]?.name || next}</b>{nextCost != null && <span className="text-ash"> · {num(nextCost)} g left to pay{d.active?.gold != null && <> · you hold {num(d.active.gold)} g{nextCost - d.active.gold > 0 ? `, ${num(nextCost - d.active.gold)} short` : ', enough to finish it'}</>}</span>}</div> : path.length ? <div className="mt-3 text-[13px] text-win">Core complete.</div> : <div className="text-ash">No core path in the data.</div>}
                     {buyId && <div className="mt-3 border-t hair pt-3"><LivePlan champion={g.key} lane={g.lane} myItems={ownedIds} gold={d.active?.gold} laneGold={d.myLane?.goldDiff} target={buyId} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} /></div>}
                     <div className="mt-3 border-t hair pt-3"><SkillPath champion={g.key} lane={g.lane} skills={g.skills} level={me.level} /></div>
                   </div>
@@ -154,7 +158,7 @@ export default function Live() {
                 {g?.matchup?.key && <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-2 text-label"><span className="text-ash">This matchup in {g.lane ? LANE_LABEL[g.lane] : 'lane'}:</span>{g.matchup.wr != null ? <><Wr v={g.matchup.wr} n={g.matchup.n} base={g.baseWr} />{g.matchup.gold15 != null && <span className="num text-ash">typical gold@15 <Delta v={g.matchup.gold15} /></span>}{g.matchup.cs15 != null && <span className="num text-ash">CS@15 <Delta v={g.matchup.cs15} digits={1} /></span>}</> : <span className="text-dim">no data</span>}</div>}
               </Section>
 
-              <ItemAdvice champion={me.key} lane={g?.lane || me.lane} myItems={(me.items || []).map((i: any) => i.id)} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} />
+              <ItemAdvice data={advice.data} champion={me.key} lane={g?.lane || me.lane} myItems={(me.items || []).map((i: any) => i.id)} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} />
 
               <CoachPanel champion={me.key} allies={d.players.ally.map((p: any) => p.key)} enemies={d.players.enemy.map((p: any) => p.key)} enemyItems={d.players.enemy.map((p: any) => ({ champion: p.champion, items: (p.items || []).map((i: any) => i.id) }))} />
 

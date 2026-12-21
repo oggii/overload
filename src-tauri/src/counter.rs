@@ -153,7 +153,8 @@ pub fn buy_plan(
     let owned = |id: i64| my_items.contains(&id);
 
     // ---- boots: which, and whether they come before the item ----
-    let have_boots = my_items.iter().any(|id| db.boots(*id));
+    // plain Boots are a step on the way: the upgrade is still to be chosen
+    let have_boots = my_items.iter().any(|id| *id != BOOTS && db.boots(*id));
     let bought = |id: i64| pool.get(&id).is_some_and(|x| x.0 >= 5.0) && db.it(id).is_object();
     let usual = default_boots.filter(|id| db.it(*id).is_object());
     let boots: Option<(i64, &'static str, String)> = if have_boots {
@@ -473,7 +474,7 @@ pub fn advise(me_key: &str, lane: &str, my_items: &[i64], enemies: &[Enemy], poo
         f
     };
     let score = |id: i64| pool.get(&id).map(|(pick, _)| *pick).unwrap_or(0.0) + fit(id) * 3.0;
-    let have_boots = my_items.iter().any(|id| db.boots(*id));
+    let have_boots = my_items.iter().any(|id| *id != BOOTS && db.boots(*id));
     let rated = |id: i64| json!({ "id": id, "name": db.name(id), "gold": db.gold(id), "pick": pool.get(&id).map(|x| x.0), "winrate": pool.get(&id).map(|x| x.1) });
 
     let mut out: Vec<(bool, bool, f64, Value)> = Vec::new();
@@ -620,6 +621,9 @@ mod tests {
         // boots owned: no boots advice, the item's own parts, and what is owned is not asked for again
         let p = buy_plan("Trundle", &[3111, 3211], Some(900.0), None, 3065, Some(&teemo), &pool, Some(3006), &db);
         assert_eq!((p["boots"].is_null(), ids(&p), p["now"]["id"].as_i64(), p["target"]["gold"].as_f64()), (true, vec![3067], Some(3067), Some(1450.0)));
+        // plain Boots in the bag: the upgrade is still advised, and the Boots count toward it
+        let p = buy_plan("Trundle", &[1001], None, None, 3065, Some(&teemo), &pool, Some(3006), &db);
+        assert_eq!((p["boots"]["id"].as_i64(), p["boots"]["gold"].as_f64()), (Some(3111), Some(1250.0 - 300.0)));
         // an attack damage Teemo is answered by what he bought: Steelcaps instead of Mercury's Treads
         let odd = enemy("Teemo", &[1036, 1036, 1036], true);
         assert_eq!(buy_plan("Trundle", &[], None, None, 3065, Some(&odd), &pool, Some(3006), &db)["boots"]["id"], 3047);

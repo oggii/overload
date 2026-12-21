@@ -2,14 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, useCall } from '../lib/api';
 import { ItemIcon, Section } from '../components/ui';
 import { num, pct } from '../lib/format';
+import { situationalPick } from '../lib/buy';
 
 interface Foe { key: string | null; champion: string; items: number[]; opponent: boolean }
 
-/** What to buy against what the enemies are and have bought. Follows their inventories through the game. */
-export function ItemAdvice({ champion, lane, myItems, enemies }: { champion?: string | null; lane?: string | null; myItems: number[]; enemies: Foe[] }) {
-  const { toast } = useApp();
+/**
+ * What to buy against what the enemies are and have bought. One clear pick first (a beginner should not have to
+ * choose between four items), the other needs folded below. Follows their inventories through the game.
+ */
+export function ItemAdvice({ champion, lane, myItems, enemies, data: given }: { champion?: string | null; lane?: string | null; myItems: number[]; enemies: Foe[]; data?: any[] | null }) {
+  const { toast, sd } = useApp();
   const args = { champion, lane, myItems, enemies };
-  const { data } = useCall<any[]>(champion ? 'itemadvice' : null, args, JSON.stringify(args));
+  const own = useCall<any[]>(champion && given === undefined ? 'itemadvice' : null, args, JSON.stringify(args));
+  const data = given === undefined ? own.data : given;
+  const [more, setMore] = useState(false);
   // a need that is new or just turned urgent is marked for a while and announced once
   const seen = useRef<Map<string, boolean> | null>(null);
   const [fresh, setFresh] = useState<Record<string, number>>({});
@@ -22,7 +28,7 @@ export function ItemAdvice({ champion, lane, myItems, enemies }: { champion?: st
       const known = seen.current.get(r.kind);
       if (!r.have && !first && (known === undefined || (r.now && !known))) {
         added[r.kind] = Date.now();
-        const what = r.item?.name || r.boots?.name;
+        const what = situationalPick(r)?.name;
         if (what) toast('info', `${r.now ? 'Buy now' : 'Plan'}: ${what}. ${r.reason}.`);
       }
       seen.current.set(r.kind, !!r.now);
@@ -31,32 +37,66 @@ export function ItemAdvice({ champion, lane, myItems, enemies }: { champion?: st
   }, [data]);
   if (!data) return null;
   const isFresh = (k: string) => fresh[k] != null && Date.now() - fresh[k] < 90_000;
+  const open = data.filter((r) => !r.have && situationalPick(r));
+  const done = data.filter((r) => r.have);
+  const top = open[0];
+  const rest = open.slice(1);
+  // the cheap part only helps when it goes into the pick itself
+  const inTree = (id: number, part: number): boolean => (sd.items[String(id)]?.from || []).map(Number).some((p) => p === part || inTree(p, part));
   return (
-    <Section title="Buy against them" note="Follows what they are and what they bought; your lane opponent counts double">
-      {data.length === 0 && <div className="px-4 py-4 text-label text-ash">Nothing to answer yet. Follow your build path.</div>}
-      {data.map((r) => (
-        <div key={r.kind} className={`flex items-center gap-3 border-b hair px-4 py-2.5 last:border-b-0 ${r.have ? 'opacity-60' : ''}`}>
-          <div className="flex w-[84px] shrink-0 items-center gap-1.5">
-            {r.have ? <ItemIcon id={r.have.id} size={34} /> : <>{r.item && <ItemIcon id={r.item.id} size={34} />}{r.boots && <ItemIcon id={r.boots.id} size={r.item ? 26 : 34} />}</>}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 text-label">
-              <span className="kicker">{r.title}</span>
-              {r.have ? <b>{r.have.name}</b> : <b className={r.now ? 'text-warn' : ''}>{[r.item?.name, r.boots?.name].filter(Boolean).join(' or ')}</b>}
-              {r.have ? <span className="text-meta font-semibold text-win">you have it</span> : r.now ? <span className="rounded-[4px] border border-warn/70 px-1.5 text-micro font-bold text-warn">BUY NOW</span> : <span className="text-meta text-dim">plan for it</span>}
-              {isFresh(r.kind) && !r.have && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">NEW</span>}
-            </div>
-            <div className="text-meta text-ash">{r.reason}</div>
-            {!r.have && (r.part || r.item?.pick != null) && (
-              <div className="num text-meta text-dim">
-                {r.part && <span>{r.part.owned ? `You have ${r.part.name}, build on it` : `Start with ${r.part.name} (${num(r.part.gold)} gold)`}</span>}
-                {r.part && r.item?.pick != null && ' · '}
-                {r.item?.pick != null && <span>{num(r.item.pick, 1)}% of {champion} players buy it{r.item.winrate != null ? `, ${pct(r.item.winrate, 0)} won` : ''}</span>}
+    <Section title="Buy against them" note="One pick against their team. Your lane opponent counts double">
+      {!top && <div className="px-4 py-4 text-label text-ash">{done.length ? 'You have what their team calls for. Follow your build path.' : 'Nothing to answer yet. Follow your build path.'}</div>}
+      {top && (() => {
+        const pick = situationalPick(top)!;
+        const alt = top.boots && top.item ? top.item : null;
+        const part = top.part && inTree(pick.id, top.part.id) ? top.part : null;
+        return (
+          <div className="flex gap-4 border-b hair px-4 py-3.5">
+            <ItemIcon id={pick.id} size={52} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="kicker">Your next situational item</span>
+                {top.now ? <span className="rounded-[4px] border border-warn/70 px-1.5 text-micro font-bold text-warn">BUY NOW</span> : <span className="text-meta text-dim">not urgent yet</span>}
+                {isFresh(top.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">NEW</span>}
               </div>
-            )}
+              <div className="mt-0.5 font-display text-[18px] font-extrabold leading-tight">{`Buy ${pick.name}`} <span className="num text-[14px] font-bold text-ash">{num(pick.gold)}</span></div>
+              <div className="mt-1 text-label text-bone">{`Why: ${top.reason}.`}</div>
+              <div className="mt-0.5 text-label text-ash">
+                {part ? (part.owned ? `You already have ${part.name}: finish ${pick.name} next.` : `Start with ${part.name} (${num(part.gold)} gold) if you cannot pay it all.`) : null}
+                {part ? ' ' : ''}
+                {top.now ? 'Get it on your next trip to the shop.' : 'Finish the item you are building first, then this one.'}
+              </div>
+              {(alt || pick.pick != null) && (
+                <div className="num mt-1 text-meta text-dim">
+                  {pick.pick != null && <span>{`${num(pick.pick, 1)}% of ${champion} players buy it${pick.winrate != null ? `, ${pct(pick.winrate, 0)} won` : ''}`}</span>}
+                  {alt && pick.pick != null && ' · '}
+                  {alt && <span>{`Later, against the same threat: ${alt.name}`}</span>}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })()}
+      {rest.length > 0 && (
+        <>
+          <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex w-full items-center justify-between border-b hair px-4 py-2 text-left text-label font-semibold text-ash hover:bg-ink-high hover:text-bone">
+            <span>{`More threats to watch (${rest.length})`}</span><span aria-hidden>{more ? '▴' : '▾'}</span>
+          </button>
+          {more && rest.map((r) => {
+            const pick = situationalPick(r)!;
+            return (
+              <div key={r.kind} className="flex items-center gap-3 border-b hair px-4 py-2.5 last:border-b-0">
+                <ItemIcon id={pick.id} size={32} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 text-label"><span className="kicker">{r.title}</span><b>{pick.name}</b>{r.now ? <span className="text-micro font-bold text-warn">BUY NOW</span> : <span className="text-meta text-dim">later</span>}{isFresh(r.kind) && <span className="rounded-[4px] bg-rune-wash px-1.5 text-micro font-bold text-rune">NEW</span>}</div>
+                  <div className="text-meta text-ash">{r.reason}</div>
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
+      {done.length > 0 && <div className="px-4 py-2 text-meta text-dim">{`Already covered: ${done.map((r) => r.have.name).join(', ')}`}</div>}
     </Section>
   );
 }

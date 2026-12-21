@@ -2,6 +2,11 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.12.7 (2026-12-21)
+- Buy now: Fertigstellen, was du angefangen hast. Hast du ein Teil eines Items aus deinem Build-Pfad oder des Items gegen ihr Team, kommt dieses Item als Nächstes, vor dem Rest des Pfads. Träne, Dunkles Siegel und einfache Stiefel zählen nicht, die kauft man absichtlich früh.
+- Dagegen kaufen: ein klarer Vorschlag mit Grund, dem Teil zum Anfangen und ob es dringend ist. Weitere Gefahren sind darunter eingeklappt.
+- Einfache Stiefel im Inventar verstecken die Empfehlung für Merkurs Schuhe oder Stahlkappen nicht mehr.
+
 ## 0.12.6 (2026-12-20)
 - Dashboard auf breiten Bildschirmen: Die Spalte mit dem Spielverlauf ist schmaler, Basiswerte, Champions und «Gespielt mit» stehen in zwei Spalten daneben. Das LP-Diagramm behält seine Schriftgrösse bei jeder Breite.
 - Nach dem Spiel auf breiten Bildschirmen: Teams, «Woher die Punkte kommen» und «Du gegen den Durchschnitt» in einer Reihe, die Punktetafel neben Spieler-Übersicht und Item-Pfad.
