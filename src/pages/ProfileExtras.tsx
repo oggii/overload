@@ -253,7 +253,7 @@ export function Activity({ history }: { history: { date: string; games: number }
         <div className="num text-label text-ash">
           <div><b className="text-bone">{grid.total}</b>{` games on ${grid.played} days`}</div>
           {grid.busiest.games > 0 && <div>{`Busiest day: ${dateShort(grid.busiest.date.getTime())} with ${grid.busiest.games} games`}</div>}
-          {grid.played > 0 && <div>{`${(grid.total / grid.played).toFixed(1)} games on a day you play`}</div>}
+          {grid.played > 0 && <div>{`${(grid.total / grid.played).toFixed(1)} games per day played`}</div>}
         </div>
       </div>
     </Section>

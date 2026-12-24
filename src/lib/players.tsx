@@ -9,7 +9,13 @@ import { num, rankLabel, tierTone } from './format';
 export interface Found {
   gameName: string; tagLine: string; platform: string; profileIcon: number; level: number; isLive: boolean; missing?: boolean; error?: string;
   solo: { tier: string; division: string; lp: number; wins: number; losses: number; top: number | null; position: number | null } | null;
-  proName?: string | null; team?: string | null; pro?: boolean;
+  proName?: string | null; team?: string | null; pro?: boolean; streamer?: boolean;
+}
+/** What to say about a known player next to the Riot ID: the name they go by if it differs, the team, else what they are. */
+export function knownAs(p: { gameName?: string; name?: string; proName?: string | null; team?: string | null; pro?: boolean; streamer?: boolean }): string | null {
+  if (!p.pro && !p.streamer) return null;
+  const parts = [p.proName && p.proName !== (p.gameName ?? p.name) ? p.proName : null, p.team || null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : p.pro ? 'Pro' : 'Streamer';
 }
 export const idOf = (p: { gameName: string; tagLine: string }) => `${p.gameName}#${p.tagLine}`;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -63,6 +69,13 @@ export function useFind() {
   return { busy, res, find, clear: () => { run.current++; setRes(null); setBusy(false); } };
 }
 
+/** Opens the game a player is in. DPM's "in game" flag can be behind (it was for a player whose DPM data was two months old),
+ * so without the flag the button still asks, instead of the app claiming the player is not playing. */
+export function LiveButton({ id, live, after }: { id: string; live?: boolean; after?: () => void }) {
+  const { go } = useApp();
+  return <button type="button" className={`btn !h-7 ${live ? '!border-win/60 !text-win' : ''}`} onClick={() => { go('scout', { riotId: id }); after?.(); }} title={live ? 'In a game right now: show it' : 'Checks whether this player is in a game and shows it'}>{live ? 'Live game' : 'Live game?'}</button>;
+}
+
 /** A found player as one row: icon, Riot ID, server, rank and whether they are in a game. */
 export function FoundRow({ p, right }: { p: Found; right?: ReactNode }) {
   const { sd } = useApp();
@@ -70,7 +83,7 @@ export function FoundRow({ p, right }: { p: Found; right?: ReactNode }) {
     <span className="flex min-w-0 flex-1 items-center gap-3">
       <img src={profileIconUrl(p.profileIcon, sd.version)} alt="" className="h-8 w-8 shrink-0 rounded-[6px] border border-line" draggable={false} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2"><b className="truncate text-[14px]">{p.gameName}</b><span className="text-meta text-dim">#{p.tagLine}</span>{p.proName && <span className="truncate text-meta text-rune">{p.team ? `${p.proName} · ${p.team}` : p.proName}</span>}</span>
+        <span className="flex items-center gap-2"><b className="truncate text-[14px]">{p.gameName}</b><span className="text-meta text-dim">#{p.tagLine}</span>{knownAs(p) && <span className="truncate text-meta text-gold">{knownAs(p)}</span>}</span>
         <span className="num flex items-center gap-2 text-meta text-ash">
           <span>{p.platform?.replace(/\d+$/, '')}</span>
           {p.solo?.tier ? <span className={tierTone(p.solo.tier)}>{`${rankLabel(p.solo.tier, p.solo.division)} ${num(p.solo.lp)} LP`}</span> : <span>Unranked</span>}
@@ -134,7 +147,7 @@ export function PlayerSearch() {
           {current?.players.map((p) => (
             <div key={idOf(p)} className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 hover:bg-ink-high">
               <button type="button" className="flex min-w-0 flex-1 text-left" onClick={() => openProfile(idOf(p))} title={`Open the profile of ${idOf(p)}`}><FoundRow p={p} /></button>
-              {p.isLive && <button type="button" className="btn !h-7" onClick={() => { go('scout', { riotId: idOf(p) }); done(); }}>Live game</button>}
+              <LiveButton id={idOf(p)} live={p.isLive} after={done} />
             </div>
           ))}
           {!text && known.length === 0 && <div className="px-2 py-2 text-label text-ash">Type a Riot ID and press Enter. Without a tag, the usual ones are tried.</div>}

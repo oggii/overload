@@ -4,8 +4,8 @@ Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
 ## 0.16.0 (2026-12-24)
 - Spielersuche: ein Suchfeld in der Titelleiste (Ctrl+K). Riot-ID wie Name#Tag eingeben und Enter drücken; ohne Tag werden deine eigenen Tags und die üblichen Server-Tags versucht. Geöffnete Profile werden gemerkt.
-- Neue Seite «Spieler». Merkliste: deine Accounts und gemerkte Spieler nebeneinander mit Rang, Bilanz, Platz in der Rangliste und ob sie gerade spielen. Rangliste: die besten 1000 Spieler eines Servers, mit Schalter «Nur Profis».
-- Laufendes Spiel eines beliebigen Spielers: Ist ein Spieler im Spiel, zeigt «Laufendes Spiel» alle zehn Spieler mit Rang, Bilanz auf ihrem Champion, Hauptrolle, Form und Tags, so wie Scout es für dein eigenes Spiel tut.
+- Neue Seite «Spieler». Merkliste: deine Accounts und gemerkte Spieler nebeneinander mit Rang, Bilanz, Platz in der Rangliste und ob sie gerade spielen. Rangliste: die besten 1000 Spieler eines Servers, mit Schalter «Profis und Streamer».
+- Laufendes Spiel eines beliebigen Spielers: «Laufendes Spiel» auf einem Profil, der Merkliste, der Rangliste oder einem Suchtreffer zeigt alle zehn Spieler mit Rang, Bilanz auf ihrem Champion, Hauptrolle, Form und Tags, so wie Scout es für dein eigenes Spiel tut.
 - Profile: Platz in der Rangliste neben «Top x%», eine Box «Rekorde» (beste Einzelspiele, jedes öffnet sein Spiel) und eine Box «Aktivität» (Ranglistenspiele pro Tag über 12 Wochen). Profile anderer Spieler haben «Auf die Merkliste».
 - Tier-Liste in drei Reitern: Tier-Liste, Patch-Gewinner und -Verlierer (wer seit dem Patch davor Siegrate und Spielanteil gewonnen oder verloren hat) und Duos (beste und meistgespielte Champion-Paare je Lane-Paar, oder die Partner eines Champions).
 

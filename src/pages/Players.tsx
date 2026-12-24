@@ -5,7 +5,7 @@ import { Star } from 'lucide-react';
 import { useApp, useCall } from '../lib/api';
 import { ChampIcon, Empty, ErrorNote, LaneIcon, Pill, profileIconUrl, RankEmblem, Section, Spinner, Tabs } from '../components/ui';
 import { ladderPoints, num, pct, rankLabel, tierTone } from '../lib/format';
-import { FoundRow, idOf, topShare, useFind, useWatchlist, WATCH_MAX, type Found } from '../lib/players';
+import { FoundRow, idOf, knownAs, LiveButton, topShare, useFind, useWatchlist, WATCH_MAX, type Found } from '../lib/players';
 
 const TABS = [['watchlist', 'Watchlist'], ['ladder', 'Ladder']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -20,11 +20,6 @@ export default function Players() {
       {tab === 'watchlist' ? <Watchlist /> : <Ladder />}
     </div>
   );
-}
-
-function LiveCell({ id, live }: { id: string; live: boolean }) {
-  const { go } = useApp();
-  return live ? <button type="button" className="btn !h-7 !border-win/60 !text-win" onClick={() => go('scout', { riotId: id })}>Live game</button> : <span className="text-meta text-dim">not in game</span>;
 }
 
 function Watchlist() {
@@ -52,7 +47,7 @@ function Watchlist() {
           <div key={idOf(p)} className="flex items-center gap-3 border-t hair px-4 py-2">
             <FoundRow p={p} />
             <button type="button" className="btn !h-7" onClick={() => w.open(idOf(p))}>Open profile</button>
-            {p.isLive && <LiveCell id={idOf(p)} live />}
+            <LiveButton id={idOf(p)} live={p.isLive} />
             {!w.isMine(idOf(p)) && <button type="button" className="btn !h-7" onClick={() => w.toggle(idOf(p))}>{w.pinned(idOf(p)) ? 'Remove from watchlist' : 'Add to watchlist'}</button>}
           </div>
         ))}
@@ -64,7 +59,7 @@ function Watchlist() {
         {ids.length === 0 && <Empty>Nobody here yet. Find a player above and add them, or pin a profile with the star.</Empty>}
         {rows.length > 0 && (
           <table className="grid-table">
-            <thead><tr><th>#</th><th>Player</th><th>Server</th><th>Rank</th><th>Record</th><th>Ladder</th><th>Now</th><th /></tr></thead>
+            <thead><tr><th>#</th><th>Player</th><th>Server</th><th>Rank</th><th>Record</th><th>Ladder</th><th /><th /></tr></thead>
             <tbody>
               {rows.map((p, i) => {
                 const id = idOf(p), games = p.solo ? p.solo.wins + p.solo.losses : 0, own = w.isMine(id);
@@ -77,13 +72,13 @@ function Watchlist() {
                         <img src={profileIconUrl(p.profileIcon, sd.version)} alt="" className="h-7 w-7 rounded-[6px] border border-line" draggable={false} />
                         <b className="max-w-[180px] truncate">{p.gameName}</b><span className="text-dim">#{p.tagLine}</span>
                       </button>
-                      {own && <Pill className="ml-2" tone="text-rune">you</Pill>}{p.proName && <Pill className="ml-2" tone="text-gold">{p.proName}</Pill>}
+                      {own && <Pill className="ml-2" tone="text-rune">you</Pill>}{knownAs(p) && <Pill className="ml-2" tone="text-gold">{knownAs(p)}</Pill>}
                     </td>
                     <td className="text-ash">{p.platform?.replace(/\d+$/, '')}</td>
                     <td>{p.solo?.tier ? <span className="flex items-center gap-2"><RankEmblem tier={p.solo.tier} width={30} /><span className={`font-semibold ${tierTone(p.solo.tier)}`}>{rankLabel(p.solo.tier, p.solo.division)}</span><span className="num text-ash">{`${num(p.solo.lp)} LP`}</span></span> : <span className="text-dim">Unranked</span>}</td>
                     <td className="num">{games ? <><span>{`${p.solo!.wins}W ${p.solo!.losses}L`}</span> <span className={p.solo!.wins / games >= 0.5 ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(p.solo!.wins / games, 0)}</span></> : <span className="text-dim">–</span>}</td>
                     <td className="num text-ash">{p.solo?.top != null ? `top ${topShare(p.solo.top)}` : '–'}</td>
-                    <td><LiveCell id={id} live={p.isLive} /></td>
+                    <td><LiveButton id={id} live={p.isLive} /></td>
                     <td className="text-right">{!own && <button type="button" className="btn !h-7" onClick={() => w.toggle(id)}>Remove</button>}</td>
                   </tr>
                 );
@@ -109,7 +104,7 @@ function Watchlist() {
   );
 }
 
-interface LadderRow { position: number; riotId: string; name: string; tag: string; proName: string | null; team: string | null; pro: boolean; platform: string; lane: string | null; champions: number[]; tier: string; lp: number; wins: number; losses: number; kda: number | null; isLive: boolean }
+interface LadderRow { position: number; riotId: string; name: string; tag: string; proName: string | null; team: string | null; pro: boolean; streamer: boolean; platform: string; lane: string | null; champions: number[]; tier: string; lp: number; wins: number; losses: number; kda: number | null }
 function Ladder() {
   const w = useWatchlist();
   const [server, setServer] = useState('');
@@ -123,37 +118,37 @@ function Ladder() {
   const pages = d ? Math.max(1, Math.min(20, Math.ceil((d.total || 0) / 50))) : 1;
   const reset = () => setPage(1);
   return (
-    <Section title={`Solo queue ladder${d ? ` · ${d.platform.replace(/\d+$/, '')}` : ''}`} note={d ? `Challenger from ${num(d.challengerFrom)} LP · Grandmaster from ${num(d.grandmasterFrom)} LP · the best ${num(d.total)} players` : 'The best players of a server'}
+    <Section title={`Solo queue ladder${d ? ` · ${d.platform.replace(/\d+$/, '')}` : ''}`} note={d ? `Challenger from ${num(d.challengerFrom)} LP · Grandmaster from ${num(d.grandmasterFrom)} LP · ${pros ? `${num(d.total)} known players` : `the best ${num(d.total)} players`}` : 'The best players of a server'}
       right={<div className="flex flex-wrap items-center gap-2">
         <input className="input !h-7 w-[170px]" placeholder="Find on this page" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find on this page" />
         <select className="input !h-7" value={server} onChange={(e) => { setServer(e.target.value); reset(); }} aria-label="Server">{SERVERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select>
-        <button type="button" aria-pressed={pros} className={`btn !h-7 ${pros ? '!border-rune !text-rune' : ''}`} onClick={() => { setPros(!pros); reset(); }}>Pros only</button>
+        <button type="button" aria-pressed={pros} className={`btn !h-7 ${pros ? '!border-rune !text-rune' : ''}`} onClick={() => { setPros(!pros); reset(); }}>Pros and streamers</button>
       </div>}>
       {l.loading && !d && <Spinner label="Reading the ladder" />}
       <ErrorNote error={l.error} retry={l.reload} />
       {d && (rows.length === 0 ? <Empty>{text ? 'Nobody by that name on this page.' : 'No players on this page.'}</Empty> : (
         <table className="grid-table">
-          <thead><tr><th>#</th><th>Player</th><th>Role</th><th>Plays</th><th>Rank</th><th>Record</th><th>KDA</th><th>Now</th></tr></thead>
+          <thead><tr><th>#</th><th>Player</th><th>Role</th><th>Plays</th><th>Rank</th><th>Record</th><th>KDA</th><th /></tr></thead>
           <tbody>
             {rows.map((p) => {
               const games = p.wins + p.losses;
               return (
                 <tr key={p.riotId}>
                   <td className="num text-dim">{p.position}</td>
-                  <td><button type="button" className="text-left hover:text-rune" onClick={() => w.open(p.riotId)} title={`Open the profile of ${p.riotId}`}><b>{p.name}</b><span className="text-dim">#{p.tag}</span></button>{p.proName && <Pill className="ml-2" tone="text-gold">{p.team ? `${p.proName} · ${p.team}` : p.proName}</Pill>}</td>
+                  <td><button type="button" className="text-left hover:text-rune" onClick={() => w.open(p.riotId)} title={`Open the profile of ${p.riotId}`}><b>{p.name}</b><span className="text-dim">#{p.tag}</span></button>{knownAs(p) && <Pill className="ml-2" tone="text-gold">{knownAs(p)}</Pill>}</td>
                   <td className="text-ash"><LaneIcon lane={p.lane} /></td>
                   <td><span className="flex gap-1">{p.champions.map((c) => <ChampIcon key={c} id={c} size={24} />)}</span></td>
                   <td className="num whitespace-nowrap"><span className={`font-semibold ${tierTone(p.tier)}`}>{rankLabel(p.tier, null)}</span> <span className="text-ash">{`${num(p.lp)} LP`}</span></td>
                   <td className="num">{games ? <><span>{`${p.wins}W ${p.losses}L`}</span> <span className={p.wins / games >= 0.5 ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(p.wins / games, 0)}</span></> : '–'}</td>
                   <td className="num">{p.kda != null ? p.kda.toFixed(2) : '–'}</td>
-                  <td><LiveCell id={p.riotId} live={p.isLive} /></td>
+                  <td className="text-right"><LiveButton id={p.riotId} /></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       ))}
-      {d && <div className="flex items-center justify-center gap-3 border-t hair p-2 text-label"><button type="button" className="btn !h-7" disabled={page <= 1 || l.loading} onClick={() => setPage(page - 1)}>Previous</button><span className="num text-ash">{`Page ${page} of ${pages} · places ${(page - 1) * 50 + 1} to ${page * 50}`}</span><button type="button" className="btn !h-7" disabled={page >= pages || l.loading} onClick={() => setPage(page + 1)}>Next</button></div>}
+      {d && <div className="flex items-center justify-center gap-3 border-t hair p-2 text-label"><button type="button" className="btn !h-7" disabled={page <= 1 || l.loading} onClick={() => setPage(page - 1)}>Previous</button><span className="num text-ash">{d.players.length ? `Page ${page} of ${pages} · places ${d.players[0].position} to ${d.players[d.players.length - 1].position}` : `Page ${page} of ${pages}`}</span><button type="button" className="btn !h-7" disabled={page >= pages || l.loading} onClick={() => setPage(page + 1)}>Next</button></div>}
     </Section>
   );
 }

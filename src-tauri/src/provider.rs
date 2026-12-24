@@ -324,7 +324,7 @@ impl Provider {
         Ok(
             json!({ "puuid": a["puuid"], "gameName": a["gameName"], "tagLine": a["tagLine"], "platform": a["platform"], "profileIcon": a["profileIcon"], "level": a["summonerLevel"], "updatedAt": a["updatedAt"],
             "isLive": truthy(&a["isLive"]), "solo": shape("RANKED_SOLO_5x5"), "flex": shape("RANKED_FLEX_SR"),
-            "proName": a["displayName"], "team": a["team"], "pro": a["role"] == "PRO", "lane": a["lane"] }),
+            "proName": a["displayName"], "team": a["team"], "pro": a["role"] == "PRO", "streamer": a["role"] == "STREAMER", "lane": a["lane"] }),
         )
     }
     /// Ask DPM to re-read the account from Riot (what the site's "Update now" button does).
@@ -418,7 +418,7 @@ impl Provider {
         Ok(self.bridge.get_parsed(&path, Opts::ttl(6 * H), crate::players::reduce_duos).await?)
     }
 
-    /// One page (50 players) of a server's solo queue ladder; `pros` keeps only known pros.
+    /// One page (50 players) of a server's solo queue ladder; `pros` keeps the players DPM knows as pros or streamers.
     pub async fn ladder(&self, platform: &str, page: u64, pros: bool) -> Res<Value> {
         let pro = if pros { "&isPro=true" } else { "" };
         Ok(self.bridge.get(&format!("/v1/leaderboards/soloq?page={page}&platform={}{pro}", enc(platform)), Opts::ttl(120)).await?)

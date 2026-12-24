@@ -6,8 +6,8 @@ The German text lives in `CHANGELOG.de.md`; keep both in step.
 
 ## 0.16.0 (2026-12-24)
 - Player search: a search field in the title bar (Ctrl+K). Type a Riot ID like name#tag and press Enter; without a tag, your own tags and the usual server tags are tried. It remembers the profiles you opened.
-- New Players page. Watchlist: your accounts and the players you pin, side by side with rank, record, ladder place and whether they are in a game. Ladder: the best 1000 players of a server, with a "Pros only" switch.
-- Live game of any player: when a player is in a game, "Live game" shows all ten players with rank, record on their champion, main role, recent form and tags, the way Scout does for your own game.
+- New Players page. Watchlist: your accounts and the players you pin, side by side with rank, record, ladder place and whether they are in a game. Ladder: the best 1000 players of a server, with a "Pros and streamers" switch.
+- Live game of any player: "Live game" on a profile, the watchlist, the ladder or a search result shows all ten players with rank, record on their champion, main role, recent form and tags, the way Scout does for your own game.
 - Profiles: place on the ladder next to "top x%", a Records box (best single games, each opens its game) and an Activity box (ranked games per day over 12 weeks). Other players' profiles get "Add to watchlist".
 - Tier list in three tabs: Tier list, Patch movers (who gained and lost win rate and play since the patch before) and Duos (best and most played champion pairs per lane pair, or the partners of one champion).
 

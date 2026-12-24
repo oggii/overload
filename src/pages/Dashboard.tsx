@@ -84,7 +84,7 @@ export default function Dashboard() {
               {stale && <Pill tone="text-warn">stale</Pill>}
               <button className="btn !h-6 !px-2 !text-meta" onClick={refresh} disabled={busy}><RefreshCw size={12} className={busy ? 'animate-spin' : ''} />Update now</button>
               {viewing && <button className={`btn !h-6 !px-2 !text-meta ${watch.pinned(viewing) ? '!border-gold !text-gold' : ''}`} aria-pressed={watch.pinned(viewing)} onClick={() => watch.toggle(viewing)}><Star size={12} fill={watch.pinned(viewing) ? 'currentColor' : 'none'} />{watch.pinned(viewing) ? 'On your watchlist' : 'Add to watchlist'}</button>}
-              {viewing && a.isLive && <button className="btn !h-6 !border-win/60 !px-2 !text-meta !text-win" onClick={() => go('scout', { riotId: viewing })}>Live game</button>}
+              {viewing && <button className={`btn !h-6 !px-2 !text-meta ${a.isLive ? '!border-win/60 !text-win' : ''}`} onClick={() => go('scout', { riotId: viewing })} title={a.isLive ? 'In a game right now: show it' : 'Checks whether this player is in a game and shows it'}>{a.isLive ? 'Live game' : 'Live game?'}</button>}
             </div>
           </div>
           <div className="flex-1" />

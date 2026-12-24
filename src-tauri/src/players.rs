@@ -40,7 +40,8 @@ pub fn search_candidates(query: &str, own_tags: &[String]) -> Vec<(String, Strin
     tags.into_iter().take(5).map(|t| (name.to_string(), t.to_string())).collect()
 }
 
-/// One page of the solo queue ladder: 50 players with rank, record, role, most played champions and whether they are in a game.
+/// One page of the solo queue ladder: 50 players with rank, record, role and most played champions.
+/// DPM's "isLive" is left out: on the ladder it is false for everyone, also for players who are in a game.
 pub fn ladder(raw: &Value, page: u64) -> Value {
     let players: Vec<Value> = arr(&raw["players"])
         .iter()
@@ -48,30 +49,34 @@ pub fn ladder(raw: &Value, page: u64) -> Value {
             let r = &p["rank"];
             json!({
                 "position": p["leaderboardPosition"], "riotId": format!("{}#{}", s(&p["gameName"]), s(&p["tagLine"])), "name": p["gameName"], "tag": p["tagLine"],
-                "proName": p["displayName"], "team": p["team"], "pro": p["role"] == "PRO", "platform": p["platform"], "icon": p["profileIcon"],
+                "proName": p["displayName"], "team": p["team"], "pro": p["role"] == "PRO", "streamer": p["role"] == "STREAMER", "platform": p["platform"], "icon": p["profileIcon"],
                 "lane": p["lane"]["value"], "champions": arr(&p["championIds"]).iter().take(4).collect::<Vec<_>>(),
-                "tier": r["tier"], "lp": r["leaguePoints"], "wins": r["wins"], "losses": r["losses"], "kda": p["kda"], "isLive": truthy(&p["isLive"]),
+                "tier": r["tier"], "lp": r["leaguePoints"], "wins": r["wins"], "losses": r["losses"], "kda": p["kda"],
             })
         })
         .collect();
     json!({ "page": page, "total": raw["total"], "challengerFrom": raw["challengerCutoff"], "grandmasterFrom": raw["grandmasterCutoff"], "players": players })
 }
 
-/// DPM's own tags on a live-game player. DPM does not publish their rules, so the hint only gives its value.
+/// DPM's own tags on a live-game player. DPM does not publish their rules (in one real game seven of ten players
+/// were "Vulnerable"), so they are shown in the neutral tone and the hint only gives the value DPM sent.
 fn dpm_tag(tag: &str, value: &Value) -> (String, &'static str, String) {
-    let (label, tone) = match tag {
-        "MAIN" => ("Main pick", "good"),
-        "SOLOKILLER" => ("Solo killer", "good"),
-        "FARMDIFF" => ("Out-farms the lane", "good"),
-        "RADAR" => ("Wards a lot", "good"),
-        "FIRSTBLOODER" => ("Takes first blood", "good"),
-        "ONFIRE" => ("On fire", "good"),
-        "VULNERABLE" => ("Vulnerable", "bad"),
-        "STRUGGLING" => ("Struggling", "bad"),
-        "DARKMAP" => ("Few wards", "bad"),
-        "OFFPICK" => ("Off pick", "info"),
-        _ => ("", "info"),
+    let label = match tag {
+        "MAIN" => "Main pick",
+        "COMFORTPICK" => "Comfort pick",
+        "OFFPICK" => "Off pick",
+        "SOLOKILLER" => "Solo killer",
+        "FARMDIFF" => "Out-farms the lane",
+        "RADAR" => "Wards a lot",
+        "DARKMAP" => "Few wards",
+        "FIRSTBLOODER" => "Takes first blood",
+        "ONFIRE" => "On fire",
+        "TILTED" => "Tilted",
+        "VULNERABLE" => "Vulnerable",
+        "STRUGGLING" => "Struggling",
+        _ => "",
     };
+    let tone = "info";
     let label = if label.is_empty() { format!("{}{}", &tag[..1.min(tag.len())], tag.get(1..).unwrap_or("").to_lowercase()) } else { label.to_string() };
     let v = value.as_f64().map(|x| if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x:.1}") }).unwrap_or_else(|| "none".into());
     (label, tone, format!("DPM's own tag ({tag}), value {v}. DPM does not publish the rule behind it"))
@@ -139,7 +144,7 @@ fn live_card(p: &Value, key: &str, lane: &str, champ_key: &dyn Fn(i64) -> Option
     for t in arr(&p["tags"]) {
         let name = s(&t["tag"]);
         // already said by a tag with its numbers above
-        if name.is_empty() || (name == "MAIN" && otp) || (name == "ONFIRE" && streak >= 3) {
+        if name.is_empty() || (name == "MAIN" && otp) || (name == "ONFIRE" && streak >= 3) || (name == "TILTED" && streak <= -3) {
             continue;
         }
         let (label, tone, why) = dpm_tag(name, &t["value"]);
@@ -277,10 +282,8 @@ mod tests {
         let l = ladder(&raw, 1);
         let p = &l["players"][0];
         assert_eq!((l["challengerFrom"].as_i64(), l["grandmasterFrom"].as_i64(), l["total"].as_i64()), (Some(2502), Some(1887), Some(1000)));
-        assert_eq!(
-            (p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["lane"].as_str(), p["lp"].as_i64(), p["isLive"].as_bool()),
-            (Some("doggokule#000"), Some("Vladi"), Some(true), Some("MIDDLE"), Some(4390), Some(true))
-        );
+        assert_eq!((p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["streamer"].as_bool(), p["lane"].as_str(), p["lp"].as_i64()), (Some("doggokule#000"), Some("Vladi"), Some(true), Some(false), Some("MIDDLE"), Some(4390)));
+        assert!(p.get("isLive").is_none());
         assert_eq!(p["champions"], json!([13, 126, 69, 268]));
     }
 
@@ -330,6 +333,7 @@ mod tests {
         // DPM's MAIN and ONFIRE are left out where our own tag already says it with numbers
         assert_eq!(labels, ["OTP Camille", "Strong on it", "Win streak", "Solo killer"]);
         assert!(c["tags"][3]["why"].as_str().unwrap().contains("value 2.1"));
+        assert_eq!((c["tags"][0]["tone"].as_str(), c["tags"][3]["tone"].as_str()), (Some("good"), Some("info")));
         let lb: Vec<&str> = b["card"]["tags"].as_array().unwrap().iter().map(|t| t["label"].as_str().unwrap()).collect();
         assert_eq!(lb, ["New on it", "Autofilled?", "Newthing"]);
         assert!(b["card"]["solo"].is_null());
