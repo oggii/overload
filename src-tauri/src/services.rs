@@ -1034,6 +1034,105 @@ impl Services {
         Ok(json!({ "ok": true, "file": file.display().to_string(), "set": set }))
     }
 
+    // ---------- players: search, watchlist, ladder, someone's live game ----------
+    /// Looks up what was typed in the search field. A bare name is tried with a handful of tags; found players come back
+    /// with rank and whether they are in a game.
+    pub async fn find_players(&self, args: &Value) -> Res<Value> {
+        let query = s(&args["query"]).trim();
+        let own: Vec<String> = arr(&self.store.get("accounts")).iter().map(|a| s(&a["tagLine"]).to_string()).filter(|t| !t.is_empty()).collect();
+        let candidates = crate::players::search_candidates(query, &own);
+        if candidates.is_empty() {
+            return Err(Fail::new("Type a Riot ID like name#tag, or a name of two letters or more"));
+        }
+        let mut found: Vec<Value> = Vec::new();
+        for (name, tag) in &candidates {
+            match self.provider.account_quiet(name, tag).await {
+                Ok(a) => found.push(a),
+                Err(e) if matches!(e.status, Some(404) | Some(422)) => {}
+                Err(e) if candidates.len() == 1 => return Err(e),
+                Err(e) => log(format!("[search] {name}#{tag}: {e}")),
+            }
+        }
+        let tried: Vec<String> = candidates.iter().map(|(n, t)| format!("{n}#{t}")).collect();
+        Ok(json!({ "query": query, "exact": query.contains('#'), "tried": tried, "players": found }))
+    }
+
+    /// Rank and live state of a list of Riot IDs (the watchlist), one lookup each.
+    pub async fn players_list(&self, args: &Value) -> Res<Value> {
+        let mut out: Vec<Value> = Vec::new();
+        for id in arr(&args["ids"]).iter().filter_map(Value::as_str).take(30) {
+            let row = match parse_riot_id(id) {
+                Some((name, tag)) => match self.provider.account_quiet(&name, &tag).await {
+                    Ok(a) => a,
+                    Err(e) => json!({ "gameName": name, "tagLine": tag, "missing": true, "error": e.message }),
+                },
+                None => json!({ "gameName": id, "tagLine": "", "missing": true, "error": "not a Riot ID" }),
+            };
+            out.push(row);
+        }
+        Ok(json!(out))
+    }
+
+    /// One page of a server's solo queue ladder. Without a platform: the server of the active account.
+    pub async fn ladder(&self, args: &Value) -> Res<Value> {
+        let asked = s(&args["platform"]).to_lowercase();
+        let platform = if asked.is_empty() {
+            let active = self.active_riot_id().to_lowercase();
+            arr(&self.store.get("accounts")).iter().find(|a| riot_id_of(a).to_lowercase() == active).map(|a| s(&a["platform"]).to_lowercase()).filter(|p| !p.is_empty()).unwrap_or_else(|| "euw1".into())
+        } else {
+            asked
+        };
+        if platform.len() > 5 || !platform.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(Fail::new(format!("Unknown server \"{platform}\"")));
+        }
+        let page = args["page"].as_u64().unwrap_or(1).clamp(1, 20);
+        let raw = self.provider.ladder(&platform, page, truthy(&args["pros"])).await?;
+        let mut out = crate::players::ladder(&raw, page);
+        out["platform"] = json!(platform.to_uppercase());
+        Ok(out)
+    }
+
+    /// The game a player is in right now, with a Scout card for each of the ten players (one call to DPM).
+    pub async fn live_game(&self, args: &Value) -> Res<Value> {
+        let account = self.account(s(&args["riotId"])).await?;
+        let puuid = s(&account["puuid"]).to_string();
+        let raw = match self.provider.live(&puuid).await {
+            Ok(raw) => raw,
+            Err(e) if e.status == Some(404) => return Ok(json!({ "live": false, "account": account })),
+            Err(e) => return Err(e),
+        };
+        let sd = self.sd.load().await?;
+        let mut out = crate::players::live_game(&raw, &puuid, &|id| sd.champ_by_id(id).map(|c| (c.key.clone(), c.name.clone())), crate::util::now_ms() as f64);
+        out["account"] = account;
+        Ok(out)
+    }
+
+    // ---------- meta: what changed with the patch, which pairs work ----------
+    pub async fn tier_movers(&self, args: &Value) -> Res<Value> {
+        let tier = args["tier"].as_str().filter(|t| !t.is_empty()).map(String::from).unwrap_or_else(|| self.store.tier());
+        let cur = self.provider.tierlist(Some(&tier)).await?;
+        let lane = args["lane"].as_str().and_then(norm_lane);
+        for patch in crate::players::previous_patches(&cur.patch) {
+            match self.provider.tierlist_at(&tier, &patch).await {
+                Ok(prev) if !prev.rows.is_empty() => return Ok(crate::players::movers(&cur, &prev, lane)),
+                Ok(_) => {}
+                Err(e) => log(format!("[movers] patch {patch}: {e}")),
+            }
+        }
+        Err(Fail::new(format!("DPM has no data for the patch before {}", cur.patch)))
+    }
+
+    pub async fn duos(&self, args: &Value) -> Res<Value> {
+        const PAIRS: [&str; 10] =
+            ["BOTTOM_UTILITY", "JUNGLE_MIDDLE", "TOP_JUNGLE", "JUNGLE_UTILITY", "TOP_MIDDLE", "TOP_BOTTOM", "TOP_UTILITY", "MIDDLE_BOTTOM", "MIDDLE_UTILITY", "JUNGLE_BOTTOM"];
+        let pair = s(&args["pair"]).to_uppercase();
+        let pair = PAIRS.iter().find(|p| **p == pair).copied().unwrap_or("BOTTOM_UTILITY");
+        let reduced = self.provider.duos(pair, args["tier"].as_str().filter(|t| !t.is_empty())).await?;
+        let mut out = crate::players::duo_view(&reduced, args["champion"].as_str());
+        out["pair"] = json!(pair);
+        Ok(out)
+    }
+
     // ---------- spectate ----------
     pub async fn spectate_list(&self) -> Res<Value> {
         let premium = match self.provider.popular_games().await {

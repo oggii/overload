@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChampIcon, champName, Empty, LaneIcon, Section, useChamps } from '../components/ui';
-import { LANE_LABEL, num, pct, signed } from '../lib/format';
+import { dateShort, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { gameNumbers, gameTags, type GameRow, patterns, profileTags, type Tag } from '../lib/tags';
 
 const TONE: Record<Tag['tone'], string> = { good: 'border-win/50 text-win', bad: 'border-loss/50 text-loss', info: 'border-rune/50 text-rune' };
@@ -180,6 +180,81 @@ export function GameOverview({ g }: { g: any }) {
             <div className={`num text-meta ${n.rank === 1 ? 'text-gold' : n.rank <= 3 ? 'text-win' : n.rank >= 8 ? 'text-loss' : 'text-ash'}`}>{`#${n.rank} of ${all.length}`}</div>
           </div>
         ))}
+      </div>
+    </Section>
+  );
+}
+
+interface RecordRow extends GameRow { id?: string; dpm?: number | null; gpm?: number | null; score?: number | null; cs?: number | null }
+/** The best single games among the ones loaded: one line per record, each opens its game. */
+export function Records({ rows, onOpen }: { rows: RecordRow[]; onOpen: (id: string) => void }) {
+  const champs = useChamps();
+  const list = useMemo(() => {
+    const games = rows.filter((r) => !r.remake && r.duration >= 600);
+    const best = (value: (r: RecordRow) => number | null | undefined) => games.reduce<{ r: RecordRow; v: number } | null>((top, r) => { const v = value(r); return v != null && Number.isFinite(v) && (!top || v > top.v) ? { r, v } : top; }, null);
+    const out: { label: string; value: string; r: RecordRow }[] = [];
+    const add = (label: string, hit: { r: RecordRow; v: number } | null, show: (v: number, r: RecordRow) => string) => { if (hit && hit.v > 0) out.push({ label, value: show(hit.v, hit.r), r: hit.r }); };
+    add('Most kills', best((r) => r.kills), (v) => String(v));
+    add('Best KDA', best((r) => (r.kills + r.assists) / Math.max(r.deaths, 1)), (v, r) => `${v.toFixed(1)} (${r.kills}/${r.deaths}/${r.assists})`);
+    add('Most damage per minute', best((r) => r.dpm), (v) => num(v));
+    add('Most CS per minute', best((r) => r.csm), (v) => v.toFixed(1));
+    add('Biggest lead at 15', best((r) => r.gold15), (v) => `${signed(v)} gold`);
+    add('Best DPM score', best((r) => r.score), (v) => v.toFixed(0));
+    // the longest run of wins, oldest game first
+    let run = 0, longest = 0, end: RecordRow | null = null;
+    for (const r of games.slice().sort((a, b) => a.start - b.start)) { run = r.win ? run + 1 : 0; if (run > longest) { longest = run; end = r; } }
+    if (end && longest >= 3) out.push({ label: 'Longest win streak', value: `${longest} in a row`, r: end });
+    return { out, n: games.length };
+  }, [rows]);
+  if (list.n < 5) return null;
+  return (
+    <Section title="Records" note={`Best single games among the last ${list.n}`}>
+      <div className="flex flex-col">
+        {list.out.map((x) => (
+          <button key={x.label} type="button" disabled={!x.r.id} onClick={() => x.r.id && onOpen(x.r.id)} title="Open this game"
+            className="grid grid-cols-[minmax(0,1fr)_auto_24px_64px] items-center gap-3 border-b hair px-4 py-2 text-left text-label last:border-b-0 enabled:hover:bg-ink-high">
+            <span className="truncate text-ash">{x.label}</span>
+            <b className="num">{x.value}</b>
+            <ChampIcon k={x.r.champion} size={24} title={champName(champs, x.r.champion)} />
+            <span className="num text-right text-meta text-dim">{dateShort(x.r.start)}</span>
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** Ranked games per day over the last 12 weeks, one square a day (Monday at the top), darker with more games. */
+export function Activity({ history }: { history: { date: string; games: number }[] }) {
+  const grid = useMemo(() => {
+    const per = new Map(history.map((h) => [h.date, h.games || 0]));
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 11 * 7);
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const weeks: { date: Date; games: number; future: boolean }[][] = [];
+    for (let w = 0; w < 12; w++) weeks.push(Array.from({ length: 7 }, (_, d) => { const date = new Date(monday); date.setDate(monday.getDate() + w * 7 + d); return { date, games: per.get(key(date)) || 0, future: date > today }; }));
+    const days = weeks.flat().filter((d) => !d.future);
+    const total = days.reduce((s, d) => s + d.games, 0), played = days.filter((d) => d.games > 0).length;
+    const busiest = days.reduce((top, d) => (d.games > top.games ? d : top), days[0]);
+    return { weeks, total, played, busiest, max: Math.max(1, ...days.map((d) => d.games)) };
+  }, [history]);
+  if (!history.length) return null;
+  const shade = (g: number) => (g === 0 ? 0.08 : 0.3 + 0.7 * Math.min(1, g / Math.max(6, grid.max)));
+  return (
+    <Section title="Activity" note="Ranked games per day, last 12 weeks">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+        <div className="flex gap-1" role="img" aria-label={`${grid.total} games on ${grid.played} days`}>
+          {grid.weeks.map((week, i) => (
+            <div key={i} className="flex flex-col gap-1">
+              {week.map((d) => <span key={d.date.getTime()} title={d.future ? undefined : `${dateShort(d.date.getTime())}: ${d.games} games`} className="h-3 w-3 rounded-[2px] bg-rune" style={{ opacity: d.future ? 0 : shade(d.games) }} />)}
+            </div>
+          ))}
+        </div>
+        <div className="num text-label text-ash">
+          <div><b className="text-bone">{grid.total}</b>{` games on ${grid.played} days`}</div>
+          {grid.busiest.games > 0 && <div>{`Busiest day: ${dateShort(grid.busiest.date.getTime())} with ${grid.busiest.games} games`}</div>}
+          {grid.played > 0 && <div>{`${(grid.total / grid.played).toFixed(1)} games on a day you play`}</div>}
+        </div>
       </div>
     </Section>
   );

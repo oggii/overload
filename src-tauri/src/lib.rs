@@ -13,6 +13,7 @@ pub mod live_derive;
 pub mod mock;
 pub mod onetricks;
 pub mod overlay;
+pub mod players;
 pub mod provider;
 pub mod services;
 pub mod static_data;

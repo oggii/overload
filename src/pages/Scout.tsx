@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { call, useApp, useEvent } from '../lib/api';
-import { ChampIcon, LaneIcon, RankEmblem, useChamps, PlayerLink } from '../components/ui';
-import { LANE_LABEL, LANES, num, pct, rankLabel, tierTone } from '../lib/format';
+import { call, useApp, useCall, useEvent } from '../lib/api';
+import { ChampIcon, ErrorNote, LaneIcon, RankEmblem, Spinner, useChamps, PlayerLink } from '../components/ui';
+import { clock, LANE_LABEL, LANES, num, pct, queueName, rankLabel, tierTone } from '../lib/format';
 
-interface Player { side: 'ally' | 'enemy'; riotId: string; name: string; key: string | null; champion: string | null; lane: string | null; party?: number | null; isMe?: boolean; bot?: boolean }
+interface Player { side: 'ally' | 'enemy'; riotId: string; name: string; key: string | null; champion: string | null; lane: string | null; party?: number | null; isMe?: boolean; bot?: boolean; target?: boolean }
 const TONE: Record<string, string> = { good: 'border-win/60 text-win', bad: 'border-loss/60 text-loss', info: 'border-warn/60 text-warn' };
 const GROUP_TONE = ['text-gold', 'text-arcane', 'text-rune', 'text-warn'];
 // Looked-up players survive page changes for the rest of the session.
@@ -31,11 +31,11 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
   const roleTotal = roles.reduce((t, x) => t + x.games, 0);
   const main = roles[0];
   return (
-    <article className={`card flex h-full min-w-0 flex-col ${p.isMe ? '!border-rune' : ''}`}>
+    <article className={`card flex h-full min-w-0 flex-col ${p.isMe || p.target ? '!border-rune' : ''}`}>
       <header className={`flex items-center gap-2.5 border-b-2 px-3 py-2 ${p.side === 'ally' ? 'border-side-blue' : 'border-side-red'}`}>
         <ChampIcon k={p.key} size={38} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-bold" title={p.riotId}><PlayerLink riotId={p.isMe || p.bot ? null : p.riotId}>{p.name || p.champion || 'Hidden'}</PlayerLink>{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}</div>
+          <div className="truncate text-[14px] font-bold" title={p.riotId}><PlayerLink riotId={p.isMe || p.bot ? null : p.riotId}>{p.name || p.champion || 'Hidden'}</PlayerLink>{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}{p.target && <span className="ml-1.5 text-micro font-semibold text-rune">looked up</span>}</div>
           <div className="flex items-center gap-1.5 text-meta text-ash"><LaneIcon lane={p.lane} size={15} />{p.champion}</div>
         </div>
         {group && <span className={`rounded-[4px] bg-ink-deep px-1.5 py-0.5 text-micro font-bold ${GROUP_TONE[group.index % GROUP_TONE.length]}`} title={`Plays together with ${group.names.join(', ')}`}>DUO {String.fromCharCode(65 + group.index)}</span>}
@@ -89,7 +89,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
   );
 }
 
-function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; players: Player[]; data: Map<string, any>; loadingId: string | null }) {
+function TeamRow({ side, players, data, loadingId, title }: { side: 'ally' | 'enemy'; players: Player[]; data: Map<string, any>; loadingId: string | null; title?: string }) {
   const champs = useChamps();
   const found = players.map((p) => data.get(idOf(p))).filter((s) => s?.found);
   const avg = (f: (s: any) => number | null | undefined) => { const v = found.map(f).filter((x): x is number => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -130,12 +130,14 @@ function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; p
   return (
     <div className="grid gap-3 min-[1300px]:grid-cols-[190px_minmax(0,1fr)]">
       <aside className="card flex h-full flex-col">
-        <div className={`px-3 py-1.5 text-label font-bold ${side === 'ally' ? 'bg-side-blue/20 text-side-blue' : 'bg-side-red/20 text-side-red'}`}>{side === 'ally' ? 'Your team' : 'Enemy team'}</div>
+        <div className={`px-3 py-1.5 text-label font-bold ${side === 'ally' ? 'bg-side-blue/20 text-side-blue' : 'bg-side-red/20 text-side-red'}`}>{title || (side === 'ally' ? 'Your team' : 'Enemy team')}</div>
         <Stat label="Win rate" value={wr != null ? pct(wr, 1) : '–'} />
         <Stat label="KDA" value={k != null && d != null && a != null ? `${k.toFixed(1)} / ${d.toFixed(1)} / ${a.toFixed(1)}` : '–'} />
-        <Stat label="Gold / min" value={num(avg((s) => s.recent?.gpm))} />
-        <Stat label="Damage / min" value={num(avg((s) => s.recent?.dpm))} />
-        <Stat label="Vision / min" value={num(avg((s) => s.recent?.vision), 2)} />
+        {/* a looked-up game carries the last games' scores instead of gold, damage and vision */}
+        {avg((s) => s.recent?.gpm) != null && <Stat label="Gold / min" value={num(avg((s) => s.recent?.gpm))} />}
+        {avg((s) => s.recent?.dpm) != null && <Stat label="Damage / min" value={num(avg((s) => s.recent?.dpm))} />}
+        {avg((s) => s.recent?.vision) != null && <Stat label="Vision / min" value={num(avg((s) => s.recent?.vision), 2)} />}
+        {avg((s) => s.recent?.score) != null && <Stat label="DPM score" value={num(avg((s) => s.recent?.score), 1)} />}
         <div className="px-3 py-2 text-meta text-ash">
           {groups.count > 0 ? <div><b className="text-gold">{groups.count} premade{groups.count > 1 ? 's' : ''}</b></div> : found.length > 0 && <div>No premade found</div>}
           {tagged('OTP').length > 0 && <div><b className="text-win">One-trick:</b> {tagged('OTP').map((p) => p.champion).join(', ')}</div>}
@@ -150,7 +152,53 @@ function TeamRow({ side, players, data, loadingId }: { side: 'ally' | 'enemy'; p
   );
 }
 
+/** The Scout page: your own game, or the game of a player you looked up (opened with a Riot ID). */
 export default function Scout() {
+  const { params } = useApp();
+  return params.riotId ? <LookedUp riotId={params.riotId} /> : <OwnGame />;
+}
+
+/** The game another player is in right now. DPM sends the ten players with their numbers in one answer. */
+function LookedUp({ riotId }: { riotId: string }) {
+  const { go } = useApp();
+  const g = useCall<any>('livegame', { riotId }, riotId);
+  const d = g.data;
+  const [name, tag] = [riotId.slice(0, riotId.lastIndexOf('#')), riotId.slice(riotId.lastIndexOf('#') + 1)];
+  const players: Player[] = useMemo(() => {
+    const order = (l: string | null) => (l ? LANES.indexOf(l as any) : 9);
+    return ((d?.players || []) as any[]).map((p) => ({ side: p.side, riotId: p.riotId, name: p.name, key: p.key, champion: p.champion, lane: p.lane, party: p.party, bot: p.bot, target: p.isTarget })).sort((a, b) => order(a.lane) - order(b.lane));
+  }, [d]);
+  const cards = useMemo(() => new Map<string, any>(((d?.players || []) as any[]).map((p) => [`${p.riotId}|${p.key ?? ''}`, p.card])), [d]);
+  const head = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1 className="font-display text-[22px] font-extrabold leading-tight">Live game of <span data-no-i18n>{name}</span><span className="text-[14px] font-semibold text-dim">#{tag}</span></h1>
+      {d?.live && <span className="text-label text-ash">{`${queueName(d.queue)} · running for ${clock(Math.max(0, (Date.now() - d.start) / 1000))}`}</span>}
+      <span className="flex-1" />
+      <button type="button" className="btn !h-7" onClick={g.reload} disabled={g.loading}>{g.loading ? 'Checking…' : 'Check again'}</button>
+      <button type="button" className="btn !h-7" onClick={() => go('dashboard', { riotId })}>Open profile</button>
+      <button type="button" className="btn !h-7 !border-rune !text-rune" onClick={() => go('scout')}>Back to my game</button>
+    </div>
+  );
+  return (
+    <div className="rise flex flex-col gap-4 p-4">
+      {head}
+      {g.loading && !d && <Spinner label="Asking DPM for the running game" />}
+      <ErrorNote error={g.error} retry={g.reload} />
+      {d && !d.live && <div className="card px-4 py-8 text-center"><div className="font-display text-[20px] font-extrabold">Not in a game right now</div><p className="mt-1 text-label text-ash">A game shows up here a moment after it has started loading. Press Check again then.</p></div>}
+      {d?.live && (
+        <>
+          <p className="text-meta text-dim">Numbers from DPM, this season and the last 30 games. Hover a tag for the numbers behind it.</p>
+          <div className="grid auto-rows-fr gap-4">
+            <TeamRow side="enemy" title="Their opponents" players={players.filter((p) => p.side === 'enemy')} data={cards} loadingId={null} />
+            <TeamRow side="ally" title="Their team" players={players.filter((p) => p.side === 'ally')} data={cards} loadingId={null} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function OwnGame() {
   const { status } = useApp();
   const [live, setLive] = useState<any>(null);
   const [lobby, setLobby] = useState<any>(null);

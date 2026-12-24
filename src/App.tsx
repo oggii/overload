@@ -1,6 +1,6 @@
 import { windowControls } from './lib/host';
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, BarChart3, BookOpen, ChevronsLeft, ChevronsRight, Crosshair, Eye, Gem, Users, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, ChevronsLeft, ChevronsRight, Crosshair, Eye, Gem, Users, UserSearch, LayoutDashboard, ListOrdered, Settings as SettingsIcon, Swords, Telescope } from 'lucide-react';
 import { call, Ctx, useEvent, type AppCtx, type Settings, type StaticData, type Status } from './lib/api';
 import { champSplashUrl } from './components/ui';
 import Dashboard from './pages/Dashboard';
@@ -20,11 +20,14 @@ import TierList from './pages/TierList';
 import Spectate from './pages/Spectate';
 import Collection from './pages/Collection';
 import SettingsPage from './pages/Settings';
+import Players from './pages/Players';
+import { PlayerSearch } from './lib/players';
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Me' },
   { id: 'lens', label: 'Lens', icon: Telescope, group: 'Me' },
   { id: 'postgame', label: 'Post-game', icon: BarChart3, group: 'Me' },
+  { id: 'players', label: 'Players', icon: UserSearch, group: 'Me' },
   { id: 'draft', label: 'Draft', icon: Swords, group: 'Game' },
   { id: 'scout', label: 'Scout', icon: Users, group: 'Game' },
   { id: 'live', label: 'Live', icon: Activity, group: 'Game' },
@@ -88,7 +91,7 @@ export default function App() {
   const fold = () => { const n = !narrow; setFolded(n); call('settings:set', { navCollapsed: n }).catch(() => {}); };
   const statusLine = `Client: ${status.lcu.connected ? (status.mock ? 'Mock' : 'Connected') : 'Not running'} · State: ${PHASE_LABEL[status.phase] || status.phase} · Patch ${status.patch || '–'}`;
   const hot = (id: string) => (id === 'draft' && status.phase === 'ChampSelect') || ((id === 'live' || id === 'scout') && (status.inGame || status.phase === 'InProgress'));
-  const Page = { dashboard: Dashboard, draft: Draft, scout: Scout, live: Live, postgame: PostGame, lens: Lens, builds: Builds, tierlist: TierList, spectate: Spectate, collection: Collection, settings: SettingsPage }[page] || Dashboard;
+  const Page = { dashboard: Dashboard, draft: Draft, scout: Scout, live: Live, postgame: PostGame, lens: Lens, builds: Builds, tierlist: TierList, players: Players, spectate: Spectate, collection: Collection, settings: SettingsPage }[page] || Dashboard;
 
   return (
     <Ctx.Provider value={ctx}>
@@ -144,6 +147,7 @@ export default function App() {
               </select>
               {settings.autoDetectAccount && !status.lcu.summoner && <span className="text-meta text-dim">follows the client when it is logged in</span>}
             </div>
+            <PlayerSearch />
             <div className="flex-1" />
             {status.mock && status.mockSteps && (
               <div className="no-drag flex items-center gap-1.5 text-meta">

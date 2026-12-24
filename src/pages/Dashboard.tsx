@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Star } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
-import { BasicStats, ProfileOverview } from './ProfileExtras';
+import { Activity, BasicStats, ProfileOverview, Records } from './ProfileExtras';
+import { topShare, useWatchlist } from '../lib/players';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo, ladderTicks } from '../lib/format';
 
 export interface MatchRow {
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const viewing: string | null = params.riotId && params.riotId.toLowerCase() !== own.toLowerCase() ? params.riotId : null;
   const riotId = viewing || own;
   const champs = useChamps();
+  const watch = useWatchlist();
   const profile = useCall<any>('profile', { riotId }, riotId);
   const [more, setMore] = useState<MatchRow[]>([]);
   const [page, setPage] = useState(1);
@@ -81,6 +83,8 @@ export default function Dashboard() {
               <span>DPM data {a.updatedAt ? timeAgo(new Date(a.updatedAt).getTime()) : 'never updated'}</span>
               {stale && <Pill tone="text-warn">stale</Pill>}
               <button className="btn !h-6 !px-2 !text-meta" onClick={refresh} disabled={busy}><RefreshCw size={12} className={busy ? 'animate-spin' : ''} />Update now</button>
+              {viewing && <button className={`btn !h-6 !px-2 !text-meta ${watch.pinned(viewing) ? '!border-gold !text-gold' : ''}`} aria-pressed={watch.pinned(viewing)} onClick={() => watch.toggle(viewing)}><Star size={12} fill={watch.pinned(viewing) ? 'currentColor' : 'none'} />{watch.pinned(viewing) ? 'On your watchlist' : 'Add to watchlist'}</button>}
+              {viewing && a.isLive && <button className="btn !h-6 !border-win/60 !px-2 !text-meta !text-win" onClick={() => go('scout', { riotId: viewing })}>Live game</button>}
             </div>
           </div>
           <div className="flex-1" />
@@ -91,7 +95,7 @@ export default function Dashboard() {
                 <div className="kicker">Ranked Solo/Duo</div>
                 <div className={`font-display text-[28px] font-extrabold leading-none ${tierTone(solo.tier)}`}>{rankLabel(solo.tier, solo.division)}</div>
                 <div className="num mt-1 text-[14px]"><b>{solo.lp} LP</b> <span className="text-ash">· {solo.wins}W {solo.losses}L · {games ? pct(solo.wins / games, 0) : '–'}</span></div>
-                {solo.top != null && <div className="num text-meta text-dim">top {solo.top.toFixed(1)}% of the ladder</div>}
+                {solo.top != null && <div className="num text-meta text-dim">{`top ${topShare(solo.top)} of the ladder${solo.position ? ` · place ${num(solo.position)} on ${a.platform?.replace(/\d+$/, '')}` : ''}`}</div>}
               </div>
             </div>
           ) : <div className="text-ash">Unranked in Solo/Duo</div>}
@@ -125,6 +129,8 @@ export default function Dashboard() {
 
         <div className="grid min-w-0 items-start gap-4 min-[2000px]:grid-cols-2">
           <BasicStats p={p} />
+          <Records rows={analysed} onOpen={(id) => go('postgame', viewing ? { id, riotId: viewing } : { id })} />
+          <Activity history={p.rankHistory?.histogram || []} />
           <Section title="Champions" note="This season, ranked" className="min-[2000px]:row-span-2">
             {p.champions?.length ? (
               <table className="grid-table">

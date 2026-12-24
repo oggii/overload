@@ -44,6 +44,9 @@ export interface Settings {
   activeAccount: string; autoDetectAccount: boolean; tier: string; displayId: string | null; alwaysOnTop: boolean; followGameflow: boolean;
   autoImportRunes: boolean; autoImportSpells: boolean; autoItemSet: boolean; flashKey: 'D' | 'F'; autoAccept: boolean; mains: string[]; chfPer1000Rp: number; notes: Record<string, Record<string, string>>;
   language?: 'en' | 'de';
+  /** Pinned players (Riot IDs), and the profiles opened last. */
+  watchlist?: string[];
+  recentPlayers?: string[];
   /** The sidebar is folded to its icons. */
   navCollapsed?: boolean;
   uiScale?: number;

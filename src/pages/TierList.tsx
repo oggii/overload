@@ -1,30 +1,41 @@
 import { useMemo, useState } from 'react';
 import { useApp, useCall } from '../lib/api';
-import { ChampIcon, champName, ErrorNote, rowLink, Section, Spinner, useChamps, LaneIcon } from '../components/ui';
+import { ChampIcon, champName, ErrorNote, rowLink, Section, Spinner, Tabs, useChamps, LaneIcon } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { TIERS } from './Builds';
+import { Duos, PatchMovers } from './MetaExtras';
+
+// One topic per tab; the movers and the duos are asked for when their tab is opened.
+const META_TABS = [['list', 'Tier list'], ['movers', 'Patch movers'], ['duos', 'Duos']] as const;
+type MetaTab = (typeof META_TABS)[number][0];
 
 type Row = { key: string; id: number; lane: string; winrate: number; pickrate: number; banrate: number; games: number; score: number; tier: string; laneShare: number };
 const COLS: [keyof Row, string][] = [['score', 'Score'], ['winrate', 'Win'], ['pickrate', 'Pick'], ['banrate', 'Ban'], ['games', 'Games']];
 
 export default function TierList() {
-  const { settings, go } = useApp();
+  const { settings, go, params } = useApp();
+  const [tab, setTab] = useState<MetaTab>(META_TABS.some(([id]) => id === params.tab) ? params.tab : 'list');
   const champs = useChamps();
   const [lane, setLane] = useState<string>('');
   const [tier, setTier] = useState<string>(settings.tier);
   const [sort, setSort] = useState<keyof Row>('score');
-  const t = useCall<{ patch: string; total: number; rows: Row[] }>('tierlist', { tier, lane: lane || undefined }, [tier, lane]);
+  const t = useCall<{ patch: string; total: number; rows: Row[] }>(tab === 'list' ? 'tierlist' : null, { tier, lane: lane || undefined }, [tier, lane]);
   const rows = useMemo(() => (t.data?.rows || []).slice().sort((a, b) => (b[sort] as number) - (a[sort] as number)), [t.data, sort]);
   const mains = new Set(settings.mains.map((m) => m.toLowerCase()));
 
   return (
     <div className="rise p-4">
-      <Section title={`Tier list · patch ${t.data?.patch || '…'}`} note={t.data ? `${num(t.data.total)} games analysed` : 'Meta'}
-        right={<div className="flex flex-wrap items-center gap-1.5">
-          <button className={`btn !h-7 ${lane === '' ? '!border-rune !text-rune' : ''}`} onClick={() => setLane('')}>All</button>
-          {LANES.map((l) => <button key={l} className={`btn !h-7 ${lane === l ? '!border-rune !text-rune' : ''}`} onClick={() => setLane(l)} aria-label={LANE_LABEL[l]}><LaneIcon lane={l} size={16} /></button>)}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <Tabs tabs={META_TABS} value={tab} onChange={setTab} label="Meta" />
+        <div className="flex flex-wrap items-center gap-2 pb-1">
+          {tab !== 'duos' && <><button className={`btn !h-7 ${lane === '' ? '!border-rune !text-rune' : ''}`} onClick={() => setLane('')}>All</button>
+          {LANES.map((l) => <button key={l} className={`btn !h-7 ${lane === l ? '!border-rune !text-rune' : ''}`} onClick={() => setLane(l)} aria-label={LANE_LABEL[l]}><LaneIcon lane={l} size={16} /></button>)}</>}
           <select className="input !h-7" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </div>}>
+        </div>
+      </div>
+      {tab === 'movers' && <PatchMovers tier={tier} lane={lane} />}
+      {tab === 'duos' && <Duos tier={tier} />}
+      {tab === 'list' && <Section title={`Tier list · patch ${t.data?.patch || '…'}`} note={t.data ? `${num(t.data.total)} games analysed` : 'Meta'}>
         {t.loading && !t.data && <Spinner label="Loading tier list" />}
         <ErrorNote error={t.error} retry={t.reload} />
         {t.data && (
@@ -45,7 +56,7 @@ export default function TierList() {
             </tbody>
           </table>
         )}
-      </Section>
+      </Section>}
     </div>
   );
 }

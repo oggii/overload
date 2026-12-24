@@ -307,7 +307,14 @@ impl Provider {
 
     // ---------- accounts ----------
     pub async fn account(&self, game_name: &str, tag_line: &str) -> Res<Value> {
-        let a = self.bridge.get(&format!("/v1/players/search?gameName={}&tagLine={}", enc(game_name), enc(tag_line)), Opts::ttl(120)).await?;
+        self.account_with(game_name, tag_line, Opts::ttl(120)).await
+    }
+    /// The same lookup for a search: a Riot ID that does not exist is an expected answer, not an error to report.
+    pub async fn account_quiet(&self, game_name: &str, tag_line: &str) -> Res<Value> {
+        self.account_with(game_name, tag_line, Opts::ttl(120).quiet()).await
+    }
+    async fn account_with(&self, game_name: &str, tag_line: &str, opts: Opts) -> Res<Value> {
+        let a = self.bridge.get(&format!("/v1/players/search?gameName={}&tagLine={}", enc(game_name), enc(tag_line)), opts).await?;
         let shape = |queue: &str| match arr(&a["ranks"]).iter().find(|r| r["queue"] == queue) {
             Some(r) => {
                 json!({ "tier": r["tier"], "division": r["rank"], "lp": r["leaguePoints"], "wins": r["wins"], "losses": r["losses"], "top": r["rankTop"], "position": r["rankPosition"] })
@@ -316,7 +323,8 @@ impl Provider {
         };
         Ok(
             json!({ "puuid": a["puuid"], "gameName": a["gameName"], "tagLine": a["tagLine"], "platform": a["platform"], "profileIcon": a["profileIcon"], "level": a["summonerLevel"], "updatedAt": a["updatedAt"],
-            "isLive": truthy(&a["isLive"]), "solo": shape("RANKED_SOLO_5x5"), "flex": shape("RANKED_FLEX_SR") }),
+            "isLive": truthy(&a["isLive"]), "solo": shape("RANKED_SOLO_5x5"), "flex": shape("RANKED_FLEX_SR"),
+            "proName": a["displayName"], "team": a["team"], "pro": a["role"] == "PRO", "lane": a["lane"] }),
         )
     }
     /// Ask DPM to re-read the account from Riot (what the site's "Update now" button does).
@@ -394,6 +402,26 @@ impl Provider {
     /// High-elo games of one matchup (DPM's matchup page): one participant per game with runes, items and result.
     pub async fn matchup_games(&self, champion_key: &str, opponent_key: &str, lane: &str) -> Res<Value> {
         Ok(self.bridge.get(&format!("/v1/matchups/{}?opponent={}&lane={}&page=1", enc(champion_key), enc(opponent_key), lane.to_lowercase()), Opts::ttl(H)).await?)
+    }
+
+    /// The tier list of an earlier patch, for the movers view (not kept in memory: asked for rarely).
+    pub async fn tierlist_at(&self, tier: &str, patch: &str) -> Res<TierList> {
+        let raw = self.bridge.get(&format!("/v1/tierlist?tier={}&timeframe={}&gameMode=ranked", enc(tier), enc(patch)), Opts::ttl(24 * H).quiet()).await?;
+        Ok(TierList::from_raw(tier, patch, &raw))
+    }
+
+    /// Champion pairs of two lanes (BOTTOM_UTILITY, JUNGLE_MIDDLE, ...), cut to the played ones before caching.
+    pub async fn duos(&self, pair: &str, tier: Option<&str>) -> Res<Value> {
+        let tier = tier.map(String::from).unwrap_or_else(|| self.store.tier());
+        let patch = self.sd.load().await?.patch.clone();
+        let path = format!("/v1/tierlist/duo?duoType={}&tier={}&timeframe={}", enc(pair), enc(&tier), enc(&patch));
+        Ok(self.bridge.get_parsed(&path, Opts::ttl(6 * H), crate::players::reduce_duos).await?)
+    }
+
+    /// One page (50 players) of a server's solo queue ladder; `pros` keeps only known pros.
+    pub async fn ladder(&self, platform: &str, page: u64, pros: bool) -> Res<Value> {
+        let pro = if pros { "&isPro=true" } else { "" };
+        Ok(self.bridge.get(&format!("/v1/leaderboards/soloq?page={page}&platform={}{pro}", enc(platform)), Opts::ttl(120)).await?)
     }
 
     // ---------- pros ----------
