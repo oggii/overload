@@ -49,6 +49,21 @@ at game time, `csDiffAt15`, `goldDiffAt15`, `xpDiffAt15`, `isFirstToHitLevel2`, 
 tierScore percentiles on 16.24 emerald+ (main-lane rows): p25 19.6, p50 29.1, p75 37.4, p90 44.0, p97 52.4, max 75.6.
 Overload's letters cut there: S+ ≥ 52, S ≥ 44, A ≥ 37, B ≥ 29, C ≥ 19, else D.
 
+## Added with 0.16.0 (player search, ladder, live game of others, movers, duos)
+
+| Path | Params | Access | Returns |
+|---|---|---|---|
+| `/v1/leaderboards/soloq` | `page` (50 per page, 20 pages), `platform=euw1`, optional `isPro=true` | free | `total`, `challengerCutoff`, `grandmasterCutoff`, `players[]`: rank{tier, leaguePoints, wins, losses}, gameName, tagLine, displayName, team, role (`PRO`, `STREAMER`, `PLAYER`), platform, lane{value, percentage}, championIds, kda, leaderboardPosition. `platform` is required (422 without). |
+| `/v1/players/{puuid}/live` | | free | 404 when not in a game. Else gameQueueConfigId, gameStartTime, `participants[]` with everything a scout card needs: riotId, teamId, championId, lane, premade, perks, `ranks[]`, `championStats` (season record on the champion in play), `roleStats[]`, `recentGames[]` (30, with win, kills, deaths, assists, dpmScore, gameCreation), `recentChampionsStats[]`, `tags[]` ({tag, value}) |
+| `/v1/tierlist` with an older `timeframe` | `timeframe=16.23` | free | the same shape for the patch before: basis of the patch movers |
+| `/v1/tierlist/duo` | `duoType` in capitals (`BOTTOM_UTILITY`, `JUNGLE_MIDDLE`, `TOP_JUNGLE`, ...), `tier`, `timeframe` | free | `duos[]`: champion1Name/Id, champion2Name/Id, count, winrate (percent), pickrate. Over 1 MB and about 10'000 pairs, most played a handful of times: reduced to the 1500 most played before caching. Lower-case or missing `duoType` gives 422. |
+
+What was learnt the hard way:
+- **`isLive` is a hint, not a fact.** On the ladder it is `false` for every player (600 checked on three servers). On an account it lags: a player whose DPM data was two months old showed `false` while 20 minutes into a game, and `true` only after `/live` had been asked. The app therefore never says "not in game"; it offers a check, which asks `/live`.
+- **The account search also answers with near matches.** `Caps#EUW` returns `Cäps#EUW`, `Agurin#EUW` returns `Agûrin#EUW`. There is no search by part of a name. The app opens a result by itself only when the Riot ID is the one typed.
+- **`isPro=true` means "known player"**: pros and streamers (480 on EUW). `displayName` is null for everyone else and may equal the Riot name.
+- **DPM's live tags have no published rule** (`MAIN`, `COMFORTPICK`, `OFFPICK`, `SOLOKILLER`, `FARMDIFF`, `RADAR`, `DARKMAP`, `FIRSTBLOODER`, `ONFIRE`, `TILTED`, `VULNERABLE`, `STRUGGLING`). In one real game seven of ten players were `VULNERABLE`. They are shown in the neutral tone with the value DPM sent.
+
 ## Account / app
 
 `/api/auth/*` (better-auth session), `/v1/auth/me` (401 anonymous), `/v1/user-pages/me*` (MyPage, linking accounts),
