@@ -1064,6 +1064,8 @@ impl Services {
             let row = match parse_riot_id(id) {
                 Some((name, tag)) => match self.provider.account_quiet(&name, &tag).await {
                     Ok(a) => a,
+                    // gone (renamed) is said plainly by the page; anything else keeps its reason
+                    Err(e) if matches!(e.status, Some(404) | Some(422)) => json!({ "gameName": name, "tagLine": tag, "missing": true }),
                     Err(e) => json!({ "gameName": name, "tagLine": tag, "missing": true, "error": e.message }),
                 },
                 None => json!({ "gameName": id, "tagLine": "", "missing": true, "error": "not a Riot ID" }),

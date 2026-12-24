@@ -5,7 +5,7 @@ import { Star } from 'lucide-react';
 import { useApp, useCall } from '../lib/api';
 import { ChampIcon, Empty, ErrorNote, LaneIcon, Pill, profileIconUrl, RankEmblem, Section, Spinner, Tabs } from '../components/ui';
 import { ladderPoints, num, pct, rankLabel, tierTone } from '../lib/format';
-import { FoundRow, idOf, knownAs, LiveButton, topShare, useFind, useWatchlist, WATCH_MAX, type Found } from '../lib/players';
+import { FoundRow, idOf, knownAs, ladderPlace, LiveButton, useFind, useWatchlist, WATCH_MAX, type Found } from '../lib/players';
 
 const TABS = [['watchlist', 'Watchlist'], ['ladder', 'Ladder']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -63,21 +63,23 @@ function Watchlist() {
             <tbody>
               {rows.map((p, i) => {
                 const id = idOf(p), games = p.solo ? p.solo.wins + p.solo.losses : 0, own = w.isMine(id);
-                if (p.missing) return <tr key={id}><td className="text-dim">{i + 1}</td><td><b>{p.gameName}</b><span className="text-dim">#{p.tagLine}</span></td><td colSpan={5} className="text-meta text-loss">{`Not found: ${p.error || 'no such Riot ID'}`}</td><td className="text-right">{!own && <button type="button" className="btn !h-7" onClick={() => w.toggle(id)}>Remove</button>}</td></tr>;
+                if (p.missing) return <tr key={id}><td className="text-dim">{i + 1}</td><td><b>{p.gameName}</b><span className="text-dim">#{p.tagLine}</span></td><td colSpan={5} className="text-meta text-loss">{p.error ? `Could not look this player up: ${p.error}` : 'No player with this Riot ID any more. They may have changed their name.'}</td><td className="text-right">{!own && <button type="button" className="btn !h-7" onClick={() => w.toggle(id)}>Remove</button>}</td></tr>;
                 return (
                   <tr key={id}>
                     <td className="text-dim">{i + 1}</td>
                     <td>
-                      <button type="button" className="flex items-center gap-2 text-left hover:text-rune" onClick={() => w.open(id)} title={`Open the profile of ${id}`}>
-                        <img src={profileIconUrl(p.profileIcon, sd.version)} alt="" className="h-7 w-7 rounded-[6px] border border-line" draggable={false} />
-                        <b className="max-w-[180px] truncate">{p.gameName}</b><span className="text-dim">#{p.tagLine}</span>
-                      </button>
-                      {own && <Pill className="ml-2" tone="text-rune">you</Pill>}{knownAs(p) && <Pill className="ml-2" tone="text-gold">{knownAs(p)}</Pill>}
+                      <span className="flex items-center gap-2">
+                        <button type="button" className="flex min-w-0 items-center gap-2 text-left hover:text-rune" onClick={() => w.open(id)} title={`Open the profile of ${id}`}>
+                          <img src={profileIconUrl(p.profileIcon, sd.version)} alt="" className="h-7 w-7 shrink-0 rounded-[6px] border border-line" draggable={false} />
+                          <b className="max-w-[180px] truncate">{p.gameName}</b><span className="text-dim">#{p.tagLine}</span>
+                        </button>
+                        {own && <Pill tone="text-rune">you</Pill>}{knownAs(p) && <Pill tone="text-gold">{knownAs(p)}</Pill>}
+                      </span>
                     </td>
                     <td className="text-ash">{p.platform?.replace(/\d+$/, '')}</td>
                     <td>{p.solo?.tier ? <span className="flex items-center gap-2"><RankEmblem tier={p.solo.tier} width={30} /><span className={`font-semibold ${tierTone(p.solo.tier)}`}>{rankLabel(p.solo.tier, p.solo.division)}</span><span className="num text-ash">{`${num(p.solo.lp)} LP`}</span></span> : <span className="text-dim">Unranked</span>}</td>
                     <td className="num">{games ? <><span>{`${p.solo!.wins}W ${p.solo!.losses}L`}</span> <span className={p.solo!.wins / games >= 0.5 ? 'font-semibold text-win' : 'font-semibold text-loss'}>{pct(p.solo!.wins / games, 0)}</span></> : <span className="text-dim">–</span>}</td>
-                    <td className="num text-ash">{p.solo?.top != null ? `top ${topShare(p.solo.top)}` : '–'}</td>
+                    <td className="num text-ash">{ladderPlace(p.solo) || '–'}</td>
                     <td><LiveButton id={id} live={p.isLive} /></td>
                     <td className="text-right">{!own && <button type="button" className="btn !h-7" onClick={() => w.toggle(id)}>Remove</button>}</td>
                   </tr>
@@ -135,7 +137,7 @@ function Ladder() {
               return (
                 <tr key={p.riotId}>
                   <td className="num text-dim">{p.position}</td>
-                  <td><button type="button" className="text-left hover:text-rune" onClick={() => w.open(p.riotId)} title={`Open the profile of ${p.riotId}`}><b>{p.name}</b><span className="text-dim">#{p.tag}</span></button>{knownAs(p) && <Pill className="ml-2" tone="text-gold">{knownAs(p)}</Pill>}</td>
+                  <td><span className="flex items-center gap-2"><button type="button" className="text-left hover:text-rune" onClick={() => w.open(p.riotId)} title={`Open the profile of ${p.riotId}`}><b>{p.name}</b><span className="text-dim">#{p.tag}</span></button>{knownAs(p) && <Pill tone="text-gold">{knownAs(p)}</Pill>}</span></td>
                   <td className="text-ash"><LaneIcon lane={p.lane} /></td>
                   <td><span className="flex gap-1">{p.champions.map((c) => <ChampIcon key={c} id={c} size={24} />)}</span></td>
                   <td className="num whitespace-nowrap"><span className={`font-semibold ${tierTone(p.tier)}`}>{rankLabel(p.tier, null)}</span> <span className="text-ash">{`${num(p.lp)} LP`}</span></td>

@@ -24,8 +24,11 @@ export const withFirst = (list: string[] | undefined, id: string, max: number) =
 export const without = (list: string[] | undefined, id: string) => (list || []).filter((x) => !same(x, id));
 export const WATCH_MAX = 20;
 const RECENT_MAX = 12;
-/** "top 0.01%" needs its decimals, "top 30%" does not. */
-export const topShare = (v: number) => `${v < 0.1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : v.toFixed(0)}%`;
+/** "top 0.01%" needs its decimals, "top 30%" does not; the very top is under what two decimals can say. */
+export const topShare = (v: number) => (v < 0.005 ? 'under 0.01%' : `${v < 0.1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : v.toFixed(0)}%`);
+/** Where a player stands: the place itself near the top, the share of the ladder further down. */
+export const ladderPlace = (solo: { top: number | null; position: number | null } | null | undefined) =>
+  !solo ? null : solo.position != null && solo.position <= 5000 ? `place ${num(solo.position)}` : solo.top != null ? `top ${topShare(solo.top)}` : null;
 
 /** Pin and unpin players, and remember whose profile was opened. Kept in the settings. */
 export function useWatchlist() {
@@ -120,7 +123,8 @@ export function PlayerSearch() {
     const hit = known.find((id) => id.toLowerCase() === text);
     if (hit) return openProfile(hit);
     const r = await f.find(q);
-    if (r && r.players.length === 1 && q.includes('#')) openProfile(idOf(r.players[0]));
+    // DPM also answers with a near match ("Caps" finds "Cäps"): only the Riot ID that was typed opens by itself
+    if (r && r.players.length === 1 && idOf(r.players[0]).toLowerCase() === q.trim().replace(/\s*#\s*/, '#').toLowerCase()) openProfile(idOf(r.players[0]));
   };
   const current = f.res && f.res.query.toLowerCase() === text ? f.res : null;
   return (
@@ -144,6 +148,7 @@ export function PlayerSearch() {
           {f.busy && <div className="px-2 py-2 text-label text-ash">Looking up…</div>}
           {current?.error && <div className="px-2 py-2 text-label text-loss">{current.error}</div>}
           {current && !current.error && current.players.length === 0 && <div className="px-2 py-2 text-label text-ash">No player with that Riot ID.<div className="text-meta text-dim">{`Tried ${current.tried.join(', ')}. Add the tag after a # if it is another one.`}</div></div>}
+          {current && current.players.some((p) => !current.query.toLowerCase().startsWith(p.gameName.toLowerCase())) && <div className="px-2 pb-1 pt-2 text-meta text-dim">DPM also finds names that are close to what you typed. Check the name before you open one.</div>}
           {current?.players.map((p) => (
             <div key={idOf(p)} className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 hover:bg-ink-high">
               <button type="button" className="flex min-w-0 flex-1 text-left" onClick={() => openProfile(idOf(p))} title={`Open the profile of ${idOf(p)}`}><FoundRow p={p} /></button>
