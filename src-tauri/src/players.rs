@@ -277,7 +277,10 @@ mod tests {
         let l = ladder(&raw, 1);
         let p = &l["players"][0];
         assert_eq!((l["challengerFrom"].as_i64(), l["grandmasterFrom"].as_i64(), l["total"].as_i64()), (Some(2502), Some(1887), Some(1000)));
-        assert_eq!((p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["lane"].as_str(), p["lp"].as_i64(), p["isLive"].as_bool()), (Some("doggokule#000"), Some("Vladi"), Some(true), Some("MIDDLE"), Some(4390), Some(true)));
+        assert_eq!(
+            (p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["lane"].as_str(), p["lp"].as_i64(), p["isLive"].as_bool()),
+            (Some("doggokule#000"), Some("Vladi"), Some(true), Some("MIDDLE"), Some(4390), Some(true))
+        );
         assert_eq!(p["champions"], json!([13, 126, 69, 268]));
     }
 
@@ -305,9 +308,23 @@ mod tests {
         ] });
         let g = live_game(&raw, "A", &champs, now);
         let (a, b) = (&g["players"][0], &g["players"][1]);
-        assert_eq!((a["side"].as_str(), a["isTarget"].as_bool(), a["key"].as_str(), b["side"].as_str(), b["champion"].as_str()), (Some("ally"), Some(true), Some("Camille"), Some("enemy"), Some("Lee Sin")));
+        assert_eq!(
+            (a["side"].as_str(), a["isTarget"].as_bool(), a["key"].as_str(), b["side"].as_str(), b["champion"].as_str()),
+            (Some("ally"), Some(true), Some("Camille"), Some("enemy"), Some("Lee Sin"))
+        );
         let c = &a["card"];
-        assert_eq!((c["solo"]["tier"].as_str(), c["solo"]["lp"].as_i64(), c["champ"]["games"].as_f64(), c["recent"]["games"].as_i64(), c["recent"]["wins"].as_i64(), c["last12h"]["games"].as_i64(), c["streak"].as_i64()), (Some("CHALLENGER"), Some(2890), Some(715.0), Some(4), Some(3), Some(3), Some(3)));
+        assert_eq!(
+            (
+                c["solo"]["tier"].as_str(),
+                c["solo"]["lp"].as_i64(),
+                c["champ"]["games"].as_f64(),
+                c["recent"]["games"].as_i64(),
+                c["recent"]["wins"].as_i64(),
+                c["last12h"]["games"].as_i64(),
+                c["streak"].as_i64()
+            ),
+            (Some("CHALLENGER"), Some(2890), Some(715.0), Some(4), Some(3), Some(3), Some(3))
+        );
         assert_eq!(c["top"], json!([{ "champion": "Camille", "games": 47, "wins": 26 }]));
         let labels: Vec<&str> = c["tags"].as_array().unwrap().iter().map(|t| t["label"].as_str().unwrap()).collect();
         // DPM's MAIN and ONFIRE are left out where our own tag already says it with numbers
@@ -324,8 +341,16 @@ mod tests {
         assert_eq!(previous_patches("17.1"), ["16.24", "16.25", "16.23"]);
         assert!(previous_patches("nonsense").is_empty());
         let row = |k: &str, wr: f64, pick: f64| json!({ "championName": k, "championId": 1, "lane": "MIDDLE", "winrate": wr, "pickrate": pick, "banrate": 1.0, "count": 1000, "tierScore": 40.0, "lanesPickrate": { "MIDDLE": 90.0 } });
-        let cur = TierList::from_raw("emerald_plus", "16.24", &json!({ "total": 1, "champions": [row("Ryze", 52.4, 3.0), row("Nilah", 48.0, 1.0), row("Ahri", 50.0, 6.0), row("Rare", 60.0, 0.2), row("Fresh", 55.0, 2.0)] }));
-        let prev = TierList::from_raw("emerald_plus", "16.23", &json!({ "total": 1, "champions": [row("Ryze", 50.0, 2.0), row("Nilah", 49.7, 1.5), row("Ahri", 50.0, 6.0), row("Rare", 50.0, 0.2)] }));
+        let cur = TierList::from_raw(
+            "emerald_plus",
+            "16.24",
+            &json!({ "total": 1, "champions": [row("Ryze", 52.4, 3.0), row("Nilah", 48.0, 1.0), row("Ahri", 50.0, 6.0), row("Rare", 60.0, 0.2), row("Fresh", 55.0, 2.0)] }),
+        );
+        let prev = TierList::from_raw(
+            "emerald_plus",
+            "16.23",
+            &json!({ "total": 1, "champions": [row("Ryze", 50.0, 2.0), row("Nilah", 49.7, 1.5), row("Ahri", 50.0, 6.0), row("Rare", 50.0, 0.2)] }),
+        );
         let m = movers(&cur, &prev, Some("MIDDLE"));
         assert_eq!((m["patch"].as_str(), m["before"].as_str(), m["compared"].as_i64()), (Some("16.24"), Some("16.23"), Some(3)));
         assert_eq!((m["gains"].as_array().unwrap().len(), m["gains"][0]["key"].as_str(), m["losses"][0]["key"].as_str()), (1, Some("Ryze"), Some("Nilah")));
@@ -336,8 +361,11 @@ mod tests {
 
     #[test]
     fn duos_are_cut_to_the_played_ones_and_ranked() {
-        let d = |a: &str, b: &str, n: i64, wr: f64| json!({ "champion1Name": a, "champion1Id": 1, "champion2Name": b, "champion2Id": 2, "count": n, "winrate": wr, "pickrate": 0.1 });
-        let body = json!({ "total": 9, "duos": [d("MasterYi", "Zoe", 13, 92.3), d("KogMaw", "Braum", 2664, 57.8), d("Yunara", "Lulu", 102847, 50.6), d("KogMaw", "Lulu", 9000, 55.0)] }).to_string();
+        let d =
+            |a: &str, b: &str, n: i64, wr: f64| json!({ "champion1Name": a, "champion1Id": 1, "champion2Name": b, "champion2Id": 2, "count": n, "winrate": wr, "pickrate": 0.1 });
+        let body =
+            json!({ "total": 9, "duos": [d("MasterYi", "Zoe", 13, 92.3), d("KogMaw", "Braum", 2664, 57.8), d("Yunara", "Lulu", 102847, 50.6), d("KogMaw", "Lulu", 9000, 55.0)] })
+                .to_string();
         let r = reduce_duos(&body).unwrap();
         assert_eq!((r["pairs"].as_i64(), r["duos"][0]["a"].as_str(), r["duos"][0]["winrate"].as_f64()), (Some(4), Some("Yunara"), Some(0.506)));
         let v = duo_view(&r, None);

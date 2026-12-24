@@ -1078,7 +1078,12 @@ impl Services {
         let asked = s(&args["platform"]).to_lowercase();
         let platform = if asked.is_empty() {
             let active = self.active_riot_id().to_lowercase();
-            arr(&self.store.get("accounts")).iter().find(|a| riot_id_of(a).to_lowercase() == active).map(|a| s(&a["platform"]).to_lowercase()).filter(|p| !p.is_empty()).unwrap_or_else(|| "euw1".into())
+            arr(&self.store.get("accounts"))
+                .iter()
+                .find(|a| riot_id_of(a).to_lowercase() == active)
+                .map(|a| s(&a["platform"]).to_lowercase())
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| "euw1".into())
         } else {
             asked
         };
