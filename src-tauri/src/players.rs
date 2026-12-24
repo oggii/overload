@@ -282,7 +282,10 @@ mod tests {
         let l = ladder(&raw, 1);
         let p = &l["players"][0];
         assert_eq!((l["challengerFrom"].as_i64(), l["grandmasterFrom"].as_i64(), l["total"].as_i64()), (Some(2502), Some(1887), Some(1000)));
-        assert_eq!((p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["streamer"].as_bool(), p["lane"].as_str(), p["lp"].as_i64()), (Some("doggokule#000"), Some("Vladi"), Some(true), Some(false), Some("MIDDLE"), Some(4390)));
+        assert_eq!(
+            (p["riotId"].as_str(), p["proName"].as_str(), p["pro"].as_bool(), p["streamer"].as_bool(), p["lane"].as_str(), p["lp"].as_i64()),
+            (Some("doggokule#000"), Some("Vladi"), Some(true), Some(false), Some("MIDDLE"), Some(4390))
+        );
         assert!(p.get("isLive").is_none());
         assert_eq!(p["champions"], json!([13, 126, 69, 268]));
     }
