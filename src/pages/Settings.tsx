@@ -133,7 +133,6 @@ export default function SettingsPage() {
             <Section title="Queue">
               <Toggle label="Accept the ready check for you" hint="Off by default: you stay in control of the queue." value={settings.autoAccept} onChange={(v) => setSettings({ autoAccept: v })} />
             </Section>
-            <AutoChampSelect />
           </Col>
           <Col>
             <Section title="You" note="Used by the draft and the imports">
@@ -141,6 +140,7 @@ export default function SettingsPage() {
               <Line label="Your mains" hint="Always scored in the draft, marked in lists. Comma separated."><input className="input w-[200px]" value={mains} onChange={(e) => setMains(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveMains()} aria-label="Mains" /><button className="btn" onClick={saveMains}>Save</button></Line>
               <Line label="Rank bracket for stats" hint="Used for builds, the tier list and the draft."><select className="input" value={settings.tier} onChange={(e) => setSettings({ tier: e.target.value })} aria-label="Rank bracket">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Line>
             </Section>
+            <AutoChampSelect />
           </Col>
         </Cols>
       )}

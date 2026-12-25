@@ -5,7 +5,7 @@ import { ChampIcon, LaneIcon, Section, useChamps } from '../components/ui';
 import { LANE_LABEL, LANES } from '../lib/format';
 
 const row = 'flex items-center justify-between gap-4 border-b hair px-4 py-2.5 last:border-b-0';
-const Label = ({ title, hint }: { title: ReactNode; hint?: ReactNode }) => <span className="min-w-0"><span className="block text-[14px] font-semibold">{title}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span>;
+const Label = ({ title, hint }: { title: ReactNode; hint?: ReactNode }) => <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">{title}</span>{hint && <span className="block text-label text-ash">{hint}</span>}</span>;
 function Switch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return <label className="cursor-pointer"><span className={`relative block h-5 w-9 shrink-0 rounded-full transition-colors ${value ? 'bg-rune' : 'bg-line'}`}><input type="checkbox" className="sr-only" checked={value} onChange={(e) => onChange(e.target.checked)} aria-label={label} /><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-bone transition-[left] ${value ? 'left-[18px]' : 'left-0.5'}`} /></span></label>;
 }
@@ -21,7 +21,7 @@ function ChampList({ value, onSave, label, placeholder }: { value: string[]; onS
   const unknown = parts.filter((p) => !champs.byKey(p));
   const dirty = keys.join('|') !== value.join('|');
   return (
-    <span className="flex min-w-0 flex-col items-end gap-1">
+    <span className="flex shrink-0 flex-col items-end gap-1">
       <span className="flex items-center gap-2">
         <span className="flex gap-1">{keys.slice(0, 5).map((k) => <ChampIcon key={k} k={k} size={22} />)}</span>
         <input className="input w-[230px]" value={text} placeholder={placeholder} aria-label={label} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && dirty) onSave(keys); }} />
