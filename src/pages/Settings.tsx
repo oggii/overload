@@ -1,3 +1,4 @@
+import { AiSettings } from './Ai';
 import { useEffect, useState, type ReactNode } from 'react';
 import { call, useApp, useEvent } from '../lib/api';
 import { Section, Tabs } from '../components/ui';
@@ -50,7 +51,7 @@ function OverlaySize({ value, onChange, label, min = 0.7, max = 1.6, step = 0.05
 }
 
 // One topic per tab, so nothing has to be scrolled for; inside a tab two columns of about the same height.
-const TABS = [['general', 'General'], ['champselect', 'Champ select'], ['overlay', 'In-game overlay'], ['alerts', 'Alerts'], ['data', 'Data'], ['about', 'About and updates']] as const;
+const TABS = [['general', 'General'], ['champselect', 'Champ select'], ['overlay', 'In-game overlay'], ['alerts', 'Alerts'], ['ai', 'AI'], ['data', 'Data'], ['about', 'About and updates']] as const;
 type Tab = (typeof TABS)[number][0];
 const Cols = ({ children }: { children: ReactNode }) => <div className="grid items-start gap-4 lg:grid-cols-2">{children}</div>;
 const Col = ({ children }: { children: ReactNode }) => <div className="flex min-w-0 flex-col gap-4">{children}</div>;
@@ -214,6 +215,8 @@ export default function SettingsPage() {
           </Col>
         </Cols>
       )}
+
+      {tab === 'ai' && <div className="max-w-[820px]"><AiSettings /></div>}
 
       {tab === 'data' && (
         <Cols>

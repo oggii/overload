@@ -9,6 +9,7 @@ import { LivePlan } from './MatchPlan';
 import { ItemAdvice } from './ItemAdvice';
 import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
 import { OneTrickPanel } from './OneTricks';
+import { AiBriefing } from './Ai';
 
 // Base cooldowns (seconds). Haste from boots or runes is not visible from outside, so timers are upper bounds.
 const SPELLS: Record<string, { name: string; cd: number }> = {
@@ -145,6 +146,7 @@ export default function Live() {
               </Section>
 
               <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>
+              <div className="mt-4"><AiBriefing champion={g?.key} opponent={g?.matchup?.key} lane={g?.lane} /></div>
               <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>
             </>
           )}

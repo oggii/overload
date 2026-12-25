@@ -3,6 +3,7 @@ import { useApp, useCall } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ErrorNote, Pill, Section, Spark, Spinner, Stat, useChamps, LaneIcon } from '../components/ui';
 import { LANE_LABEL, num, pct, scoreTone } from '../lib/format';
 import { TrainingGoal } from './Training';
+import { AiCoach } from './Ai';
 
 const PART_LABEL: Record<string, string> = { global: 'Fighting and farming', lane: 'Lane phase', objectives: 'Objectives', team: 'Team play', gameState: 'Result', top: 'Role: top', jungle: 'Role: jungle', middle: 'Role: mid', bottom: 'Role: bot', utility: 'Role: support' };
 
@@ -26,6 +27,7 @@ export default function Lens() {
       {d.groups.length === 0 && <Empty>No ranked games with lane data in that window.</Empty>}
       <div className="flex flex-col gap-4">
         {d.groups[0] && <TrainingGoal group={d.groups[0]} riotId={`${d.account.gameName}#${d.account.tagLine}`} />}
+        {d.groups.length > 0 && <AiCoach riotId={riotId} pages={pages} />}
         {d.groups.map((g: any) => (
           <Section key={g.champion + g.lane} title={<span className="flex items-center gap-2.5"><ChampIcon k={g.champion} size={30} />{champName(champs, g.champion)} <LaneIcon lane={g.lane} className="text-ash" /></span>} note={`${g.games} games`}
             right={<div className="flex items-center gap-3"><Spark values={g.trend.map((t: any) => t.score).filter((x: any) => x != null)} /><span className="text-meta text-dim">score, oldest → newest</span></div>}>

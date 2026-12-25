@@ -46,6 +46,8 @@ export interface Settings {
   language?: 'en' | 'de';
   /** Pinned players (Riot IDs), and the profiles opened last. */
   watchlist?: string[];
+  /** AI texts: the Claude model, the tone of reviews, and where the CLI is when it is not found by itself. */
+  ai?: { model?: string; tone?: string; cli?: string };
   /** Your own note on a player, by Riot ID in lower case. */
   playerNotes?: Record<string, string>;
   /** The running training goal per account (Riot ID in lower case). */

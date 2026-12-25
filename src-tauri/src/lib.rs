@@ -12,6 +12,7 @@ pub mod live;
 pub mod live_derive;
 pub mod mock;
 pub mod onetricks;
+pub mod ai;
 pub mod overlay;
 pub mod players;
 pub mod provider;

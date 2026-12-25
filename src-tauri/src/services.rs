@@ -1042,6 +1042,104 @@ impl Services {
         Ok(json!({ "ok": true, "file": file.display().to_string(), "set": set }))
     }
 
+    // ---------- AI texts (Claude Code CLI on this PC; the numbers come from the app, see ai.rs) ----------
+    fn ai_setting(&self, key: &str, fallback: &str) -> String {
+        let v = s(&self.store.get("ai")[key]).trim().to_string();
+        if v.is_empty() {
+            fallback.to_string()
+        } else {
+            v
+        }
+    }
+    fn ai_language(&self) -> &'static str {
+        if self.store.str("language") == "de" {
+            "German with Swiss spelling (ss instead of ß)"
+        } else {
+            "English"
+        }
+    }
+    async fn ai_text(&self, key: String, fresh: bool, system: String, facts: String) -> Res<Value> {
+        let model = self.ai_setting("model", "sonnet");
+        let key = format!("{key}|{}|{model}", self.ai_language());
+        Ok(crate::ai::cached(&key, fresh, &self.ai_setting("cli", ""), system, facts, model).await?)
+    }
+    pub async fn ai_status(&self) -> Res<Value> {
+        let mut st = crate::ai::status(&self.ai_setting("cli", "")).await;
+        st["model"] = json!(self.ai_setting("model", "sonnet"));
+        Ok(st)
+    }
+    /// A written review of one game, in one of three tones.
+    pub async fn ai_review(&self, args: &Value) -> Res<Value> {
+        let detail = self.match_detail(args).await?;
+        if !detail["me"].is_object() {
+            return Err(Fail::new("This game has no data for the player, so there is nothing to review."));
+        }
+        let tone = s(&args["tone"]);
+        self.ai_text(format!("review|{}|{}|{tone}", self.riot_id_or_active(args), s(&detail["id"])), truthy(&args["fresh"]), crate::ai::review_system(tone, self.ai_language()), crate::ai::review_facts(&detail)).await
+    }
+    /// Strengths and weaknesses over the recent ranked games, optionally for one lane.
+    pub async fn ai_analysis(&self, args: &Value) -> Res<Value> {
+        let lens = self.lens(args).await?;
+        let lane = args["lane"].as_str().and_then(norm_lane);
+        if !arr(&lens["groups"]).iter().any(|g| lane.map(|l| s(&g["lane"]) == l).unwrap_or(true)) {
+            return Err(Fail::new("No ranked games with lane data to analyse."));
+        }
+        let tone = s(&args["tone"]);
+        let key = format!("analysis|{}|{}|{tone}|{}", self.riot_id_or_active(args), lane.unwrap_or("all"), lens["ranked"]);
+        self.ai_text(key, truthy(&args["fresh"]), crate::ai::analysis_system(tone, self.ai_language()), crate::ai::lens_facts(&lens, lane)).await
+    }
+    /// An answer to a question about your own games, from the last 60 games and the Lens numbers.
+    pub async fn ai_ask(&self, args: &Value) -> Res<Value> {
+        let question: String = s(&args["question"]).trim().chars().take(400).collect();
+        if question.chars().count() < 5 {
+            return Err(Fail::new("Ask a question about your games, for example: why do I lose lane against Zed?"));
+        }
+        let a = self.account(&self.riot_id_or_active(args)).await?;
+        let puuid = s(&a["puuid"]);
+        let mut rows: Vec<Value> = Vec::new();
+        for p in 1..=4 {
+            let Ok(r) = self.provider.matches(puuid, p).await else { break };
+            let ms = arr(&r["matches"]);
+            rows.extend(ms.iter().map(|m| shape_match_row(m, puuid)));
+            if ms.len() < 15 {
+                break;
+            }
+        }
+        let lens = self.lens(args).await.unwrap_or(Value::Null);
+        let facts = format!("{}
+
+{}
+
+The player's question: {question}", crate::ai::history_facts(&rows), crate::ai::lens_facts(&lens, None));
+        self.ai_text(format!("ask|{}|{}|{question}", self.riot_id_or_active(args), rows.len()), truthy(&args["fresh"]), crate::ai::ask_system(self.ai_language()), facts).await
+    }
+    /// Three lines for the lane about to be played: the matchup in general, and your own record and note in it.
+    pub async fn ai_briefing(&self, args: &Value) -> Res<Value> {
+        let (champion, opponent) = (s(&args["champion"]), s(&args["opponent"]));
+        if champion.is_empty() || opponent.is_empty() {
+            return Err(Fail::new("The briefing needs your champion and your lane opponent."));
+        }
+        let history = self.matchup_history(args).await.unwrap_or(Value::Null);
+        let note = s(&self.store.get("notes")[champion][opponent]).trim().to_string();
+        let games: Vec<String> = arr(&history["games"])
+            .iter()
+            .map(|g| format!("{}, {}/{}/{}, gold difference at 15:00: {}", if g["win"] == true { "won" } else { "lost" }, g["kills"], g["deaths"], g["assists"], g["gold15"]))
+            .collect();
+        let facts = format!(
+            "The player plays {champion} ({}) against {opponent} in lane.
+Their own games in this matchup among their last {} games: {} played, {} won.{}
+Their own note on this matchup: {}",
+            s(&args["lane"]).to_lowercase(),
+            history["read"],
+            history["total"],
+            history["wins"],
+            if games.is_empty() { String::new() } else { format!("
+Newest first: {}", games.join(" | ")) },
+            if note.is_empty() { "none" } else { &note }
+        );
+        self.ai_text(format!("briefing|{}|{champion}|{opponent}|{}|{note}", self.riot_id_or_active(args), history["total"]), truthy(&args["fresh"]), crate::ai::briefing_system(self.ai_language()), facts).await
+    }
+
     /// Your own last games in one matchup (your champion against a lane opponent), newest first, from the match history.
     pub async fn matchup_history(&self, args: &Value) -> Res<Value> {
         let (champion, opponent) = (s(&args["champion"]), s(&args["opponent"]));

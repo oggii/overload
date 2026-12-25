@@ -1,3 +1,4 @@
+import { AiReview } from './Ai';
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, RuneIcon, Section, SpellIcon, Spinner, Stat, useChamps, Wr, PlayerLink, ViewingBar } from '../components/ui';
@@ -68,6 +69,7 @@ export default function PostGame() {
           {me?.scoreDetails && <Section className="h-full" title="Where the score came from" note="Points per area"><ScoreParts details={me.scoreDetails} /></Section>}
           {me && g.benchmark?.stats && <Section className="h-full xl:max-[1999px]:col-span-2" title={`You vs the average ${champName(champs, me.champion)}`} note={`${LANE_LABEL[me.lane] || ''} · ${g.benchmark.tier?.replace('_plus', '+')} benchmark`}><Benchmark me={me} b={g.benchmark} duration={g.duration} /></Section>}
         </div>
+        {me && <AiReview id={g.id} riotId={riotId} />}
         <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Section title="Scoreboard" note="MVP: best score of the winners. ACE: best of the losers">
             {g.teams.map((t: any) => <TeamTable viewing={viewing} key={t.id} team={t} duration={g.duration} />)}
