@@ -8,6 +8,7 @@ import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
 import { mapPlace, mapSize, widgetOpacity } from './lib/overlay-look';
+import { MarkerNote, ScoutPanel } from './OverlayPanel';
 
 const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
@@ -124,6 +125,12 @@ export default function Overlay() {
   // lit until: a Map call lights the frame for a moment, a colour or thickness change in Settings for longer
   const [litUntil, setLitUntil] = useState(0);
   useEvent('overlayFlash', (p) => { if (p?.id === 'map') setLitUntil(Date.now() + (typeof p.ms === 'number' ? Math.min(p.ms, 5000) : 900)); });
+  // the players panel shows while its key is held; a marker is confirmed for a moment
+  const [panel, setPanel] = useState(false);
+  useEvent('overlayPanel', (p) => setPanel(!!p?.show));
+  const [marked, setMarked] = useState<{ t: number; until: number } | null>(null);
+  useEvent('marker', (p) => setMarked({ t: p?.t || 0, until: Date.now() + 2500 }));
+  useEffect(() => { if (!marked) return; const t = setTimeout(() => setMarked(null), Math.max(0, marked.until - Date.now())); return () => clearTimeout(t); }, [marked]);
   const o = settings?.overlay || {};
   const mapOn = o.map !== false && (settings?.mapCall?.flash ?? true);
   const a = alertSettings(settings);
@@ -155,6 +162,8 @@ export default function Overlay() {
         </Widget>
         {ready && o.buy !== false && <Widget id="buy" pos={place('buy')} moving={moving} scale={scale('buy')} opacity={opacity('buy')} label="Buy now"><BuyCard d={live} sample={samples} sd={sd} /></Widget>}
         {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={1} opacity={opacity('map')} label="Minimap frame" placed={{ size: mapSize(o) }}><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} size={mapSize(o)} /></Widget>}
+        {sd && marked && <div className="absolute left-1/2 top-[6%] -translate-x-1/2"><MarkerNote t={marked.t} /></div>}
+        {sd && <ScoutPanel live={live} show={panel && !moving} />}
         {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} opacity={opacity('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>

@@ -24,7 +24,7 @@ function WinLine({ wins, games, label }: { wins: number; games: number; label?: 
   );
 }
 
-function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean }) {
+function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean; mastery?: { level: number; points: number } }) {
   const solo = s?.solo;
   const soloGames = solo ? solo.wins + solo.losses : 0;
   const r = s?.recent;
@@ -46,7 +46,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
         <>
           {/* on this champion */}
           <div className="h-[76px] border-b hair px-3 py-2">
-            <div className="kicker mb-1">On {p.champion || 'this champion'}</div>
+            <div className="mb-1 flex items-center justify-between gap-2"><span className="kicker truncate">On {p.champion || 'this champion'}</span>{mastery && <span className="num shrink-0 rounded-[4px] border border-line-soft px-1 text-micro font-semibold text-gold" title={`Champion mastery level ${mastery.level}, ${num(mastery.points)} points`}>{`M${mastery.level} · ${mastery.points >= 1000 ? `${Math.round(mastery.points / 1000)}k` : mastery.points}`}</span>}</div>
             {s.champ ? (
               <>
                 <div className="num text-label"><b className="text-win">{num(s.champ.kills, 1)}</b> / <b className="text-loss">{num(s.champ.deaths, 1)}</b> / <b>{num(s.champ.assists, 1)}</b><span className="ml-2 text-meta text-ash">{pct(s.champ.share, 0)} of their games</span></div>
@@ -93,6 +93,11 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
 
 function TeamRow({ side, players, data, loadingId, title }: { side: 'ally' | 'enemy'; players: Player[]; data: Map<string, any>; loadingId: string | null; title?: string }) {
   const champs = useChamps();
+  const { status } = useApp();
+  // mastery comes from the League client, so only while it is connected; one call per team
+  const asked = players.filter((p) => !p.bot && p.key && p.riotId.includes('#')).map((p) => ({ riotId: p.riotId, key: p.key }));
+  const mastery = useCall<{ riotId: string; level: number; points: number }[]>(status.lcu.connected && asked.length ? 'mastery' : null, { players: asked }, asked.map((p) => `${p.riotId}|${p.key}`).join(','));
+  const masteryOf = (p: Player) => mastery.data?.find((m) => m.riotId === p.riotId);
   const found = players.map((p) => data.get(idOf(p))).filter((s) => s?.found);
   const avg = (f: (s: any) => number | null | undefined) => { const v = found.map(f).filter((x): x is number => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const wr = avg((s) => (s.solo?.tier ? s.solo.wins / (s.solo.wins + s.solo.losses) : null));
@@ -148,7 +153,7 @@ function TeamRow({ side, players, data, loadingId, title }: { side: 'ally' | 'en
         {comp.length > 0 && <div className="flex flex-wrap gap-1.5 border-t hair px-3 py-2.5">{comp.map(([label, tone, why]) => <span key={label} className={`cursor-help rounded-[4px] border px-1.5 py-0.5 text-micro font-semibold ${TONE[tone]}`} title={why}>{label}</span>)}</div>}
       </aside>
       <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 min-[1700px]:grid-cols-5">
-        {players.map((p, i) => <Card key={idOf(p) + i} p={p} s={data.get(idOf(p))} group={groups.of.get(i) || null} loading={loadingId === idOf(p)} />)}
+        {players.map((p, i) => <Card key={idOf(p) + i} p={p} s={data.get(idOf(p))} group={groups.of.get(i) || null} loading={loadingId === idOf(p)} mastery={masteryOf(p)} />)}
       </div>
     </div>
   );

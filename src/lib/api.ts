@@ -46,6 +46,11 @@ export interface Settings {
   language?: 'en' | 'de';
   /** Pinned players (Riot IDs), and the profiles opened last. */
   watchlist?: string[];
+  /** Champ select: ban and pick for the player (src-tauri/src/extras.rs). */
+  autoBan?: { enabled?: boolean; champions?: string[] };
+  autoPick?: { enabled?: boolean; lock?: boolean; lanes?: Record<string, string[]>; any?: string[] };
+  /** Moments marked with the marker key during a game: wall clock and game time. */
+  markers?: { at: number; t: number }[];
   /** Your own note on a player, by Riot ID in lower case. */
   playerNotes?: Record<string, string>;
   /** The running training goal per account (Riot ID in lower case). */

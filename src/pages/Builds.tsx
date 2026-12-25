@@ -6,6 +6,7 @@ import { SkillPath } from './SkillPath';
 import { ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, Pill, rowLink, RunePage, Section, SkillOrder, SpellIcon, Spinner, Stat, useChamps, Wr, LaneIcon, Tabs } from '../components/ui';
 import { LANE_LABEL, LANES, letterTone, num, pct } from '../lib/format';
 import { OneTrickTab } from './OneTricks';
+import { Playbook } from './Playbook';
 import { OneTrickCounters, OneTrickGuides, OneTrickRanking } from './OneTrickExtras';
 
 // values DPM accepts (checked 19.12.2026); 'all' is rejected
@@ -42,7 +43,7 @@ export function CorePaths({ core }: { core: Record<string, { itemIds: number[]; 
 
 // One topic per tab. Only the open tab asks for its data, so the page stays light: Build and half of Matchups come
 // with the page, the one-trick tabs (onetricks.gg) are fetched when they are opened.
-const BUILD_TABS = [['build', 'Build'], ['onetricks', 'One-tricks'], ['matchups', 'Matchups'], ['players', 'Players'], ['guides', 'Guides']] as const;
+const BUILD_TABS = [['build', 'Build'], ['onetricks', 'One-tricks'], ['matchups', 'Matchups'], ['players', 'Players'], ['guides', 'Guides'], ['playbook', 'Playbook']] as const;
 type BuildTab = (typeof BUILD_TABS)[number][0];
 
 export default function Builds() {
@@ -149,6 +150,7 @@ export default function Builds() {
         </div>
       )}
       {d && tab === 'players' && <div className="flex flex-col gap-4 p-4"><OneTrickRanking champion={d.key} /><ProBuilds champion={d.key} lane={d.lane} /></div>}
+      {d && tab === 'playbook' && <div className="p-4"><Playbook champion={d.key} lane={d.lane} /></div>}
       {d && tab === 'guides' && <div className="mx-auto max-w-[1080px] p-4"><OneTrickGuides champion={d.key} opponent={versus} /></div>}
     </div>
   );

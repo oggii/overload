@@ -28,13 +28,15 @@ native-tls = "0.2"
 futures-util = "0.3"
 base64 = "0.22"
 urlencoding = "2"
+# The champion playbook (combos, game plan) is published as TOML files (src/extras.rs).
+toml = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 # The DPM bridge evaluates scripts in a hidden WebView2 and awaits the result (src/bridge.rs).
 # The versions wry uses (see Cargo.lock), so the COM types match Tauri's webview.
 webview2-com = "0.39"
 # also the in-game overlay: finding the game window and laying a window over it (src/overlay.rs)
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [profile.release]
 opt-level = "s"

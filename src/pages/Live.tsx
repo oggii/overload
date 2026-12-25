@@ -3,12 +3,13 @@ import { call, useApp, useEvent, useCall } from '../lib/api';
 import { ChampIcon, champName, Delta, Empty, ItemIcon, Pill, Section, SkillOrder, useChamps, Wr, LaneIcon } from '../components/ui';
 import { clock, LANE_LABEL, num, pct, signed } from '../lib/format';
 import { CoachPanel } from './Coach';
-import { adviceArgs, buyTarget, situationalPick, startSet } from '../lib/buy';
+import { adviceArgs, buyTarget, passiveAlternative, situationalPick, startSet } from '../lib/buy';
 import { SkillPath } from './SkillPath';
 import { LivePlan } from './MatchPlan';
 import { ItemAdvice } from './ItemAdvice';
 import { BenchmarkPanel, ObjectiveBoard } from './LiveExtras';
 import { OneTrickPanel } from './OneTricks';
+import { CombosCard } from './Playbook';
 
 // Base cooldowns (seconds). Haste from boots or runes is not visible from outside, so timers are upper bounds.
 const SPELLS: Record<string, { name: string; cd: number }> = {
@@ -137,6 +138,7 @@ export default function Live() {
                     {opening && <div className="mt-3 flex items-center gap-3 rounded-[6px] border border-rune/40 bg-rune-wash px-3 py-2 text-label"><span className="flex gap-1">{opening.ids.map((id, i) => <ItemIcon key={i} id={id} size={28} />)}</span><span><b className="text-rune">{`Start with ${opening.label}`}</b>{` · ${num(opening.gold)} gold. The build path below comes after.`}</span></div>}
                     {!opening && started && <div className="mt-3 rounded-[6px] border border-rune/40 bg-rune-wash px-3 py-2 text-label"><b className="text-rune">{`Finish ${sd.items[String(buyId)]?.name || ''} first.`}</b>{' '}{`You already have its ${started.name}${situational ? ', and it answers the enemy team' : ''}. The build path goes on after it.`}</div>}
                     {buyId ? <div className="num mt-3 text-label">Next: <b className="text-rune">{sd.items[String(buyId)]?.name || next}</b>{nextCost != null && <span className="text-ash"> · {num(nextCost)} g left to pay{d.active?.gold != null && <> · you hold {num(d.active.gold)} g{nextCost - d.active.gold > 0 ? `, ${num(nextCost - d.active.gold)} short` : ', enough to finish it'}</>}</span>}</div> : path.length ? <div className="mt-3 text-label text-win">Core complete.</div> : <div className="text-ash">No core path in the data.</div>}
+                    {buyId && passiveAlternative(buyId, sd.items) && <div className="mt-2 text-meta text-ash">{`${sd.items[String(buyId)]?.name} has an active you must press. If you tend to forget it: ${passiveAlternative(buyId, sd.items)!.name} (${passiveAlternative(buyId, sd.items)!.reason}).`}</div>}
                     {buyId && !opening && <div className="mt-3 border-t hair pt-3"><LivePlan champion={g.key} lane={g.lane} myItems={ownedIds} gold={d.active?.gold} laneGold={d.myLane?.goldDiff} target={buyId} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} /></div>}
                     <div className="-mx-4 mt-3 border-t hair"><div className="kicker px-4 pt-2.5">{`What ${champName(champs, g.key)} one-tricks do`}</div><OneTrickPanel compact champion={g.key} lane={g.lane} opponent={d.players?.enemy?.find((p: any) => p.champion === d.myLane?.opponent?.champion)?.key} /></div>
                     <div className="mt-3 border-t hair pt-3"><SkillPath champion={g.key} lane={g.lane} skills={g.skills} level={me.level} /></div>
@@ -145,6 +147,7 @@ export default function Live() {
               </Section>
 
               <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>
+              <div className="mt-4"><CombosCard champion={g?.key} lane={g?.lane} /></div>
               <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>
             </>
           )}

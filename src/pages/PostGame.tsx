@@ -74,6 +74,7 @@ export default function PostGame() {
           </Section>
           <div className="flex min-w-0 flex-col gap-4">
             <GameOverview key={g.id} g={g} />
+            <Markers start={g.start} duration={g.duration} />
             {me?.itemActions?.length > 0 && <Section title="Your item path" note="What you bought, when"><ItemPath actions={me.itemActions} /></Section>}
           </div>
         </div>
@@ -159,4 +160,18 @@ function ItemPath({ actions }: { actions: { timestamp: number; id: number; actio
     return out;
   }, [actions, sd]);
   return <div className="flex flex-wrap items-start gap-x-2 gap-y-3 p-4">{groups.map((gr, i) => <div key={i} className="flex items-start gap-2"><div className="text-center"><div className="flex gap-0.5 rounded-[6px] bg-ink-deep p-1">{gr.ids.map((id, j) => <ItemIcon key={j} id={id} size={26} />)}</div><div className="num mt-0.5 text-meta text-dim">{gr.minute} min</div></div>{i < groups.length - 1 && <span className="mt-2 text-dim">›</span>}</div>)}</div>;
+}
+
+/** The moments marked with the marker key during this game. A marker belongs to the game that was running when it was set. */
+function Markers({ start, duration }: { start: number; duration: number }) {
+  const { settings, setSettings } = useApp();
+  const all = settings.markers || [];
+  // the game's start on record is its creation: loading and champion select may lie before the first second of play
+  const mine = all.filter((m) => m.at >= start && m.at <= start + (duration + 900) * 1000);
+  if (!mine.length) return null;
+  return (
+    <Section title="Your markers" note="Moments you marked with the marker key" right={<button type="button" className="btn !h-7" onClick={() => setSettings({ markers: all.filter((m) => !mine.includes(m)) })}>Clear</button>}>
+      <div className="flex flex-wrap gap-2 p-4">{mine.map((m) => <span key={m.at} className="num rounded-[6px] border border-gold/60 px-2.5 py-1 text-label font-semibold text-gold">{clock(m.t)}</span>)}</div>
+    </Section>
+  );
 }
