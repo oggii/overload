@@ -35,7 +35,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJBRUE5NTJBOUJCMkFGNUUKUldSZXI3S2JLcFhxS3FydmtEM3RvUGRKK3NiR0RJTVREQ1NINkRsSnRKRzRSdnlTSEk5ZnJ0cnkK",
       "endpoints": [
-        "https://github.com/oggii/overload/releases/latest/download/latest.json"
+        "https://github.com/oggii/overload/releases/download/ai/latest.json"
       ],
       "windows": {
         "installMode": "passive"
