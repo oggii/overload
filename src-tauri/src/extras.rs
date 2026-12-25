@@ -184,7 +184,10 @@ mod tests {
         assert_eq!((vk_of("F9"), vk_of("f12"), vk_of("F5"), vk_of("off"), vk_of("")), (Some(0x78), Some(0x7B), Some(0x74), None, None));
         // a key set in Settings wins over the name; 0 is off; mouse buttons 1 and 2 are refused; nothing saved: the default
         let o = json!({ "markerVk": 192, "markerKey": "F9", "panelVk": 0, "panelKey": "F10", "xVk": 1, "oldKey": "F7" });
-        assert_eq!((key_vk(&o, "marker", "F9"), key_vk(&o, "panel", "F10"), key_vk(&o, "x", "F9"), key_vk(&o, "old", "F9"), key_vk(&json!({}), "marker", "F9")), (Some(192), None, None, Some(0x76), Some(0x78)));
+        assert_eq!(
+            (key_vk(&o, "marker", "F9"), key_vk(&o, "panel", "F10"), key_vk(&o, "x", "F9"), key_vk(&o, "old", "F9"), key_vk(&json!({}), "marker", "F9")),
+            (Some(192), None, None, Some(0x76), Some(0x78))
+        );
         assert_eq!((playbook_role("BOTTOM"), playbook_role("UTILITY"), playbook_role("MIDDLE")), ("adc", "support", "mid"));
         let combos = "[meta]\nchampion = \"Ryze\"\n\n[[combos]]\ndifficulty = \"Easy\"\ndescription = \"\"\"For a fast trade, Q then instantly E Q.\"\"\"\n\n[[combos]]\ndifficulty = \"Hard\"\ndescription = \"\"\"  \"\"\"\n";
         let guide = "[overview]\nstrengths = \"\"\"Burst.\"\"\"\nweaknesses = \"\"\"Weak early.\"\"\"\n\n[game_plan.early]\nrating = \"Weak\"\ntext = \"\"\"Farm.\"\"\"\n\n[power_spikes]\nearly = \"\"\"Level six is small.\"\"\"\n";
