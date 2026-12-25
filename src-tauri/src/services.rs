@@ -94,7 +94,7 @@ fn members(v: &[Picked]) -> Vec<Member<'_>> {
 }
 
 /// The games of `rows` played as `champion` against `opponent` in lane: the newest five, and the record over all of them.
-pub fn matchup_games(rows: &[Value], champion: &str, opponent: &str) -> Value {
+pub fn own_matchup_games(rows: &[Value], champion: &str, opponent: &str) -> Value {
     let hits: Vec<&Value> =
         rows.iter().filter(|r| r["remake"] != true && s(&r["champion"]).eq_ignore_ascii_case(champion) && s(&r["opponent"]).eq_ignore_ascii_case(opponent)).collect();
     let wins = hits.iter().filter(|r| r["win"] == true).count();
@@ -1157,7 +1157,7 @@ Newest first: {}", games.join(" | ")) },
                 break;
             }
         }
-        Ok(matchup_games(&rows, champion, opponent))
+        Ok(own_matchup_games(&rows, champion, opponent))
     }
 
     // ---------- players: search, watchlist, ladder, someone's live game ----------
@@ -1744,9 +1744,9 @@ mod tests {
     fn matchup_history_keeps_the_games_of_one_matchup() {
         let g = |c: &str, o: &str, win: bool, dur: i64| json!({ "champion": c, "opponent": o, "win": win, "remake": dur < 300, "duration": dur });
         let rows = vec![g("Ryze", "Zed", true, 1800), g("Ryze", "Ahri", true, 1800), g("ryze", "zed", false, 1700), g("Ryze", "Zed", false, 200), g("MasterYi", "Zed", true, 1500)];
-        let m = matchup_games(&rows, "Ryze", "Zed");
+        let m = own_matchup_games(&rows, "Ryze", "Zed");
         assert_eq!((m["total"].as_i64(), m["wins"].as_i64(), m["read"].as_i64(), m["games"].as_array().unwrap().len()), (Some(2), Some(1), Some(5), 2));
-        assert_eq!(matchup_games(&rows, "Ryze", "Teemo")["total"], 0);
+        assert_eq!(own_matchup_games(&rows, "Ryze", "Teemo")["total"], 0);
     }
 
     #[test]
