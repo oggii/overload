@@ -5,7 +5,7 @@
 
 export interface LensMetric { label: string; mine: number; bench: number | null; rel: number | null; unit: string; digits: number }
 export interface TrendRow { id?: string; t: number; win?: boolean; [key: string]: unknown }
-export interface Goal { champion: string; lane: string; label: string; key: string; higher: boolean; target: number; mine: number; bench: number; unit: string; digits: number; since: number }
+export interface Goal { champion: string; lane: string; label: string; key: string; higher: boolean; target: number; mine: number; bench: number; unit: string; digits: number; since: number; whole?: boolean }
 
 export const BLOCK = 5, PASS = 4;
 /** The stats a player can decide to work on in the next game, with the field of a game that holds them. */
@@ -32,7 +32,7 @@ export function pickGoal(champion: string, lane: string, metrics: LensMetric[], 
   const round = t.higher ? Math.ceil : Math.floor;
   let target = round(mid / t.step) * t.step;
   if (!t.higher) target = Math.max(0, Math.min(target, Math.ceil(m.mine) - 1));
-  return { champion, lane, label: m.label, key: t.key, higher: t.higher, target: +target.toFixed(2), mine: m.mine, bench: m.bench!, unit: m.unit, digits: m.digits, since: now };
+  return { champion, lane, label: m.label, key: t.key, higher: t.higher, target: +target.toFixed(2), mine: m.mine, bench: m.bench!, unit: m.unit, digits: m.digits, since: now, whole: t.step >= 1 };
 }
 
 export const valueOf = (g: Goal, r: TrendRow): number | null => { const v = r[g.key]; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
