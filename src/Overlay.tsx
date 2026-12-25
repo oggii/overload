@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { call, Ctx, useCall, useEvent } from './lib/api';
 import { alertSettings, Banner, type Shown, useAlertFeed } from './lib/alerts';
-import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick, startSet } from './lib/buy';
+import { adviceArgs, buyPlanArgs, buyTarget, nextSkill, situationalPick, startSet, spendNow } from './lib/buy';
 import { ItemIcon } from './components/ui';
 import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
@@ -76,13 +76,15 @@ function BuyCard({ d, sample, sd }: { d: any; sample: boolean; sd: any }) {
     </div>
   );
   if (!now) return null;
-  if (!sample && !d?.me?.dead && Date.now() - changed.current.at > 15_000) return null;
+  // unspent gold: the card stays up and says to go back, until the gold is spent
+  const spend = sample ? null : spendNow(d, buyId, ownedIds, sd?.items);
+  if (!sample && !spend && !d?.me?.dead && Date.now() - changed.current.at > 15_000) return null;
   return (
     <div className={CARD}>
       <ItemIcon id={now.id} size={40} />
       <div className="min-w-0">
-        <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight"><span className="text-rune">Buy</span> {now.name} <span className="num text-[14px] font-bold text-ash">{num(now.gold)}</span></div>
-        <div className="whitespace-nowrap text-meta text-ash">{started && r.data?.target ? (now.finish ? `finish it: you already have ${started.name}` : `toward ${r.data.target.name}: you already have ${started.name}, finish it first`) : [now.toward && `toward ${now.toward}`, now.reason].filter(Boolean).join(' · ')}</div>
+        <div className="whitespace-nowrap font-display text-[18px] font-extrabold leading-tight"><span className="text-rune">{spend ? 'Go back and buy' : 'Buy'}</span> {spend?.finishes && r.data?.target ? r.data.target.name : now.name} <span className="num text-[14px] font-bold text-ash">{num(now.gold)}</span></div>
+        <div className="whitespace-nowrap text-meta text-ash">{spend ? (spend.finishes ? `you hold ${num(Math.floor(spend.gold))} gold: enough to finish it` : `you hold ${num(Math.floor(spend.gold))} gold: spend it before the next fight`) : started && r.data?.target ? (now.finish ? `finish it: you already have ${started.name}` : `toward ${r.data.target.name}: you already have ${started.name}, finish it first`) : [now.toward && `toward ${now.toward}`, now.reason].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
   );

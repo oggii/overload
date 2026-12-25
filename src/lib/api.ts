@@ -46,6 +46,10 @@ export interface Settings {
   language?: 'en' | 'de';
   /** Pinned players (Riot IDs), and the profiles opened last. */
   watchlist?: string[];
+  /** Your own note on a player, by Riot ID in lower case. */
+  playerNotes?: Record<string, string>;
+  /** The running training goal per account (Riot ID in lower case). */
+  training?: Record<string, any>;
   recentPlayers?: string[];
   /** The sidebar is folded to its icons. */
   navCollapsed?: boolean;

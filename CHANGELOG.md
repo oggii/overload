@@ -4,6 +4,12 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.17.0 (2026-12-25)
+- Training goal (Lens): one stat to work on for five games on your most played champion, picked where you are furthest below the champion's average. Passed with four of five games on target; with the stat's trend over your last 20 games.
+- Lane briefing (Live): your own last games in this exact matchup, above your matchup note.
+- "Go back and buy" in the in-game overlay: the buy card stays up while you hold enough gold to finish your item, or 1500 gold or more.
+- Player notes: write a note on any player (Scout card or profile). It shows again when you meet them.
+
 ## 0.16.0 (2026-12-24)
 - Player search: a search field in the title bar (Ctrl+K). Type a Riot ID like name#tag and press Enter; without a tag, your own tags and the usual server tags are tried. It remembers the profiles you opened.
 - New Players page. Watchlist: your accounts and the players you pin, side by side with rank, record, ladder place and whether they are in a game. Ladder: the best 1000 players of a server, with a "Pros and streamers" switch.

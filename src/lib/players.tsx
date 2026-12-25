@@ -1,7 +1,7 @@
 // Finding players: the search field in the title bar, the watchlist and the list of recently viewed profiles.
 // DPM finds a player only by the exact Riot ID, so a bare name is tried with a few tags (your own, then the usual ones).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Search, Star } from 'lucide-react';
+import { Search, Star, StickyNote } from 'lucide-react';
 import { call, useApp } from './api';
 import { profileIconUrl, RankEmblem } from '../components/ui';
 import { num, rankLabel, tierTone } from './format';
@@ -70,6 +70,34 @@ export function useFind() {
     return out;
   };
   return { busy, res, find, clear: () => { run.current++; setRes(null); setBusy(false); } };
+}
+
+/** Your own note on a player: shown wherever the player appears (Scout card, profile), edited in place. */
+export function PlayerNote({ riotId, className = '' }: { riotId: string; className?: string }) {
+  const { settings, setSettings } = useApp();
+  const key = riotId.toLowerCase();
+  const saved = settings.playerNotes?.[key] || '';
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState(saved);
+  useEffect(() => { setText(saved); setEdit(false); }, [key, saved]);
+  const save = async () => {
+    const next = { ...(settings.playerNotes || {}) };
+    const t = text.trim().slice(0, 200);
+    if (t) next[key] = t; else delete next[key];
+    await setSettings({ playerNotes: next });
+    setEdit(false);
+  };
+  if (edit) return (
+    <form className={`flex items-center gap-1.5 ${className}`} onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <input autoFocus className="input !h-7 min-w-0 flex-1" maxLength={200} value={text} placeholder="Your note on this player" aria-label={`Note on ${riotId}`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setText(saved); setEdit(false); } }} />
+      <button type="submit" className="btn !h-7">Save</button>
+    </form>
+  );
+  return (
+    <button type="button" className={`flex min-w-0 items-center gap-1.5 text-left text-meta ${saved ? 'text-gold' : 'text-dim hover:text-ash'} ${className}`} onClick={() => setEdit(true)} title={saved ? `Your note: ${saved}` : 'Add a note on this player. It shows again when you meet them.'}>
+      <StickyNote size={13} className="shrink-0" aria-hidden /><span data-no-i18n={saved ? '' : undefined} className="truncate">{saved || 'Add note'}</span>
+    </button>
+  );
 }
 
 /** Opens the game a player is in. DPM's "in game" flag can be behind (it was for a player whose DPM data was two months old),

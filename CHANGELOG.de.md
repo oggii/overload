@@ -2,6 +2,12 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.17.0 (2026-12-25)
+- Trainingsziel (Lens): ein Wert, an dem du fünf Spiele lang auf deinem meistgespielten Champion arbeitest, gewählt dort, wo du am weitesten unter dem Champion-Durchschnitt liegst. Bestanden mit vier von fünf Spielen im Ziel; mit dem Verlauf des Werts über deine letzten 20 Spiele.
+- Lane-Briefing (Live): deine eigenen letzten Spiele in genau diesem Matchup, über deiner Matchup-Notiz.
+- «Geh zurück und kauf» im Overlay: Die Kaufkarte bleibt stehen, solange du genug Gold hast, um dein Item fertigzustellen, oder 1500 Gold oder mehr.
+- Spieler-Notizen: Schreib eine Notiz zu jedem Spieler (Scout-Karte oder Profil). Sie erscheint wieder, wenn du ihn triffst.
+
 ## 0.16.0 (2026-12-24)
 - Spielersuche: ein Suchfeld in der Titelleiste (Ctrl+K). Riot-ID wie Name#Tag eingeben und Enter drücken; ohne Tag werden deine eigenen Tags und die üblichen Server-Tags versucht. Geöffnete Profile werden gemerkt.
 - Neue Seite «Spieler». Merkliste: deine Accounts und gemerkte Spieler nebeneinander mit Rang, Bilanz, Platz in der Rangliste und ob sie gerade spielen. Rangliste: die besten 1000 Spieler eines Servers, mit Schalter «Profis und Streamer».

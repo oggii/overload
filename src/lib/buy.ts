@@ -22,6 +22,38 @@ export function startedWith(id: number, ownedIds: number[], items: Items): numbe
   return walk(id);
 }
 
+/** Gold still to pay for `id` when the owned parts count (each owned item once). */
+export function remainingCost(id: number, ownedIds: number[], items: Record<string, { gold?: number; from?: string[] }> | undefined): number | null {
+  if (!items?.[String(id)]) return null;
+  const bag = [...ownedIds];
+  const need = (x: number): number => {
+    const i = bag.indexOf(x);
+    if (i >= 0) { bag.splice(i, 1); return 0; }
+    const it = items[String(x)];
+    if (!it) return 0;
+    const parts = (it.from || []).map(Number);
+    if (!parts.length) return it.gold ?? 0;
+    const combine = (it.gold ?? 0) - parts.reduce((sum, p) => sum + (items[String(p)]?.gold ?? 0), 0);
+    return Math.max(combine, 0) + parts.reduce((sum, p) => sum + need(p), 0);
+  };
+  return need(id);
+}
+
+/** Gold you hold that is worth a trip to the shop even when it does not finish the item (a rule, not a statistic). */
+export const SPEND_AT = 1500;
+/**
+ * Whether to go back and spend: you can finish the item you are building, or you hold SPEND_AT gold or more.
+ * Not before 2:00 (the start gold) and not while dead (the shop is open anyway, the buy card already shows).
+ */
+export function spendNow(d: any, target: number | null | undefined, ownedIds: number[], items: Record<string, { gold?: number; from?: string[] }> | undefined): { gold: number; finishes: boolean } | null {
+  const gold = d?.active?.gold;
+  if (typeof gold !== 'number' || !target || (d?.time ?? 0) < 120 || d?.me?.dead) return null;
+  const left = remainingCost(target, ownedIds, items);
+  if (left == null || left <= 0) return null;
+  if (gold >= left) return { gold, finishes: true };
+  return gold >= SPEND_AT ? { gold, finishes: false } : null;
+}
+
 /**
  * The item to buy toward next. Finish what you started: an item of the build path, or a situational pick (`extra`),
  * whose part is already in your bag comes first, build path before situational. Otherwise the next item of the path.

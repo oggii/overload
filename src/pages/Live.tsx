@@ -144,6 +144,7 @@ export default function Live() {
                 ) : <Empty>Loading the build for your champion…</Empty>}
               </Section>
 
+              <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>
               <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>
             </>
           )}
@@ -191,6 +192,28 @@ export default function Live() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The briefing for the lane: how your own last games in this exact matchup went. */
+function MatchupHistory({ champion, opponent }: { champion?: string; opponent?: string }) {
+  const { go } = useApp();
+  const champs = useChamps();
+  const h = useCall<{ games: any[]; total: number; wins: number; read: number }>(champion && opponent ? 'matchup:history' : null, { champion, opponent }, `${champion}|${opponent}`);
+  if (!champion || !opponent) return null;
+  const d = h.data;
+  return (
+    <Section title="Your last games in this matchup" note={`${champName(champs, champion)} vs ${champName(champs, opponent)}${d && d.total ? ` · ${d.wins} of ${d.total} won` : ''}`}>
+      {!d ? <div className="px-4 py-3 text-label text-dim">{h.error ? `Could not read your games: ${h.error}` : 'Reading your games'}</div>
+        : d.total === 0 ? <div className="px-4 py-3 text-label text-dim">{`You have not played this matchup in your last ${d.read} games.`}</div>
+        : d.games.map((m) => (
+          <button key={m.id} type="button" className="grid w-full grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 border-b hair px-4 py-2 text-left text-label last:border-b-0 hover:bg-ink-high" onClick={() => go('postgame', { id: m.id })} title="Open this game">
+            <b className={m.win ? 'text-win' : 'text-loss'}>{m.win ? 'Won' : 'Lost'}</b>
+            <span className="num truncate">{`${m.kills}/${m.deaths}/${m.assists}`}<span className="text-ash">{m.gold15 != null ? ` · ${signed(m.gold15)} gold at 15` : ''}{m.cs15 != null ? ` · ${signed(m.cs15, 0)} CS at 15` : ''}</span></span>
+            <span className="num text-meta text-dim">{new Date(m.start).toLocaleDateString('de-CH')}</span>
+          </button>
+        ))}
+    </Section>
   );
 }
 

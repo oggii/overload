@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
+import { PlayerNote } from '../lib/players';
 import { ChampIcon, ErrorNote, LaneIcon, RankEmblem, Spinner, useChamps, PlayerLink } from '../components/ui';
 import { clock, LANE_LABEL, LANES, num, pct, queueName, rankLabel, tierTone } from '../lib/format';
 
@@ -85,6 +86,7 @@ function Card({ p, s, group, loading }: { p: Player; s: any; group: { index: num
           </div>
         </>
       )}
+      {!p.isMe && !p.bot && p.riotId && <div className="mt-auto border-t hair px-3 py-1.5"><PlayerNote riotId={p.riotId} /></div>}
     </article>
   );
 }

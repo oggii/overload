@@ -3,7 +3,7 @@ import { RefreshCw, Star } from 'lucide-react';
 import { call, useApp, useCall, useEvent } from '../lib/api';
 import { LaneIcon, ChampIcon, champName, champSplashUrl, Delta, Empty, ErrorNote, ItemIcon, LaneTag, Pill, profileIconUrl, RankEmblem, rowLink, RuneIcon, Section, SpellIcon, Spinner, Stat, StyleIcon, useChamps, PlayerLink, ViewingBar } from '../components/ui';
 import { Activity, BasicStats, ProfileOverview, Records } from './ProfileExtras';
-import { topShare, useWatchlist } from '../lib/players';
+import { PlayerNote, topShare, useWatchlist } from '../lib/players';
 import { clock, currentSession, kda, ladderPoints, LANE_LABEL, num, pct, queueName, rankLabel, scoreTone, signed, tierTone, timeAgo, ladderTicks } from '../lib/format';
 
 export interface MatchRow {
@@ -86,6 +86,7 @@ export default function Dashboard() {
               {viewing && <button className={`btn !h-6 !px-2 !text-meta ${watch.pinned(viewing) ? '!border-gold !text-gold' : ''}`} aria-pressed={watch.pinned(viewing)} onClick={() => watch.toggle(viewing)}><Star size={12} fill={watch.pinned(viewing) ? 'currentColor' : 'none'} />{watch.pinned(viewing) ? 'On your watchlist' : 'Add to watchlist'}</button>}
               {viewing && <button className={`btn !h-6 !px-2 !text-meta ${a.isLive ? '!border-win/60 !text-win' : ''}`} onClick={() => go('scout', { riotId: viewing })} title={a.isLive ? 'In a game right now: show it' : 'Checks whether this player is in a game and shows it'}>{a.isLive ? 'Live game' : 'Live game?'}</button>}
             </div>
+            {viewing && <PlayerNote riotId={viewing} className="mt-2 max-w-[520px] !text-label" />}
           </div>
           <div className="flex-1" />
           {solo ? (

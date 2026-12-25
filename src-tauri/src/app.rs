@@ -775,6 +775,7 @@ impl App {
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,
             "import:itemset" => sv.write_item_set(s(&a["champion"]), s(&a["lane"])).await?,
+            "matchup:history" => sv.matchup_history(a).await?,
             "players:find" => sv.find_players(a).await?,
             "players:list" => sv.players_list(a).await?,
             "ladder" => sv.ladder(a).await?,

@@ -93,6 +93,14 @@ fn members(v: &[Picked]) -> Vec<Member<'_>> {
     v.iter().map(|(key, lane, wr, b)| Member { key, lane: Some(lane), wr: Some(*wr), build: b.as_ref().map(|b| &b.m) }).collect()
 }
 
+/// The games of `rows` played as `champion` against `opponent` in lane: the newest five, and the record over all of them.
+pub fn matchup_games(rows: &[Value], champion: &str, opponent: &str) -> Value {
+    let hits: Vec<&Value> =
+        rows.iter().filter(|r| r["remake"] != true && s(&r["champion"]).eq_ignore_ascii_case(champion) && s(&r["opponent"]).eq_ignore_ascii_case(opponent)).collect();
+    let wins = hits.iter().filter(|r| r["win"] == true).count();
+    json!({ "games": hits.iter().take(5).collect::<Vec<_>>(), "total": hits.len(), "wins": wins, "read": rows.len() })
+}
+
 /// One line of the Lens table: my average against the champion's benchmark.
 fn metric(label: &str, mine: Option<f64>, bench: Option<f64>, higher: bool, unit: &str, digits: u8, scale: Option<f64>) -> Option<Value> {
     let mine = mine?;
@@ -1034,6 +1042,26 @@ impl Services {
         Ok(json!({ "ok": true, "file": file.display().to_string(), "set": set }))
     }
 
+    /// Your own last games in one matchup (your champion against a lane opponent), newest first, from the match history.
+    pub async fn matchup_history(&self, args: &Value) -> Res<Value> {
+        let (champion, opponent) = (s(&args["champion"]), s(&args["opponent"]));
+        if champion.is_empty() || opponent.is_empty() {
+            return Ok(json!({ "games": [], "total": 0, "wins": 0, "read": 0 }));
+        }
+        let a = self.account(&self.riot_id_or_active(args)).await?;
+        let puuid = s(&a["puuid"]);
+        let mut rows: Vec<Value> = Vec::new();
+        for p in 1..=6 {
+            let Ok(r) = self.provider.matches(puuid, p).await else { break };
+            let ms = arr(&r["matches"]);
+            rows.extend(ms.iter().map(|m| shape_match_row(m, puuid)));
+            if ms.len() < 15 {
+                break;
+            }
+        }
+        Ok(matchup_games(&rows, champion, opponent))
+    }
+
     // ---------- players: search, watchlist, ladder, someone's live game ----------
     /// Looks up what was typed in the search field. A bare name is tried with a handful of tags; found players come back
     /// with rank and whether they are in a game.
@@ -1597,7 +1625,12 @@ impl Services {
                 }
             }
             let score_parts: Map<String, Value> = parts.into_iter().map(|(n, xs)| (n, json!(mean(&xs)))).collect();
-            let trend: Vec<Value> = games.iter().rev().map(|g| json!({ "t": g["start"], "score": g["score"], "win": g["win"] })).collect();
+            // per game, oldest first: the score, and the stats a training goal can be set on
+            let trend: Vec<Value> = games
+                .iter()
+                .rev()
+                .map(|g| json!({ "id": g["id"], "t": g["start"], "score": g["score"], "win": g["win"], "csm": g["csm"], "deaths": g["deaths"], "vision": g["vision"], "kp": g["kp"], "controlWards": g["controlWards"], "cs15": g["cs15"], "gold15": g["gold15"] }))
+                .collect();
             out.push(json!({ "champion": champ, "lane": lane, "games": games.len(), "wins": wins, "winrate": wins as f64 / games.len() as f64, "benchWr": b.as_ref().map(|b| b.base_wr()), "score": av("score"),
                 "metrics": metrics, "strengths": strengths, "weaknesses": weaknesses, "scoreParts": score_parts, "trend": trend }));
         }
@@ -1608,6 +1641,15 @@ impl Services {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn matchup_history_keeps_the_games_of_one_matchup() {
+        let g = |c: &str, o: &str, win: bool, dur: i64| json!({ "champion": c, "opponent": o, "win": win, "remake": dur < 300, "duration": dur });
+        let rows = vec![g("Ryze", "Zed", true, 1800), g("Ryze", "Ahri", true, 1800), g("ryze", "zed", false, 1700), g("Ryze", "Zed", false, 200), g("MasterYi", "Zed", true, 1500)];
+        let m = matchup_games(&rows, "Ryze", "Zed");
+        assert_eq!((m["total"].as_i64(), m["wins"].as_i64(), m["read"].as_i64(), m["games"].as_array().unwrap().len()), (Some(2), Some(1), Some(5), 2));
+        assert_eq!(matchup_games(&rows, "Ryze", "Teemo")["total"], 0);
+    }
 
     #[test]
     fn riot_id_splits_at_the_last_hash() {
