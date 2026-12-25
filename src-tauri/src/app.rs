@@ -430,7 +430,13 @@ impl App {
         }
         let body = json!({ "championId": first.champion_id, "completed": first.complete });
         let r = self.lcu.request("PATCH", &format!("/lol-champ-select/v1/session/actions/{}", first.action_id), Some(body)).await;
-        let what = if first.ban { "ban" } else if first.complete { "pick, locked" } else { "pick, shown" };
+        let what = if first.ban {
+            "ban"
+        } else if first.complete {
+            "pick, locked"
+        } else {
+            "pick, shown"
+        };
         match r {
             Ok(r) if r.status < 300 => log(format!("[auto] {what}: champion {}", first.champion_id)),
             Ok(r) => log(format!("[auto] {what} refused by the client: {}", r.status)),

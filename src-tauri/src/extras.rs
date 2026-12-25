@@ -36,15 +36,16 @@ pub fn auto_action(session: &Value, auto_ban: &Value, auto_pick: &Value, id_of: 
     let action_id = mine["id"].as_i64()?;
     let ban = s(&mine["type"]).eq_ignore_ascii_case("ban");
     let me = arr(&session["myTeam"]).iter().find(|p| p["cellId"].as_i64() == Some(local));
-    let done = |kind: &str| -> Vec<i64> { actions.iter().filter(|a| a["completed"] == true && s(&a["type"]).eq_ignore_ascii_case(kind)).filter_map(|a| a["championId"].as_i64()).filter(|c| *c > 0).collect() };
+    let done = |kind: &str| -> Vec<i64> {
+        actions.iter().filter(|a| a["completed"] == true && s(&a["type"]).eq_ignore_ascii_case(kind)).filter_map(|a| a["championId"].as_i64()).filter(|c| *c > 0).collect()
+    };
     let banned = done("ban");
     let wanted: Vec<i64> = if ban {
         if !truthy(&auto_ban["enabled"]) {
             return None;
         }
         // what teammates picked or are showing must not be banned away from them
-        let allies: Vec<i64> =
-            arr(&session["myTeam"]).iter().flat_map(|p| [p["championId"].as_i64(), p["championPickIntent"].as_i64()]).flatten().filter(|c| *c > 0).collect();
+        let allies: Vec<i64> = arr(&session["myTeam"]).iter().flat_map(|p| [p["championId"].as_i64(), p["championPickIntent"].as_i64()]).flatten().filter(|c| *c > 0).collect();
         arr(&auto_ban["champions"]).iter().filter_map(|c| id_of(s(c))).filter(|c| !banned.contains(c) && !allies.contains(c)).collect()
     } else if s(&mine["type"]).eq_ignore_ascii_case("pick") {
         if !truthy(&auto_pick["enabled"]) {
@@ -153,7 +154,10 @@ mod tests {
         assert_eq!(auto_action(&session(act(9, 2, "pick", 13, false, true), vec![act(1, 7, "ban", 238, true, false)]), &off, &hover, &ids), None);
         // with lock: finished, also when it is already shown
         let lock = json!({ "enabled": true, "lock": true, "lanes": { "MIDDLE": ["Ryze"] } });
-        assert_eq!(auto_action(&session(act(9, 2, "pick", 13, false, true), vec![]), &off, &lock, &ids), Some(AutoAction { action_id: 9, champion_id: 13, ban: false, complete: true }));
+        assert_eq!(
+            auto_action(&session(act(9, 2, "pick", 13, false, true), vec![]), &off, &lock, &ids),
+            Some(AutoAction { action_id: 9, champion_id: 13, ban: false, complete: true })
+        );
         // the enemy picked Ryze: the list is used up, nothing is picked
         assert_eq!(auto_action(&session(act(9, 2, "pick", 0, false, true), vec![act(2, 7, "pick", 13, true, false)]), &off, &lock, &ids), None);
         // no list for the lane: the general list
@@ -163,7 +167,8 @@ mod tests {
 
     #[test]
     fn mastery_keys_and_playbook() {
-        let list = json!([{ "championId": 111, "championLevel": 9, "championPoints": 84594, "lastPlayTime": 1 }, { "championId": 62, "championLevel": 7, "championPoints": 59926 }]);
+        let list =
+            json!([{ "championId": 111, "championLevel": 9, "championPoints": 84594, "lastPlayTime": 1 }, { "championId": 62, "championLevel": 7, "championPoints": 59926 }]);
         assert_eq!(mastery_of(&list, 62).unwrap()["level"], 7);
         assert!(mastery_of(&list, 1).is_none() && mastery_of(&Value::Null, 62).is_none());
         assert_eq!((vk_of("F9"), vk_of("f12"), vk_of("F5"), vk_of("off"), vk_of("")), (Some(0x78), Some(0x7B), None, None, None));
@@ -171,8 +176,17 @@ mod tests {
         let combos = "[meta]\nchampion = \"Ryze\"\n\n[[combos]]\ndifficulty = \"Easy\"\ndescription = \"\"\"For a fast trade, Q then instantly E Q.\"\"\"\n\n[[combos]]\ndifficulty = \"Hard\"\ndescription = \"\"\"  \"\"\"\n";
         let guide = "[overview]\nstrengths = \"\"\"Burst.\"\"\"\nweaknesses = \"\"\"Weak early.\"\"\"\n\n[game_plan.early]\nrating = \"Weak\"\ntext = \"\"\"Farm.\"\"\"\n\n[power_spikes]\nearly = \"\"\"Level six is small.\"\"\"\n";
         let p = playbook(Some(combos), Some(guide), "mid");
-        assert_eq!((p["combos"].as_array().unwrap().len(), p["combos"][0]["text"].as_str(), p["strengths"].as_str(), p["early"]["rating"].as_str(), p["early"]["spike"].as_str(), p["late"]["plan"].as_str()),
-            (1, Some("For a fast trade, Q then instantly E Q."), Some("Burst."), Some("Weak"), Some("Level six is small."), None));
+        assert_eq!(
+            (
+                p["combos"].as_array().unwrap().len(),
+                p["combos"][0]["text"].as_str(),
+                p["strengths"].as_str(),
+                p["early"]["rating"].as_str(),
+                p["early"]["spike"].as_str(),
+                p["late"]["plan"].as_str()
+            ),
+            (1, Some("For a fast trade, Q then instantly E Q."), Some("Burst."), Some("Weak"), Some("Level six is small."), None)
+        );
         let none = playbook(None, Some("not toml ["), "top");
         assert_eq!((none["combos"].as_array().unwrap().len(), none["hasGuide"].as_bool()), (0, Some(false)));
     }
