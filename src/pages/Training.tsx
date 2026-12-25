@@ -16,6 +16,8 @@ export function TrainingGoal({ group, riotId }: { group: Group; riotId: string }
   const save = (g: Goal | null) => { const next = { ...all }; if (g) next[riotId.toLowerCase()] = g; else delete next[riotId.toLowerCase()]; return setSettings({ training: next }); };
   const p = goal ? progress(goal, group.trend) : null;
   const say = (g: Goal, v: number) => `${num(v, g.digits)}${g.unit}`;
+  // a count per game (deaths, wards) is a whole number; the averages keep their decimals
+  const one = (g: Goal, v: number) => `${num(v, g.whole ? 0 : g.digits)}${g.unit}`;
   const title = <span className="flex items-center gap-2.5"><ChampIcon k={group.champion} size={30} />Training goal</span>;
 
   if (!goal) {
@@ -24,7 +26,7 @@ export function TrainingGoal({ group, riotId }: { group: Group; riotId: string }
       <Section title={title} note={`One thing to work on for ${BLOCK} games on ${champName(champs, group.champion)}`}>
         <div className="flex flex-wrap items-center gap-4 p-4 text-label">
           {next ? <>
-            <div className="min-w-0 flex-1"><b className="text-[14px]">{`${next.label}: ${next.higher ? 'reach' : 'stay at or under'} ${say(next, next.target)} per game`}</b><div className="text-ash">{`Your average is ${say(next, next.mine)}, the average ${champName(champs, group.champion)} has ${say(next, next.bench)}. This is the stat where you are furthest behind.`}</div></div>
+            <div className="min-w-0 flex-1"><b className="text-[14px]">{`${next.label}: ${next.higher ? 'reach' : 'stay at or under'} ${one(next, next.target)} per game`}</b><div className="text-ash">{`Your average is ${say(next, next.mine)}, the average ${champName(champs, group.champion)} has ${say(next, next.bench)}. This is the stat where you are furthest behind.`}</div></div>
             <button type="button" className="btn btn-primary" onClick={() => save(next)}>Start this goal</button>
           </> : <span className="text-ash">{group.games < 5 ? 'A goal needs five ranked games on this champion.' : 'Nothing you can train is clearly below the average on this champion.'}</span>}
         </div>
@@ -37,12 +39,12 @@ export function TrainingGoal({ group, riotId }: { group: Group; riotId: string }
       right={<button type="button" className="btn !h-7" onClick={() => save(null)}>Drop this goal</button>}>
       <div className="grid gap-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="p-4">
-          <div className="font-display text-[20px] font-bold leading-tight">{`${goal.label}: ${goal.higher ? 'reach' : 'stay at or under'} ${say(goal, goal.target)}`}</div>
+          <div className="font-display text-[20px] font-bold leading-tight">{`${goal.label}: ${goal.higher ? 'reach' : 'stay at or under'} ${one(goal, goal.target)} per game`}</div>
           <div className="mt-1 text-label text-ash">{`You started at ${say(goal, goal.mine)}; the average ${champName(champs, goal.champion)} has ${say(goal, goal.bench)}.`}</div>
           <div className="mt-4 flex items-center gap-2" role="list" aria-label="Games of this block">
             {Array.from({ length: BLOCK }, (_, i) => { const r = p!.results[i]; return (
               <div key={i} role="listitem" className={`num grid h-12 w-16 place-items-center rounded-[6px] border text-label ${!r ? 'border-line-soft text-dim' : r.ok ? 'border-win/60 text-win' : 'border-loss/60 text-loss'}`} title={r ? dateShort(r.t) : undefined}>
-                {r ? <span className="text-center leading-tight"><b>{say(goal, r.value)}</b><br /><span className="text-micro font-semibold">{r.ok ? 'on target' : 'missed'}</span></span> : `game ${i + 1}`}
+                {r ? <span className="text-center leading-tight"><b>{one(goal, r.value)}</b><br /><span className="text-micro font-semibold">{r.ok ? 'on target' : 'missed'}</span></span> : `game ${i + 1}`}
               </div>
             ); })}
           </div>
@@ -71,7 +73,7 @@ function TrendChart({ goal, trend }: { goal: Goal; trend: TrendRow[] }) {
   const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo || 1) * 0.12;
   const x = (i: number) => padL + (i / (pts.length - 1)) * (W - padL - padR);
   const y = (v: number) => padT + (1 - (v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - padT - padB);
-  const say = (v: number) => `${num(v, goal.digits)}${goal.unit}`;
+  const say = (v: number) => `${num(v, goal.whole ? 0 : goal.digits)}${goal.unit}`;
   const h = hover != null ? pts[hover] : null;
   return (
     <div ref={box} className="relative">
