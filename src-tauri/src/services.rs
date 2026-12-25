@@ -1078,7 +1078,8 @@ impl Services {
         // the game minute by minute, when the League client is running and still has it, and the moments the player marked
         let story = self.timeline(&json!({ "id": detail["id"], "riotId": args["riotId"], "opponent": detail["me"]["opponent"] })).await.unwrap_or(Value::Null);
         let (start, end) = (detail["start"].as_f64().unwrap_or(0.0), detail["start"].as_f64().unwrap_or(0.0) + (detail["duration"].as_f64().unwrap_or(0.0) + 900.0) * 1000.0);
-        let markers: Vec<f64> = arr(&self.store.get("markers")).iter().filter(|m| m["at"].as_f64().is_some_and(|at| at >= start && at <= end)).filter_map(|m| m["t"].as_f64()).collect();
+        let markers: Vec<f64> =
+            arr(&self.store.get("markers")).iter().filter(|m| m["at"].as_f64().is_some_and(|at| at >= start && at <= end)).filter_map(|m| m["t"].as_f64()).collect();
         let mut facts = crate::ai::review_facts(&detail);
         let told = story["found"] == true;
         if told {
