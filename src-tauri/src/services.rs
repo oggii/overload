@@ -1138,6 +1138,8 @@ Newest first: {}", games.join(" | ")) },
             if note.is_empty() { "none" } else { &note }
         );
         self.ai_text(format!("briefing|{}|{champion}|{opponent}|{}|{note}", self.riot_id_or_active(args), history["total"]), truthy(&args["fresh"]), crate::ai::briefing_system(self.ai_language()), facts).await
+    }
+
     // ---------- from the client: champion mastery of the players of a game ----------
     /// Mastery level and points of each player on the champion they play. Asks the League client (two calls a player).
     pub async fn mastery(&self, args: &Value) -> Res<Value> {
