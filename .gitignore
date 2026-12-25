@@ -13,3 +13,4 @@ release/
 # rust
 src-tauri/target/
 src-tauri/gen/
+tools/in/
