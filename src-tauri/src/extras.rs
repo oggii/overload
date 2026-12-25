@@ -98,10 +98,20 @@ pub fn playbook(combos_toml: Option<&str>, guide_toml: Option<&str>, role: &str)
     })
 }
 
-/// The virtual-key code of a key the overlay can listen to ("F6" to "F12"), or None for "off" and anything else.
+/// The virtual-key code of a key named "F1" to "F24", or None for "off" and anything else (settings before 0.17.1).
 pub fn vk_of(key: &str) -> Option<i32> {
     let n: i32 = key.trim().to_uppercase().strip_prefix('F')?.parse().ok()?;
-    (6..=12).contains(&n).then_some(0x70 + n - 1)
+    (1..=24).contains(&n).then_some(0x70 + n - 1)
+}
+
+/// The key the overlay listens to for `name` ("marker" or "panel"): the code saved when the player pressed the key in
+/// Settings (`<name>Vk`, 0 = off), else the named key of older settings, else the default.
+/// The left and right mouse buttons and codes outside one byte are never listened to.
+pub fn key_vk(overlay: &Value, name: &str, default: &str) -> Option<i32> {
+    match overlay[format!("{name}Vk")].as_i64() {
+        Some(vk) => (3..=254).contains(&vk).then_some(vk as i32),
+        None => vk_of(overlay[format!("{name}Key")].as_str().unwrap_or(default)),
+    }
 }
 
 #[cfg(test)]
@@ -171,7 +181,10 @@ mod tests {
             json!([{ "championId": 111, "championLevel": 9, "championPoints": 84594, "lastPlayTime": 1 }, { "championId": 62, "championLevel": 7, "championPoints": 59926 }]);
         assert_eq!(mastery_of(&list, 62).unwrap()["level"], 7);
         assert!(mastery_of(&list, 1).is_none() && mastery_of(&Value::Null, 62).is_none());
-        assert_eq!((vk_of("F9"), vk_of("f12"), vk_of("F5"), vk_of("off"), vk_of("")), (Some(0x78), Some(0x7B), None, None, None));
+        assert_eq!((vk_of("F9"), vk_of("f12"), vk_of("F5"), vk_of("off"), vk_of("")), (Some(0x78), Some(0x7B), Some(0x74), None, None));
+        // a key set in Settings wins over the name; 0 is off; mouse buttons 1 and 2 are refused; nothing saved: the default
+        let o = json!({ "markerVk": 192, "markerKey": "F9", "panelVk": 0, "panelKey": "F10", "xVk": 1, "oldKey": "F7" });
+        assert_eq!((key_vk(&o, "marker", "F9"), key_vk(&o, "panel", "F10"), key_vk(&o, "x", "F9"), key_vk(&o, "old", "F9"), key_vk(&json!({}), "marker", "F9")), (Some(192), None, None, Some(0x76), Some(0x78)));
         assert_eq!((playbook_role("BOTTOM"), playbook_role("UTILITY"), playbook_role("MIDDLE")), ("adc", "support", "mid"));
         let combos = "[meta]\nchampion = \"Ryze\"\n\n[[combos]]\ndifficulty = \"Easy\"\ndescription = \"\"\"For a fast trade, Q then instantly E Q.\"\"\"\n\n[[combos]]\ndifficulty = \"Hard\"\ndescription = \"\"\"  \"\"\"\n";
         let guide = "[overview]\nstrengths = \"\"\"Burst.\"\"\"\nweaknesses = \"\"\"Weak early.\"\"\"\n\n[game_plan.early]\nrating = \"Weak\"\ntext = \"\"\"Farm.\"\"\"\n\n[power_spikes]\nearly = \"\"\"Level six is small.\"\"\"\n";

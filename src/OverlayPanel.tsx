@@ -18,7 +18,7 @@ function Line({ p }: { p: Row }) {
   const solo = s?.solo, games = solo ? solo.wins + solo.losses : 0;
   return (
     <tr className={p.isMe ? 'bg-rune-wash' : ''}>
-      <td className="w-[250px]"><span className="flex items-center gap-2"><ChampIcon k={p.key} size={30} /><span className="min-w-0"><b className="block truncate text-[15px] leading-tight">{p.name || p.champion || 'Hidden'}</b><span className="block truncate text-meta text-ash">{p.champion}</span></span></span></td>
+      <td className="w-[250px]"><span className="flex items-center gap-2"><ChampIcon k={p.key} size={30} /><span className="min-w-0"><b className="block truncate text-[15px] leading-tight">{p.name || p.champion || 'Hidden'}</b><span className="block truncate text-meta text-ash">{p.champion}{s?.level ? ` · level ${s.level}` : ''}</span></span></span></td>
       {p.bot ? <td colSpan={5} className="text-dim">Bot</td> : !s ? <td colSpan={5} className="text-dim">Looking up</td> : !s.found ? <td colSpan={5} className="text-dim">No data</td> : (
         <>
           <td className="num w-[170px] whitespace-nowrap">{solo?.tier ? <><b className={tierTone(solo.tier)}>{rankLabel(solo.tier, solo.division)}</b> <span className="text-ash">{solo.lp} LP</span></> : <span className="text-dim">Unranked</span>}</td>

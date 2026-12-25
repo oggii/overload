@@ -460,8 +460,8 @@ impl App {
             }
             sleep(66).await;
             let o = self.store.get("overlay");
-            let marker = crate::extras::vk_of(o["markerKey"].as_str().unwrap_or("F9")).is_some_and(key_down);
-            let panel = crate::extras::vk_of(o["panelKey"].as_str().unwrap_or("F10")).is_some_and(key_down);
+            let marker = crate::extras::key_vk(&o, "marker", "F9").is_some_and(key_down);
+            let panel = crate::extras::key_vk(&o, "panel", "F10").is_some_and(key_down);
             if marker && !marker_was {
                 self.add_marker();
             }
