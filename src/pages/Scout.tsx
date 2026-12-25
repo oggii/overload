@@ -24,7 +24,9 @@ function WinLine({ wins, games, label }: { wins: number; games: number; label?: 
   );
 }
 
-function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean; mastery?: { level: number; points: number } }) {
+function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean; mastery?: { level: number; points: number; accountLevel?: number } }) {
+  // the account level: from DPM where it has one, else from the League client
+  const level: number | undefined = s?.level || mastery?.accountLevel || undefined;
   const solo = s?.solo;
   const soloGames = solo ? solo.wins + solo.losses : 0;
   const r = s?.recent;
@@ -37,7 +39,7 @@ function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { i
         <ChampIcon k={p.key} size={38} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-bold" title={p.riotId}><PlayerLink riotId={p.isMe || p.bot ? null : p.riotId}>{p.name || p.champion || 'Hidden'}</PlayerLink>{p.isMe && <span className="ml-1.5 text-micro font-semibold text-rune">you</span>}{p.target && <span className="ml-1.5 text-micro font-semibold text-rune">looked up</span>}</div>
-          <div className="flex items-center gap-1.5 text-meta text-ash"><LaneIcon lane={p.lane} size={15} />{p.champion}</div>
+          <div className="flex items-center gap-1.5 text-meta text-ash"><LaneIcon lane={p.lane} size={15} /><span className="truncate">{p.champion}</span>{level ? <span className="num shrink-0 text-dim" title="Account level">{`· level ${level}`}</span> : null}</div>
         </div>
         {group && <span className={`rounded-[4px] bg-ink-deep px-1.5 py-0.5 text-micro font-bold ${GROUP_TONE[group.index % GROUP_TONE.length]}`} title={`Plays together with ${group.names.join(', ')}`}>DUO {String.fromCharCode(65 + group.index)}</span>}
       </header>
@@ -46,7 +48,7 @@ function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { i
         <>
           {/* on this champion */}
           <div className="h-[76px] border-b hair px-3 py-2">
-            <div className="mb-1 flex items-center justify-between gap-2"><span className="kicker truncate">On {p.champion || 'this champion'}</span>{mastery && <span className="num shrink-0 rounded-[4px] border border-line-soft px-1 text-micro font-semibold text-gold" title={`Champion mastery level ${mastery.level}, ${num(mastery.points)} points`}>{`M${mastery.level} · ${mastery.points >= 1000 ? `${Math.round(mastery.points / 1000)}k` : mastery.points}`}</span>}</div>
+            <div className="mb-1 flex items-center justify-between gap-2"><span className="kicker truncate">On {p.champion || 'this champion'}</span>{mastery && mastery.level > 0 && <span className="num shrink-0 rounded-[4px] border border-line-soft px-1 text-micro font-semibold text-gold" title={`Champion mastery level ${mastery.level}, ${num(mastery.points)} points`}>{`M${mastery.level} · ${mastery.points >= 1000 ? `${Math.round(mastery.points / 1000)}k` : mastery.points}`}</span>}</div>
             {s.champ ? (
               <>
                 <div className="num text-label"><b className="text-win">{num(s.champ.kills, 1)}</b> / <b className="text-loss">{num(s.champ.deaths, 1)}</b> / <b>{num(s.champ.assists, 1)}</b><span className="ml-2 text-meta text-ash">{pct(s.champ.share, 0)} of their games</span></div>
@@ -96,7 +98,7 @@ function TeamRow({ side, players, data, loadingId, title }: { side: 'ally' | 'en
   const { status } = useApp();
   // mastery comes from the League client, so only while it is connected; one call per team
   const asked = players.filter((p) => !p.bot && p.key && p.riotId.includes('#')).map((p) => ({ riotId: p.riotId, key: p.key }));
-  const mastery = useCall<{ riotId: string; level: number; points: number }[]>(status.lcu.connected && asked.length ? 'mastery' : null, { players: asked }, asked.map((p) => `${p.riotId}|${p.key}`).join(','));
+  const mastery = useCall<{ riotId: string; level: number; points: number; accountLevel?: number }[]>(status.lcu.connected && asked.length ? 'mastery' : null, { players: asked }, asked.map((p) => `${p.riotId}|${p.key}`).join(','));
   const masteryOf = (p: Player) => mastery.data?.find((m) => m.riotId === p.riotId);
   const found = players.map((p) => data.get(idOf(p))).filter((s) => s?.found);
   const avg = (f: (s: any) => number | null | undefined) => { const v = found.map(f).filter((x): x is number => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };

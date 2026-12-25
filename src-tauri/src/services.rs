@@ -1164,7 +1164,8 @@ Newest first: {}",
     }
 
     // ---------- from the client: champion mastery of the players of a game ----------
-    /// Mastery level and points of each player on the champion they play. Asks the League client (two calls a player).
+    /// Mastery level and points of each player on the champion they play, and their account level. Asks the League
+    /// client (two calls a player).
     pub async fn mastery(&self, args: &Value) -> Res<Value> {
         let sd = self.sd.load().await?;
         let mut out: Vec<Value> = Vec::new();
@@ -1179,11 +1180,12 @@ Newest first: {}",
             if puuid.is_empty() {
                 continue;
             }
-            let Some(list) = self.lcu.get(&format!("/lol-champion-mastery/v1/{puuid}/champion-mastery")).await else { continue };
-            if let Some(mut m) = crate::extras::mastery_of(&list, c.id) {
-                m["riotId"] = json!(id);
-                out.push(m);
-            }
+            let list = self.lcu.get(&format!("/lol-champion-mastery/v1/{puuid}/champion-mastery")).await.unwrap_or(Value::Null);
+            // no mastery on the champion yet: the account level is still worth showing
+            let mut m = crate::extras::mastery_of(&list, c.id).unwrap_or_else(|| json!({ "level": 0, "points": 0 }));
+            m["riotId"] = json!(id);
+            m["accountLevel"] = sm["summonerLevel"].clone();
+            out.push(m);
         }
         Ok(json!(out))
     }

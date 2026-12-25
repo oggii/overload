@@ -2,6 +2,10 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.17.1 (2026-12-26)
+- Marker-Taste und Taste für die Spielertafel: jede Taste oder seitliche Maustaste. In den Einstellungen unter «Overlay im Spiel» auf die Schaltfläche klicken und die gewünschte Taste drücken.
+- Konto-Stufe auf den Scout-Karten und in der Spielertafel.
+
 ## 0.17.0 (2026-12-25)
 - Trainingsziel (Lens): ein Wert, an dem du fünf Spiele lang auf deinem meistgespielten Champion arbeitest, gewählt dort, wo du am weitesten unter dem Champion-Durchschnitt liegst. Bestanden mit vier von fünf Spielen im Ziel; mit dem Verlauf des Werts über deine letzten 20 Spiele.
 - Lane-Briefing (Live): deine eigenen letzten Spiele in genau diesem Matchup, über deiner Matchup-Notiz.

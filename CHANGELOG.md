@@ -4,6 +4,10 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.17.1 (2026-12-26)
+- Marker key and players panel key: any key or mouse side button. In Settings, In-game overlay, click the button and press the key you want.
+- Account level on the Scout cards and in the players panel.
+
 ## 0.17.0 (2026-12-25)
 - Training goal (Lens): one stat to work on for five games on your most played champion, picked where you are furthest below the champion's average. Passed with four of five games on target; with the stat's trend over your last 20 games.
 - Lane briefing (Live): your own last games in this exact matchup, above your matchup note.

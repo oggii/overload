@@ -52,17 +52,54 @@ export function AutoChampSelect() {
   );
 }
 
-const KEYS = ['off', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
-/** The two keys the app listens to during a game. It only reads whether the key is held; the key still reaches the game. */
-export function OverlayKeys() {
+/** What a pressed key is called on the button: the letter or digit, else the key's name. */
+function keyLabel(e: KeyboardEvent): string {
+  if (e.code.startsWith('Numpad')) return `Num ${e.code.slice(6)}`;
+  if (e.key.length === 1 && e.key !== ' ') return e.key.toUpperCase();
+  return e.code.replace(/^(Key|Digit)/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || e.key;
+}
+const MOUSE: Record<number, [number, string]> = { 1: [4, 'Middle mouse'], 3: [5, 'Mouse 4'], 4: [6, 'Mouse 5'] };
+
+/** A button that waits for the next key (or a mouse side button) and saves it. Esc cancels; "Off" switches the key off. */
+function KeyPick({ name, fallback, label }: { name: 'marker' | 'panel'; fallback: string; label: string }) {
   const { settings, toast } = useApp();
   const ov: Record<string, any> = (settings as any).overlay || {};
-  const set = (patch: Record<string, unknown>) => call('overlay:set', patch).catch((e: any) => toast('error', e.message));
-  const select = (key: string, fallback: string, label: string) => <select className="input" value={ov[key] || fallback} onChange={(e) => set({ [key]: e.target.value })} aria-label={label}>{KEYS.map((k) => <option key={k} value={k}>{k === 'off' ? 'Off' : k}</option>)}</select>;
+  const [waiting, setWaiting] = useState(false);
+  const off = ov[`${name}Vk`] === 0 || ov[`${name}Key`] === 'off';
+  const shown: string = off ? 'Off' : ov[`${name}Key`] || fallback;
+  const save = (vk: number, text: string) => call('overlay:set', { [`${name}Vk`]: vk, [`${name}Key`]: text }).catch((e: any) => toast('error', e.message));
+  useEffect(() => {
+    if (!waiting) return;
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') return setWaiting(false);
+      // the code the browser reports is the Windows key code the app listens to; a key without one cannot be used
+      if (!e.keyCode || e.keyCode > 254 || e.key === 'Unidentified') return toast('error', 'This key cannot be used. Press another one.');
+      save(e.keyCode, keyLabel(e)); setWaiting(false);
+    };
+    const mouse = (e: MouseEvent) => {
+      const m = MOUSE[e.button];
+      if (!m) return setWaiting(false); // a normal click anywhere cancels
+      e.preventDefault(); e.stopPropagation();
+      save(m[0], m[1]); setWaiting(false);
+    };
+    addEventListener('keydown', key, true); addEventListener('mousedown', mouse, true);
+    return () => { removeEventListener('keydown', key, true); removeEventListener('mousedown', mouse, true); };
+  }, [waiting]);
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      <button type="button" className={`btn num min-w-[96px] justify-center ${waiting ? '!border-rune text-rune' : ''}`} aria-label={label} onClick={(e) => { e.stopPropagation(); setWaiting(true); }}>{waiting ? 'Press a key' : shown}</button>
+      <button type="button" className="btn" disabled={off || waiting} onClick={() => save(0, 'off')}>Off</button>
+    </span>
+  );
+}
+
+/** The two keys the app listens to during a game. It only reads whether the key is held; the key still reaches the game. */
+export function OverlayKeys() {
   return (
     <Section title="Keys during a game" note="The app only reads whether the key is held. The key still reaches the game, so pick one League does not use">
-      <div className={row}><Label title="Marker key" hint="Press it when something happens you want to look at later. The moment shows on the post-game page." />{select('markerKey', 'F9', 'Marker key')}</div>
-      <div className={row}><Label title="Players panel key" hint="Hold it to see all ten players over the game: rank, record on their champion, recent form. Release to close." />{select('panelKey', 'F10', 'Players panel key')}</div>
+      <div className={row}><Label title="Marker key" hint="Press it when something happens you want to look at later. The moment shows on the post-game page. Click the button, then press the key or mouse side button you want." /><KeyPick name="marker" fallback="F9" label="Marker key" /></div>
+      <div className={row}><Label title="Players panel key" hint="Hold it to see all ten players over the game: rank, record on their champion, recent form. Release to close." /><KeyPick name="panel" fallback="F10" label="Players panel key" /></div>
     </Section>
   );
 }
