@@ -2501,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "overload"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "base64 0.22.1",
  "futures-util",

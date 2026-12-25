@@ -59,14 +59,19 @@ fn monster(kind: &str, sub: &str) -> Option<(&'static str, String)> {
 /// None when the client's data does not hold that player.
 pub fn reduce(timeline: &Value, game: &Value, riot_id: &str, opponent: &str, champion_of: &dyn Fn(i64) -> Option<String>) -> Option<Value> {
     let want = riot_id.to_lowercase();
-    let my_pid = arr(&game["participantIdentities"]).iter().find(|i| format!("{}#{}", s(&i["player"]["gameName"]), s(&i["player"]["tagLine"])).to_lowercase() == want)?["participantId"].as_i64()?;
+    let my_pid = arr(&game["participantIdentities"]).iter().find(|i| format!("{}#{}", s(&i["player"]["gameName"]), s(&i["player"]["tagLine"])).to_lowercase() == want)?
+        ["participantId"]
+        .as_i64()?;
     let parts = arr(&game["participants"]);
     let part = |pid: i64| parts.iter().find(|p| p["participantId"].as_i64() == Some(pid));
     let team_of = |pid: i64| part(pid).and_then(|p| p["teamId"].as_i64()).unwrap_or(0);
     let key_of = |pid: i64| part(pid).and_then(|p| p["championId"].as_i64()).and_then(champion_of);
     let my_team = team_of(my_pid);
     let blue = my_team == 100;
-    let opp_pid = parts.iter().find(|p| p["teamId"].as_i64() != Some(my_team) && p["championId"].as_i64().and_then(champion_of).is_some_and(|k| !opponent.is_empty() && k.eq_ignore_ascii_case(opponent))).and_then(|p| p["participantId"].as_i64());
+    let opp_pid = parts
+        .iter()
+        .find(|p| p["teamId"].as_i64() != Some(my_team) && p["championId"].as_i64().and_then(champion_of).is_some_and(|k| !opponent.is_empty() && k.eq_ignore_ascii_case(opponent)))
+        .and_then(|p| p["participantId"].as_i64());
 
     let frames = arr(&timeline["frames"]);
     let pf = |f: &Value, pid: i64| f["participantFrames"][pid.to_string()].clone();
@@ -190,7 +195,11 @@ pub fn digest(reduced: &Value, markers: &[f64]) -> String {
     }
     for m in markers {
         let near: Vec<String> = events.iter().filter(|e| (e["t"].as_f64().unwrap_or(0.0) - m).abs() <= 45.0).map(say).collect();
-        out.push(format!("The player marked {} to look at later. Within 45 seconds of it: {}", clock(*m), if near.is_empty() { "no kill or objective".to_string() } else { near.join(" | ") }));
+        out.push(format!(
+            "The player marked {} to look at later. Within 45 seconds of it: {}",
+            clock(*m),
+            if near.is_empty() { "no kill or objective".to_string() } else { near.join(" | ") }
+        ));
     }
     out.join("\n")
 }
@@ -200,14 +209,16 @@ mod tests {
     use super::*;
 
     fn champ(id: i64) -> Option<String> {
-        Some(match id {
-            13 => "Ryze",
-            238 => "Zed",
-            64 => "LeeSin",
-            254 => "Vi",
-            _ => return None,
-        }
-        .to_string())
+        Some(
+            match id {
+                13 => "Ryze",
+                238 => "Zed",
+                64 => "LeeSin",
+                254 => "Vi",
+                _ => return None,
+            }
+            .to_string(),
+        )
     }
     fn game() -> Value {
         json!({ "participants": [
@@ -254,7 +265,11 @@ mod tests {
         assert_eq!(say(&e[3]), "1:35 your team destroyed a mid tower");
         let d = digest(&r, &[100.0, 900.0]);
         assert!(d.contains("Deaths: 1:15 you died to Zed with LeeSin, river near Baron"), "{d}");
-        assert!(d.contains("The player marked 1:40 to look at later. Within 45 seconds of it: 1:15 you died to Zed") && d.contains("marked 15:00 to look at later. Within 45 seconds of it: no kill or objective"), "{d}");
+        assert!(
+            d.contains("The player marked 1:40 to look at later. Within 45 seconds of it: 1:15 you died to Zed")
+                && d.contains("marked 15:00 to look at later. Within 45 seconds of it: no kill or objective"),
+            "{d}"
+        );
         // a player who is not in the game, and no known opponent
         assert!(reduce(&tl, &game(), "nobody#EUW", "Zed", &champ).is_none());
         let alone = reduce(&tl, &game(), "Cyber Wombat#33333", "", &champ).unwrap();
