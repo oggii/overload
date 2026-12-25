@@ -877,6 +877,7 @@ impl App {
             "ai:analysis" => sv.ai_analysis(a).await?,
             "ai:ask" => sv.ai_ask(a).await?,
             "ai:briefing" => sv.ai_briefing(a).await?,
+            "timeline" => sv.timeline(a).await?,
             "mastery" => sv.mastery(a).await?,
             "playbook" => sv.playbook(a).await?,
             "matchup:history" => sv.matchup_history(a).await?,

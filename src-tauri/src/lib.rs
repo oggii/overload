@@ -20,6 +20,7 @@ pub mod provider;
 pub mod services;
 pub mod static_data;
 pub mod store;
+pub mod timeline;
 pub mod util;
 
 use std::path::{Path, PathBuf};

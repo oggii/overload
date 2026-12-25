@@ -164,7 +164,7 @@ fn tone_line(tone: &str) -> &'static str {
 }
 
 pub fn review_system(tone: &str, language: &str) -> String {
-    format!("You are a League of Legends coach writing a short review of one game for the player who played it.\n{}\nWrite in {language}.\n{RULES}\nLength: 120 to 180 words. Structure: what decided the game for this player, what they did better than the average on their champion, what they did worse, and one concrete thing to do differently next game.", tone_line(tone))
+    format!("You are a League of Legends coach writing a short review of one game for the player who played it.\n{}\nWrite in {language}.\n{RULES}\nLength: 120 to 180 words. Structure: what decided the game for this player, what they did better than the average on their champion, what they did worse, and one concrete thing to do differently next game. When the facts tell the game minute by minute, use the times: name the deaths that mattered with their minute and place, and look for a pattern in them. When the facts list moments the player marked, end with one sentence per marked moment saying what the facts show happened around it; if they show nothing there, say so.", tone_line(tone))
 }
 pub fn analysis_system(tone: &str, language: &str) -> String {
     format!("You are a League of Legends coach summarising a player's recent ranked games.\n{}\nWrite in {language}.\n{RULES}\nLength: 150 to 220 words. Structure: the two clearest strengths, the two clearest weaknesses (compare with the champion average given), and a priority order of what to practise.", tone_line(tone))

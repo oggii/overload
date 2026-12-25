@@ -1075,11 +1075,21 @@ impl Services {
             return Err(Fail::new("This game has no data for the player, so there is nothing to review."));
         }
         let tone = s(&args["tone"]);
+        // the game minute by minute, when the League client is running and still has it, and the moments the player marked
+        let story = self.timeline(&json!({ "id": detail["id"], "riotId": args["riotId"], "opponent": detail["me"]["opponent"] })).await.unwrap_or(Value::Null);
+        let (start, end) = (detail["start"].as_f64().unwrap_or(0.0), detail["start"].as_f64().unwrap_or(0.0) + (detail["duration"].as_f64().unwrap_or(0.0) + 900.0) * 1000.0);
+        let markers: Vec<f64> = arr(&self.store.get("markers")).iter().filter(|m| m["at"].as_f64().is_some_and(|at| at >= start && at <= end)).filter_map(|m| m["t"].as_f64()).collect();
+        let mut facts = crate::ai::review_facts(&detail);
+        let told = story["found"] == true;
+        if told {
+            facts.push_str("\n\nThe game minute by minute (gold and CS differences are the player's minus the lane opponent's):\n");
+            facts.push_str(&crate::timeline::digest(&story, &markers));
+        }
         self.ai_text(
-            format!("review|{}|{}|{tone}", self.riot_id_or_active(args), s(&detail["id"])),
+            format!("review|{}|{}|{tone}|{told}|{}", self.riot_id_or_active(args), s(&detail["id"]), markers.len()),
             truthy(&args["fresh"]),
             crate::ai::review_system(tone, self.ai_language()),
-            crate::ai::review_facts(&detail),
+            facts,
         )
         .await
     }
@@ -1161,6 +1171,23 @@ Newest first: {}",
             facts,
         )
         .await
+    }
+
+    // ---------- from the client: one finished game minute by minute ----------
+    /// Gold, CS and XP per minute, every kill and objective of one game, from the viewed player's side (timeline.rs).
+    /// `{ found: false }` when the client is not running or has no timeline for the game.
+    pub async fn timeline(&self, args: &Value) -> Res<Value> {
+        let none = json!({ "found": false, "minutes": [], "events": [] });
+        let id = s(&args["id"]);
+        let game_id = id.rsplit('_').next().unwrap_or("");
+        if game_id.is_empty() || !game_id.chars().all(|c| c.is_ascii_digit()) {
+            return Ok(none);
+        }
+        let sd = self.sd.load().await?;
+        let Some(game) = self.lcu.get(&format!("/lol-match-history/v1/games/{game_id}")).await else { return Ok(none) };
+        let Some(tl) = self.lcu.get(&format!("/lol-match-history/v1/game-timelines/{game_id}")).await else { return Ok(none) };
+        let champion_of = |cid: i64| sd.champ_by_id(cid).map(|c| c.key.clone());
+        Ok(crate::timeline::reduce(&tl, &game, &self.riot_id_or_active(args), s(&args["opponent"]), &champion_of).unwrap_or(none))
     }
 
     // ---------- from the client: champion mastery of the players of a game ----------

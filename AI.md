@@ -13,7 +13,7 @@ to bring new features over, never the other way round.
 ## What it adds
 | Where | What | Call |
 |---|---|---|
-| Post-game | Written review of the game, in three tones (objective, roast, praise) | `ai:review` |
+| Post-game | Written review of the game, in three tones (objective, roast, praise). With the League client running it also gets the game minute by minute (deaths with time and place, lane and team gold, objectives) and says what happened around each moment you marked | `ai:review` |
 | Lens | Analysis of the recent ranked games, per lane; questions about your own games | `ai:analysis`, `ai:ask` |
 | Live | Three-line briefing for the lane (general matchup knowledge of the model, plus your record and note) | `ai:briefing` |
 | Settings → AI | CLI status, model (Haiku, Sonnet, Opus), tone, path, test | `ai:status` |
