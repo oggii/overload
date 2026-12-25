@@ -199,7 +199,6 @@ pub fn review_facts(d: &Value) -> String {
     line(&mut out, "Gold difference to the lane opponent at 15:00", &me["gold15"], Some(&df["gold15"]));
     line(&mut out, "XP difference to the lane opponent at 15:00", &me["xp15"], Some(&df["xp15"]));
     line(&mut out, "Share of the team's damage in percent", &me["damageShare"], None);
-    line(&mut out, "Turret plates taken", &me["plates"], None);
     if let Some(sc) = n(&me["score"]) {
         out.push(format!("DPM score (0 to 100): {sc}{}", me["scoreRank"].as_i64().map(|r| format!(", rank {r} of the 10 players")).unwrap_or_default()));
     }
