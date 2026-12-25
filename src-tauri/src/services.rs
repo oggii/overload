@@ -1075,7 +1075,13 @@ impl Services {
             return Err(Fail::new("This game has no data for the player, so there is nothing to review."));
         }
         let tone = s(&args["tone"]);
-        self.ai_text(format!("review|{}|{}|{tone}", self.riot_id_or_active(args), s(&detail["id"])), truthy(&args["fresh"]), crate::ai::review_system(tone, self.ai_language()), crate::ai::review_facts(&detail)).await
+        self.ai_text(
+            format!("review|{}|{}|{tone}", self.riot_id_or_active(args), s(&detail["id"])),
+            truthy(&args["fresh"]),
+            crate::ai::review_system(tone, self.ai_language()),
+            crate::ai::review_facts(&detail),
+        )
+        .await
     }
     /// Strengths and weaknesses over the recent ranked games, optionally for one lane.
     pub async fn ai_analysis(&self, args: &Value) -> Res<Value> {
@@ -1106,11 +1112,15 @@ impl Services {
             }
         }
         let lens = self.lens(args).await.unwrap_or(Value::Null);
-        let facts = format!("{}
+        let facts = format!(
+            "{}
 
 {}
 
-The player's question: {question}", crate::ai::history_facts(&rows), crate::ai::lens_facts(&lens, None));
+The player's question: {question}",
+            crate::ai::history_facts(&rows),
+            crate::ai::lens_facts(&lens, None)
+        );
         self.ai_text(format!("ask|{}|{}|{question}", self.riot_id_or_active(args), rows.len()), truthy(&args["fresh"]), crate::ai::ask_system(self.ai_language()), facts).await
     }
     /// Three lines for the lane about to be played: the matchup in general, and your own record and note in it.
@@ -1133,11 +1143,24 @@ Their own note on this matchup: {}",
             history["read"],
             history["total"],
             history["wins"],
-            if games.is_empty() { String::new() } else { format!("
-Newest first: {}", games.join(" | ")) },
+            if games.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "
+Newest first: {}",
+                    games.join(" | ")
+                )
+            },
             if note.is_empty() { "none" } else { &note }
         );
-        self.ai_text(format!("briefing|{}|{champion}|{opponent}|{}|{note}", self.riot_id_or_active(args), history["total"]), truthy(&args["fresh"]), crate::ai::briefing_system(self.ai_language()), facts).await
+        self.ai_text(
+            format!("briefing|{}|{champion}|{opponent}|{}|{note}", self.riot_id_or_active(args), history["total"]),
+            truthy(&args["fresh"]),
+            crate::ai::briefing_system(self.ai_language()),
+            facts,
+        )
+        .await
     }
 
     // ---------- from the client: champion mastery of the players of a game ----------

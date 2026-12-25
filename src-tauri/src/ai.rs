@@ -74,13 +74,27 @@ pub async fn run(cli: &Path, system: &str, prompt: &str, model: &str) -> Result<
     std::fs::write(&sys_file, system).map_err(|e| format!("Could not write the instructions for Claude: {e}"))?;
     let started = Instant::now();
     let mut cmd = tokio::process::Command::new(cli);
-    cmd.args(["-p", "--model", model, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt-file"])
-        .arg(&sys_file)
-        .current_dir(&dir)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    cmd.args([
+        "-p",
+        "--model",
+        model,
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+        "--no-session-persistence",
+        "--disable-slash-commands",
+        "--system-prompt-file",
+    ])
+    .arg(&sys_file)
+    .current_dir(&dir)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // no console window
     let result = async {
@@ -109,7 +123,8 @@ pub async fn cached(key: &str, fresh: bool, cli_path: &str, system: String, prom
             return Ok(hit);
         }
     }
-    let cli = find_cli(cli_path).ok_or_else(|| "Claude Code is not installed on this PC. Install it (npm install -g @anthropic-ai/claude-code), run \"claude\" once and sign in.".to_string())?;
+    let cli = find_cli(cli_path)
+        .ok_or_else(|| "Claude Code is not installed on this PC. Install it (npm install -g @anthropic-ai/claude-code), run \"claude\" once and sign in.".to_string())?;
     let (text, ms) = run(&cli, &system, &prompt, &model).await?;
     let out = json!({ "text": text, "model": model, "ms": ms as u64, "cached": false });
     cache.lock().unwrap().insert(key.to_string(), out.clone());
@@ -140,7 +155,9 @@ const RULES: &str = "Rules:\n\
 
 fn tone_line(tone: &str) -> &'static str {
     match tone {
-        "roast" => "Tone: a merciless but good-natured roast. Tease the player about what the numbers show, never insult them as a person, and still end with the one thing to fix.",
+        "roast" => {
+            "Tone: a merciless but good-natured roast. Tease the player about what the numbers show, never insult them as a person, and still end with the one thing to fix."
+        }
         "praise" => "Tone: encouraging. Lead with what went well according to the numbers, then name one thing to improve, kindly.",
         _ => "Tone: objective and direct, like a coach reviewing a game. No flattery, no drama.",
     }
@@ -163,7 +180,13 @@ pub fn briefing_system(language: &str) -> String {
 
 fn n(v: &Value) -> Option<String> {
     let x = v.as_f64()?;
-    Some(if x.fract() == 0.0 { format!("{x:.0}") } else if x.abs() >= 100.0 { format!("{x:.0}") } else { format!("{x:.2}").trim_end_matches('0').trim_end_matches('.').to_string() })
+    Some(if x.fract() == 0.0 {
+        format!("{x:.0}")
+    } else if x.abs() >= 100.0 {
+        format!("{x:.0}")
+    } else {
+        format!("{x:.2}").trim_end_matches('0').trim_end_matches('.').to_string()
+    })
 }
 fn line(out: &mut Vec<String>, label: &str, mine: &Value, bench: Option<&Value>) {
     if let Some(m) = n(mine) {
@@ -181,7 +204,12 @@ pub fn review_facts(d: &Value) -> String {
     let (st, df) = (&b["stats"], &b["diffs"]);
     let mins = d["duration"].as_f64().unwrap_or(0.0) / 60.0;
     let mut out = vec![
-        format!("Champion: {} ({}){}", s(&me["champion"]), s(&me["lane"]).to_lowercase(), if s(&me["opponent"]).is_empty() { String::new() } else { format!(", lane opponent: {}", s(&me["opponent"])) }),
+        format!(
+            "Champion: {} ({}){}",
+            s(&me["champion"]),
+            s(&me["lane"]).to_lowercase(),
+            if s(&me["opponent"]).is_empty() { String::new() } else { format!(", lane opponent: {}", s(&me["opponent"])) }
+        ),
         format!("Result: {} after {mins:.0} minutes", if me["win"] == true { "won" } else { "lost" }),
         format!("Kills / deaths / assists: {} / {} / {}", me["kills"], me["deaths"], me["assists"]),
     ];
@@ -212,7 +240,19 @@ pub fn review_facts(d: &Value) -> String {
             n(&o["dragons"]).unwrap_or_else(|| "0".into()),
             n(&o["barons"]).unwrap_or_else(|| "0".into()),
             n(&o["towers"]).unwrap_or_else(|| "0".into()),
-            arr(&t["players"]).iter().map(|p| format!("{} {} {}/{}/{} score {}", s(&p["champion"]), s(&p["lane"]).to_lowercase(), p["kills"], p["deaths"], p["assists"], n(&p["score"]).unwrap_or_else(|| "?".into()))).collect::<Vec<_>>().join("; ")
+            arr(&t["players"])
+                .iter()
+                .map(|p| format!(
+                    "{} {} {}/{}/{} score {}",
+                    s(&p["champion"]),
+                    s(&p["lane"]).to_lowercase(),
+                    p["kills"],
+                    p["deaths"],
+                    p["assists"],
+                    n(&p["score"]).unwrap_or_else(|| "?".into())
+                ))
+                .collect::<Vec<_>>()
+                .join("; ")
         ));
     }
     out.join("\n")
@@ -254,7 +294,12 @@ pub fn lens_facts(lens: &Value, lane: Option<&str>) -> String {
         out.push(format!("\n{} {}: {} games, {} won.", s(&g["champion"]), s(&g["lane"]).to_lowercase(), g["games"], g["wins"]));
         for m in arr(&g["metrics"]) {
             if let (Some(mine), Some(bench)) = (n(&m["mine"]), n(&m["bench"])) {
-                out.push(format!("- {}: you {mine}{u}, average {bench}{u} ({})", s(&m["label"]), if m["better"] == true { "better than average" } else { "worse than average" }, u = s(&m["unit"])));
+                out.push(format!(
+                    "- {}: you {mine}{u}, average {bench}{u} ({})",
+                    s(&m["label"]),
+                    if m["better"] == true { "better than average" } else { "worse than average" },
+                    u = s(&m["unit"])
+                ));
             }
         }
     }
@@ -281,8 +326,17 @@ mod tests {
             "teams": [{ "players": [{ "isMe": true, "champion": "Ryze", "lane": "MIDDLE", "kills": 5, "deaths": 7, "assists": 14, "score": 58.24 }], "totals": { "kills": 31.0 }, "objectives": { "dragons": 2, "barons": 0, "towers": 4 } },
                       { "players": [{ "champion": "Zed", "lane": "MIDDLE", "kills": 11, "deaths": 3, "assists": 4, "score": 81 }], "totals": { "kills": 40.0 }, "objectives": { "dragons": 3, "barons": 1, "towers": 9 } }] });
         let f = review_facts(&d);
-        for want in ["Champion: Ryze (middle), lane opponent: Zed", "Result: lost after 31 minutes", "CS per minute: 6.1 (average on this champion: 6.93)", "Deaths: 7 (average on this champion: 5.2)", "Kill participation in percent: 61 (average on this champion: 55)",
-            "Gold difference to the lane opponent at 15:00: -420 (average on this champion: 35)", "DPM score (0 to 100): 58.24, rank 6 of the 10 players", "Your team: 31 kills, 2 dragons, 0 barons, 4 towers", "Enemy team: 40 kills, 3 dragons, 1 barons, 9 towers. Players: Zed middle 11/3/4 score 81"] {
+        for want in [
+            "Champion: Ryze (middle), lane opponent: Zed",
+            "Result: lost after 31 minutes",
+            "CS per minute: 6.1 (average on this champion: 6.93)",
+            "Deaths: 7 (average on this champion: 5.2)",
+            "Kill participation in percent: 61 (average on this champion: 55)",
+            "Gold difference to the lane opponent at 15:00: -420 (average on this champion: 35)",
+            "DPM score (0 to 100): 58.24, rank 6 of the 10 players",
+            "Your team: 31 kills, 2 dragons, 0 barons, 4 towers",
+            "Enemy team: 40 kills, 3 dragons, 1 barons, 9 towers. Players: Zed middle 11/3/4 score 81",
+        ] {
             assert!(f.contains(want), "missing: {want}\n{f}");
         }
         // a value the data does not have gets no line
@@ -291,13 +345,19 @@ mod tests {
 
     #[test]
     fn history_and_lens_become_lines() {
-        let rows = vec![json!({ "win": true, "queue": 420, "champion": "Ryze", "lane": "MIDDLE", "opponent": "Zed", "kills": 5, "deaths": 2, "assists": 9, "csm": 7.25, "gold15": 600, "vision": 0.9, "score": 71.0, "duration": 1500 }), json!({ "remake": true, "duration": 200 })];
+        let rows = vec![
+            json!({ "win": true, "queue": 420, "champion": "Ryze", "lane": "MIDDLE", "opponent": "Zed", "kills": 5, "deaths": 2, "assists": 9, "csm": 7.25, "gold15": 600, "vision": 0.9, "score": 71.0, "duration": 1500 }),
+            json!({ "remake": true, "duration": 200 }),
+        ];
         let h = history_facts(&rows);
         assert!(h.contains("won | solo | Ryze | middle | vs Zed | 5/2/9 | cs 7.25 | gold15 600 | vision 0.9 | score 71 | 25 min"), "{h}");
         assert_eq!(h.lines().count(), 2);
         let lens = json!({ "ranked": 40, "tier": "platinum_plus", "groups": [{ "champion": "Ryze", "lane": "MIDDLE", "games": 30, "wins": 17, "metrics": [{ "label": "Deaths", "mine": 6.4, "bench": 5.0, "better": false, "unit": "" }, { "label": "No bench", "mine": 1.0, "bench": null }] },
             { "champion": "MasterYi", "lane": "JUNGLE", "games": 10, "wins": 4, "metrics": [] }] });
         let l = lens_facts(&lens, Some("middle"));
-        assert!(l.contains("Ryze middle: 30 games, 17 won.") && l.contains("- Deaths: you 6.4, average 5 (worse than average)") && !l.contains("MasterYi") && !l.contains("No bench"), "{l}");
+        assert!(
+            l.contains("Ryze middle: 30 games, 17 won.") && l.contains("- Deaths: you 6.4, average 5 (worse than average)") && !l.contains("MasterYi") && !l.contains("No bench"),
+            "{l}"
+        );
     }
 }

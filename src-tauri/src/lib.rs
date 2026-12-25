@@ -2,6 +2,7 @@
 
 #![recursion_limit = "512"] // the large json! literals in services.rs
 
+pub mod ai;
 pub mod app;
 pub mod bridge;
 pub mod coach;
@@ -13,7 +14,6 @@ pub mod live;
 pub mod live_derive;
 pub mod mock;
 pub mod onetricks;
-pub mod ai;
 pub mod overlay;
 pub mod players;
 pub mod provider;
