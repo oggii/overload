@@ -7,6 +7,7 @@ pub mod bridge;
 pub mod coach;
 pub mod counter;
 pub mod draft;
+pub mod extras;
 pub mod lcu;
 pub mod live;
 pub mod live_derive;

@@ -38,6 +38,8 @@ struct State {
     buff_alive: HashMap<i64, Vec<String>>,
     postgame: Value,
     last_import: HashMap<&'static str, String>,
+    /// The pick or ban last made for the player (action, champion, finished), so it is made once.
+    last_auto: String,
     /// None = not checked yet, Some(Null) = anonymous, Some(user) = signed in inside the bridge window.
     dpm_me: Option<Value>,
 }
@@ -64,6 +66,16 @@ pub struct App {
 fn s(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
+/// Whether a key is held right now (a read of the key state: no hook, the key still reaches the game).
+#[cfg(windows)]
+fn key_down(vk: i32) -> bool {
+    (unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(vk) } as u16) & 0x8000 != 0
+}
+#[cfg(not(windows))]
+fn key_down(_vk: i32) -> bool {
+    false
+}
+
 fn sleep(ms: u64) -> tokio::time::Sleep {
     tokio::time::sleep(Duration::from_millis(ms))
 }
@@ -144,6 +156,7 @@ impl App {
         app.live.start();
         let me = app.clone();
         tauri::async_runtime::spawn(app.overlay.clone().run(move || (me.store.get("overlay")["enabled"] != false, !me.st.lock().unwrap().live.is_null())));
+        tauri::async_runtime::spawn(app.clone().watch_keys());
         let me = app.clone();
         tauri::async_runtime::spawn(async move {
             match me.bridge.ready().await {
@@ -217,7 +230,7 @@ impl App {
         let event = json!({ "name": name, "payload": payload });
         let _ = self.handle.emit_to(MAIN, EVENT, event.clone());
         // the overlay window follows the game and its own settings, nothing else
-        if matches!(name, "live" | "overlay" | "overlayFlash") {
+        if matches!(name, "live" | "overlay" | "overlayFlash" | "overlayPanel" | "marker") {
             let _ = self.handle.emit_to(crate::overlay::LABEL, EVENT, event);
         }
     }
@@ -391,15 +404,99 @@ impl App {
     }
 
     // ---------- champ select ----------
+    /// Picks or bans for the player when it is their turn and it is switched on (Settings → Champ select).
+    /// Waits a moment and looks again first, so a choice the player makes by hand in that time wins.
+    async fn auto_champ_select(self: &Arc<Self>, session: &Value) {
+        let (ban, pick) = (self.store.get("autoBan"), self.store.get("autoPick"));
+        if !truthy(&ban["enabled"]) && !truthy(&pick["enabled"]) {
+            return;
+        }
+        let Ok(sd) = self.services.sd.load().await else { return };
+        let id_of = |k: &str| sd.champ_by_key(k).map(|c| c.id);
+        let Some(first) = crate::extras::auto_action(session, &ban, &pick, &id_of) else { return };
+        let key = format!("{}:{}:{}", first.action_id, first.champion_id, first.complete);
+        {
+            let mut st = self.st.lock().unwrap();
+            if st.last_auto == key {
+                return;
+            }
+            st.last_auto = key;
+        }
+        sleep(1500).await;
+        let Some(fresh) = self.lcu.get("/lol-champ-select/v1/session").await else { return };
+        if crate::extras::auto_action(&fresh, &ban, &pick, &id_of).as_ref() != Some(&first) {
+            self.st.lock().unwrap().last_auto.clear();
+            return;
+        }
+        let body = json!({ "championId": first.champion_id, "completed": first.complete });
+        let r = self.lcu.request("PATCH", &format!("/lol-champ-select/v1/session/actions/{}", first.action_id), Some(body)).await;
+        let what = if first.ban {
+            "ban"
+        } else if first.complete {
+            "pick, locked"
+        } else {
+            "pick, shown"
+        };
+        match r {
+            Ok(r) if r.status < 300 => log(format!("[auto] {what}: champion {}", first.champion_id)),
+            Ok(r) => log(format!("[auto] {what} refused by the client: {}", r.status)),
+            Err(e) => log(format!("[auto] {what} failed: {e}")),
+        }
+    }
+
+    /// Listens for the marker key and the panel key while a game runs. The key state is read 15 times a second;
+    /// nothing is hooked or sent, and the keys still reach the game.
+    async fn watch_keys(self: Arc<Self>) {
+        let (mut marker_was, mut panel_was) = (false, false);
+        loop {
+            if self.st.lock().unwrap().live.is_null() {
+                if panel_was {
+                    panel_was = false;
+                    self.send("overlayPanel", json!({ "show": false }));
+                }
+                marker_was = false;
+                sleep(1000).await;
+                continue;
+            }
+            sleep(66).await;
+            let o = self.store.get("overlay");
+            let marker = crate::extras::vk_of(o["markerKey"].as_str().unwrap_or("F9")).is_some_and(key_down);
+            let panel = crate::extras::vk_of(o["panelKey"].as_str().unwrap_or("F10")).is_some_and(key_down);
+            if marker && !marker_was {
+                self.add_marker();
+            }
+            if panel != panel_was {
+                self.send("overlayPanel", json!({ "show": panel }));
+            }
+            (marker_was, panel_was) = (marker, panel);
+        }
+    }
+
+    /// Remembers this moment of the running game for the post-game page (the last 200 are kept).
+    fn add_marker(&self) {
+        let t = self.st.lock().unwrap().live["time"].as_f64().unwrap_or(0.0);
+        let mut list: Vec<Value> = self.store.get("markers").as_array().cloned().unwrap_or_default();
+        list.push(json!({ "at": now_ms(), "t": t }));
+        let from = list.len().saturating_sub(200);
+        self.store.set(&json!({ "markers": list[from..] }));
+        log(format!("[marker] at {t:.0} s"));
+        self.send("marker", json!({ "t": t }));
+    }
+
     fn on_champ_select(self: &Arc<Self>, session: Option<Value>) {
         let seq = self.draft_seq.fetch_add(1, Ordering::SeqCst) + 1;
         let Some(session) = session else {
+            self.st.lock().unwrap().last_auto.clear();
             self.services.reset_draft();
             self.st.lock().unwrap().draft = Value::Null;
             self.services.draft_gen.fetch_add(1, Ordering::SeqCst);
             self.send("draft", Value::Null);
             return;
         };
+        {
+            let (me, session) = (self.clone(), session.clone());
+            tauri::async_runtime::spawn(async move { me.auto_champ_select(&session).await });
+        }
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
             sleep(250).await; // the client fires bursts of session updates
@@ -780,6 +877,8 @@ impl App {
             "ai:analysis" => sv.ai_analysis(a).await?,
             "ai:ask" => sv.ai_ask(a).await?,
             "ai:briefing" => sv.ai_briefing(a).await?,
+            "mastery" => sv.mastery(a).await?,
+            "playbook" => sv.playbook(a).await?,
             "matchup:history" => sv.matchup_history(a).await?,
             "players:find" => sv.find_players(a).await?,
             "players:list" => sv.players_list(a).await?,

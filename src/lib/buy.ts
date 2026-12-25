@@ -22,6 +22,21 @@ export function startedWith(id: number, ownedIds: number[], items: Items): numbe
   return walk(id);
 }
 
+/** Items whose strength is an active you must press, and an item that gives a similar effect without one (from NexusHero/LoLCoach). */
+const PASSIVE_INSTEAD: Record<number, { id: number; reason: string }> = {
+  3157: { id: 3102, reason: 'a spell shield that works by itself' },
+  3143: { id: 3110, reason: 'slows enemy attacks without a key press' },
+  3140: { id: 3111, reason: 'tenacity that is always on' },
+  3139: { id: 3053, reason: 'a shield that comes by itself, and tenacity' },
+  3190: { id: 3109, reason: 'protects an ally without a key press' },
+};
+/** The no-active alternative to `id`, when both items exist in the current game data. */
+export function passiveAlternative(id: number | null | undefined, items: Record<string, { name: string }> | undefined): { id: number; name: string; reason: string } | null {
+  const alt = id != null ? PASSIVE_INSTEAD[id] : undefined;
+  if (!alt || !items?.[String(id)] || !items[String(alt.id)]) return null;
+  return { id: alt.id, name: items[String(alt.id)].name, reason: alt.reason };
+}
+
 /** Gold still to pay for `id` when the owned parts count (each owned item once). */
 export function remainingCost(id: number, ownedIds: number[], items: Record<string, { gold?: number; from?: string[] }> | undefined): number | null {
   if (!items?.[String(id)]) return null;

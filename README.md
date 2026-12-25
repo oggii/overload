@@ -95,3 +95,7 @@ without a German entry, `tools/i18n-walk.mjs` checks the running mock app.
 
 `CHANGELOG.md` and `CHANGELOG.de.md` are shown in the app after an update and are the release notes: write the entry
 for the new version in both before running `tools/release.sh`.
+
+## Credits for ideas and data
+- Champion playbook (combos, game plan): [sorena-ai/awesome-league-of-legends](https://github.com/sorena-ai/awesome-league-of-legends), Apache 2.0. Fetched from that repository when the view is opened; not bundled.
+- Ideas taken over and rebuilt in our own code: training goals and the lane briefing ([NexusHero/LoLCoach](https://github.com/NexusHero/LoLCoach), MIT), the ten-player panel and picking and banning for you ([Giggitycountless/LOL-AI-Intelligence](https://github.com/Giggitycountless/LOL-AI-Intelligence), AGPL: no code copied).

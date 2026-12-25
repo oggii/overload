@@ -9,6 +9,12 @@ The German text lives in `CHANGELOG.de.md`; keep both in step.
 - Lane briefing (Live): your own last games in this exact matchup, above your matchup note.
 - "Go back and buy" in the in-game overlay: the buy card stays up while you hold enough gold to finish your item, or 1500 gold or more.
 - Player notes: write a note on any player (Scout card or profile). It shows again when you meet them.
+- Players panel over the game: hold F10 to see all ten players (rank, record on their champion, recent form, tags). Release to close. The key can be changed or switched off in Settings, In-game overlay.
+- Marker key: press F9 during a game to mark a moment. The marked times show on the post-game page.
+- Playbook (Builds, new tab; combos also on the Live page): combos, strengths, weaknesses and the plan per game phase for each champion, from the open playbook awesome-league-of-legends.
+- Champion mastery on the Scout cards, read from your League client.
+- Ban and pick for you (Settings, Champ select; off by default): bans the first free champion of your list, and shows or locks in your pick per lane. Try it in a normal game first.
+- Items with an active to press (Zhonya's Hourglass, Quicksilver Sash and others): the Live page names an alternative that works without a key press.
 
 ## 0.16.0 (2026-12-24)
 - Player search: a search field in the title bar (Ctrl+K). Type a Riot ID like name#tag and press Enter; without a tag, your own tags and the usual server tags are tried. It remembers the profiles you opened.

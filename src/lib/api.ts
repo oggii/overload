@@ -48,6 +48,11 @@ export interface Settings {
   watchlist?: string[];
   /** AI texts: the Claude model, the tone of reviews, and where the CLI is when it is not found by itself. */
   ai?: { model?: string; tone?: string; cli?: string };
+  /** Champ select: ban and pick for the player (src-tauri/src/extras.rs). */
+  autoBan?: { enabled?: boolean; champions?: string[] };
+  autoPick?: { enabled?: boolean; lock?: boolean; lanes?: Record<string, string[]>; any?: string[] };
+  /** Moments marked with the marker key during a game: wall clock and game time. */
+  markers?: { at: number; t: number }[];
   /** Your own note on a player, by Riot ID in lower case. */
   playerNotes?: Record<string, string>;
   /** The running training goal per account (Riot ID in lower case). */

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -1138,6 +1138,69 @@ Newest first: {}", games.join(" | ")) },
             if note.is_empty() { "none" } else { &note }
         );
         self.ai_text(format!("briefing|{}|{champion}|{opponent}|{}|{note}", self.riot_id_or_active(args), history["total"]), truthy(&args["fresh"]), crate::ai::briefing_system(self.ai_language()), facts).await
+    // ---------- from the client: champion mastery of the players of a game ----------
+    /// Mastery level and points of each player on the champion they play. Asks the League client (two calls a player).
+    pub async fn mastery(&self, args: &Value) -> Res<Value> {
+        let sd = self.sd.load().await?;
+        let mut out: Vec<Value> = Vec::new();
+        for p in arr(&args["players"]).iter().take(10) {
+            let (id, key) = (s(&p["riotId"]), s(&p["key"]));
+            let Some(c) = sd.champ_by_key(key) else { continue };
+            if !id.contains('#') {
+                continue;
+            }
+            let Some(sm) = self.lcu.get(&format!("/lol-summoner/v1/summoners?name={}", urlencoding::encode(id))).await else { continue };
+            let puuid = s(&sm["puuid"]).to_string();
+            if puuid.is_empty() {
+                continue;
+            }
+            let Some(list) = self.lcu.get(&format!("/lol-champion-mastery/v1/{puuid}/champion-mastery")).await else { continue };
+            if let Some(mut m) = crate::extras::mastery_of(&list, c.id) {
+                m["riotId"] = json!(id);
+                out.push(m);
+            }
+        }
+        Ok(json!(out))
+    }
+
+    // ---------- playbook: combos and game plan of a champion (sorena-ai/awesome-league-of-legends, Apache 2.0) ----------
+    async fn fetch_text(&self, url: &str) -> Option<String> {
+        let r = self.http.get(url).send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        r.text().await.ok()
+    }
+    /// Combos, strengths, weaknesses and the plan per game phase. Two small files from GitHub, kept until the app closes.
+    pub async fn playbook(&self, args: &Value) -> Res<Value> {
+        const BASE: &str = "https://raw.githubusercontent.com/sorena-ai/awesome-league-of-legends/main";
+        static KEPT: OnceLock<Mutex<HashMap<String, Value>>> = OnceLock::new();
+        let sd = self.sd.load().await?;
+        let c = sd.champ_by_key(s(&args["champion"])).ok_or_else(|| Fail::new(format!("Unknown champion \"{}\"", s(&args["champion"]))))?;
+        let slug = c.key.to_lowercase();
+        let wanted = crate::extras::playbook_role(args["lane"].as_str().and_then(norm_lane).unwrap_or("MIDDLE"));
+        let key = format!("{slug}|{wanted}");
+        let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(hit) = kept.lock().unwrap().get(&key) {
+            return Ok(hit.clone());
+        }
+        let combos = self.fetch_text(&format!("{BASE}/champion-combos/{slug}.toml")).await;
+        // the guide of the lane played; a champion without one for that lane falls back to another lane's guide
+        let mut guide: Option<(String, &str)> = None;
+        for role in std::iter::once(wanted).chain(["mid", "top", "jungle", "adc", "support"].into_iter().filter(|r| *r != wanted)) {
+            if let Some(text) = self.fetch_text(&format!("{BASE}/champion-guide/{slug}/{slug}-guide-{role}.toml")).await {
+                guide = Some((text, role));
+                break;
+            }
+        }
+        if combos.is_none() && guide.is_none() {
+            return Err(Fail::new(format!("The playbook has nothing on {}, or GitHub could not be reached.", c.name)));
+        }
+        let mut out = crate::extras::playbook(combos.as_deref(), guide.as_ref().map(|g| g.0.as_str()), guide.as_ref().map(|g| g.1).unwrap_or(wanted));
+        out["champion"] = json!(c.key);
+        out["wanted"] = json!(wanted);
+        kept.lock().unwrap().insert(key, out.clone());
+        Ok(out)
     }
 
     /// Your own last games in one matchup (your champion against a lane opponent), newest first, from the match history.

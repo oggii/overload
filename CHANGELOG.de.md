@@ -7,6 +7,12 @@ Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 - Lane-Briefing (Live): deine eigenen letzten Spiele in genau diesem Matchup, über deiner Matchup-Notiz.
 - «Geh zurück und kauf» im Overlay: Die Kaufkarte bleibt stehen, solange du genug Gold hast, um dein Item fertigzustellen, oder 1500 Gold oder mehr.
 - Spieler-Notizen: Schreib eine Notiz zu jedem Spieler (Scout-Karte oder Profil). Sie erscheint wieder, wenn du ihn triffst.
+- Spielertafel über dem Spiel: Halt F10 gedrückt, um alle zehn Spieler zu sehen (Rang, Bilanz auf ihrem Champion, Form, Tags). Loslassen schliesst sie. Die Taste lässt sich in den Einstellungen unter «Overlay im Spiel» ändern oder ausschalten.
+- Marker-Taste: Drück F9 im Spiel, um einen Moment zu markieren. Die markierten Zeiten erscheinen auf der Seite «Nach dem Spiel».
+- Spielbuch (Builds, neuer Reiter; Combos auch auf der Live-Seite): Combos, Stärken, Schwächen und der Plan je Spielphase für jeden Champion, aus dem offenen Spielbuch awesome-league-of-legends.
+- Champion-Meisterschaft auf den Scout-Karten, gelesen aus deinem League-Client.
+- Für dich bannen und wählen (Einstellungen, Champion-Auswahl; standardmässig aus): bannt den ersten freien Champion deiner Liste und zeigt deine Wahl je Lane an oder loggt sie ein. Probier es zuerst in einem normalen Spiel aus.
+- Items mit Aktiv-Fähigkeit (Zhonyas Stundenglas, Quecksilberschärpe und weitere): Die Live-Seite nennt eine Alternative, die ohne Tastendruck wirkt.
 
 ## 0.16.0 (2026-12-24)
 - Spielersuche: ein Suchfeld in der Titelleiste (Ctrl+K). Riot-ID wie Name#Tag eingeben und Enter drücken; ohne Tag werden deine eigenen Tags und die üblichen Server-Tags versucht. Geöffnete Profile werden gemerkt.
