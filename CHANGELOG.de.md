@@ -2,6 +2,10 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.18.0 (2026-12-26)
+- Spielverlauf (Nach dem Spiel): das Spiel Minute für Minute. Gold-Differenz zu deinem Lane-Gegner und deines Teams, deine Kills und Tode in der Grafik, und jeder Tod in Worten: wann, wer dich getötet hat, wo auf der Karte. Braucht den laufenden League-Client; er hat nur deine eigenen, neueren Spiele.
+- Deine Marker erscheinen im Spielverlauf, mit dem, was innerhalb von 45 Sekunden passiert ist.
+
 ## 0.17.1 (2026-12-26)
 - Marker-Taste und Taste für die Spielertafel: jede Taste oder seitliche Maustaste. In den Einstellungen unter «Overlay im Spiel» auf die Schaltfläche klicken und die gewünschte Taste drücken.
 - Konto-Stufe auf den Scout-Karten und in der Spielertafel.

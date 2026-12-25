@@ -1042,6 +1042,23 @@ impl Services {
         Ok(json!({ "ok": true, "file": file.display().to_string(), "set": set }))
     }
 
+    // ---------- from the client: one finished game minute by minute ----------
+    /// Gold, CS and XP per minute, every kill and objective of one game, from the viewed player's side (timeline.rs).
+    /// `{ found: false }` when the client is not running or has no timeline for the game.
+    pub async fn timeline(&self, args: &Value) -> Res<Value> {
+        let none = json!({ "found": false, "minutes": [], "events": [] });
+        let id = s(&args["id"]);
+        let game_id = id.rsplit('_').next().unwrap_or("");
+        if game_id.is_empty() || !game_id.chars().all(|c| c.is_ascii_digit()) {
+            return Ok(none);
+        }
+        let sd = self.sd.load().await?;
+        let Some(game) = self.lcu.get(&format!("/lol-match-history/v1/games/{game_id}")).await else { return Ok(none) };
+        let Some(tl) = self.lcu.get(&format!("/lol-match-history/v1/game-timelines/{game_id}")).await else { return Ok(none) };
+        let champion_of = |cid: i64| sd.champ_by_id(cid).map(|c| c.key.clone());
+        Ok(crate::timeline::reduce(&tl, &game, &self.riot_id_or_active(args), s(&args["opponent"]), &champion_of).unwrap_or(none))
+    }
+
     // ---------- from the client: champion mastery of the players of a game ----------
     /// Mastery level and points of each player on the champion they play, and their account level. Asks the League
     /// client (two calls a player).

@@ -8,6 +8,7 @@ pub mod coach;
 pub mod counter;
 pub mod draft;
 pub mod extras;
+pub mod timeline;
 pub mod lcu;
 pub mod live;
 pub mod live_derive;

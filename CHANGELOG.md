@@ -4,6 +4,10 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.18.0 (2026-12-26)
+- Game timeline (Post-game): the game minute by minute. Gold difference to your lane opponent and of your team, your kills and deaths on the chart, and each death in words: when, who killed you, where on the map. Needs the League client running; it only has your own recent games.
+- Your markers show on the timeline, with what happened within 45 seconds of each.
+
 ## 0.17.1 (2026-12-26)
 - Marker key and players panel key: any key or mouse side button. In Settings, In-game overlay, click the button and press the key you want.
 - Account level on the Scout cards and in the players panel.
