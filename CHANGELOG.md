@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.19.1 (2026-12-27)
+- The popup over the game (Alt + X) now shows the Scout page: all ten players with rank, record on their champion, recent form and tags. Settings, In-game overlay, "Popup shows" switches it to the Live page.
+
 ## 0.19.0 (2026-12-27)
 - Live popup over the game: press Alt + X to see the Live page in game (lanes, gold leads, build path, timers), press again to close. The key combination, size and opacity are set in Settings, In-game overlay. Nothing in it can be clicked: clicks still go to the game.
 - Fixed: the players panel over the game (F10) showed "No data" for everyone.

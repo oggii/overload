@@ -27,6 +27,10 @@ function WinLine({ wins, games, label }: { wins: number; games: number; label?: 
 function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { index: number; names: string[] } | null; loading: boolean; mastery?: { level: number; points: number; accountLevel?: number } }) {
   // the account level: from DPM where it has one, else from the League client
   const level: number | undefined = s?.level || mastery?.accountLevel || undefined;
+  // in the popup over the game nothing can be clicked: a saved note shows, the buttons to write one do not
+  const { params, settings } = useApp();
+  const popup = !!params?.popup;
+  const noted = !!p.riotId && !!settings?.playerNotes?.[p.riotId.toLowerCase()];
   const solo = s?.solo;
   const soloGames = solo ? solo.wins + solo.losses : 0;
   const r = s?.recent;
@@ -88,7 +92,7 @@ function Card({ p, s, group, loading, mastery }: { p: Player; s: any; group: { i
           </div>
         </>
       )}
-      {!p.isMe && !p.bot && p.riotId && <div className="mt-auto border-t hair px-3 py-1.5"><PlayerNote riotId={p.riotId} /></div>}
+      {!p.isMe && !p.bot && p.riotId && (!popup || noted) && <div className={`mt-auto border-t hair px-3 py-1.5 ${popup ? '[&_button]:hidden' : ''}`}><PlayerNote riotId={p.riotId} /></div>}
     </article>
   );
 }

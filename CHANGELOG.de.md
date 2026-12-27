@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.19.1 (2026-12-27)
+- Das Popup über dem Spiel (Alt + X) zeigt jetzt die Scout-Seite: alle zehn Spieler mit Rang, Bilanz auf ihrem Champion, Form und Tags. In den Einstellungen unter «Overlay im Spiel» stellst du mit «Popup zeigt» auf die Live-Seite um.
+
 ## 0.19.0 (2026-12-27)
 - Live-Popup über dem Spiel: Drück Alt + X, um die Live-Seite im Spiel zu sehen (Lanes, Gold-Vorsprung, Build-Pfad, Timer), nochmals drücken schliesst sie. Tastenkombination, Grösse und Deckkraft stellst du in den Einstellungen unter «Overlay im Spiel» ein. Im Popup lässt sich nichts anklicken: Klicks gehen weiter ans Spiel.
 - Behoben: Die Spielertafel über dem Spiel (F10) zeigte bei allen «Keine Daten».

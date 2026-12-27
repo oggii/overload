@@ -106,15 +106,22 @@ function Slider({ k, fallback, min, max, label }: { k: string; fallback: number;
   return <span className="flex shrink-0 items-center gap-2"><input type="range" min={min} max={max} step={0.05} value={v} aria-label={label} onChange={(e) => call('overlay:set', { [k]: Number(e.target.value) }).catch((er: any) => toast('error', er.message))} /><span className="num w-10 text-right text-label text-ash">{`${Math.round(v * 100)}%`}</span></span>;
 }
 
-/** The two keys the app listens to during a game. It only reads whether the key is held; the key still reaches the game. */
+function PopupPage() {
+  const { settings, toast } = useApp();
+  const v: string = (settings as any).overlay?.popupPage === 'live' ? 'live' : 'scout';
+  return <select className="input" value={v} aria-label="Popup shows" onChange={(e) => call('overlay:set', { popupPage: e.target.value }).catch((er: any) => toast('error', er.message))}><option value="scout">Scout</option><option value="live">Live</option></select>;
+}
+
+/** The keys the app listens to during a game. It only reads whether the key is held; the key still reaches the game. */
 export function OverlayKeys() {
   return (
     <Section title="Keys during a game" note="The app only reads whether the key is held. The key still reaches the game, so pick one League does not use">
       <div className={row}><Label title="Marker key" hint="Press it when something happens you want to look at later. The moment shows on the post-game page. Click the button, then press the key or mouse side button you want." /><KeyPick name="marker" fallback="F9" label="Marker key" /></div>
       <div className={row}><Label title="Players panel key" hint="Hold it to see all ten players over the game: rank, record on their champion, recent form. Release to close." /><KeyPick name="panel" fallback="F10" label="Players panel key" /></div>
-      <div className={row}><Label title="Live popup key" hint="Press it to open the Live page over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game." /><KeyPick combo name="live" fallback="Alt + X" label="Live popup key" /></div>
-      <div className={row}><Label title="Live popup size" hint="Share of the game window it covers." /><Slider k="liveSize" fallback={0.92} min={0.5} max={1} label="Live popup size" /></div>
-      <div className={row}><Label title="Live popup opacity" /><Slider k="liveOpacity" fallback={0.96} min={0.4} max={1} label="Live popup opacity" /></div>
+      <div className={row}><Label title="Popup key" hint="Press it to open a page of the app over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game." /><KeyPick combo name="live" fallback="Alt + X" label="Popup key" /></div>
+      <div className={row}><Label title="Popup shows" hint="Scout: all ten players with rank, record on their champion and tags. Live: lanes, gold leads, build path and timers." /><PopupPage /></div>
+      <div className={row}><Label title="Popup size" hint="Share of the game window it covers." /><Slider k="liveSize" fallback={0.92} min={0.5} max={1} label="Popup size" /></div>
+      <div className={row}><Label title="Popup opacity" /><Slider k="liveOpacity" fallback={0.96} min={0.4} max={1} label="Popup opacity" /></div>
     </Section>
   );
 }
