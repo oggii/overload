@@ -106,7 +106,8 @@ export default function Live({ readOnly = false }: { readOnly?: boolean } = {}) 
             </table>
           </Section>
 
-          <Section title="Enemy summoner spells" note={readOnly ? 'Timers are set on the Live page' : 'Click when you see one used'} className="mt-4" right={<span className="text-meta text-dim">base cooldowns, haste not included</span>}>
+          {/* the timers start with a click, so the popup over the game (no clicks) leaves them out */}
+          {!readOnly && <Section title="Enemy summoner spells" note="Click when you see one used" className="mt-4" right={<span className="text-meta text-dim">base cooldowns, haste not included</span>}>
             <div className="grid grid-cols-5 gap-0 [&>*]:border-r [&>*]:border-line-soft">
               {d.players.enemy.map((p: any) => (
                 <div key={p.riotId} className="p-3">
@@ -126,7 +127,7 @@ export default function Live({ readOnly = false }: { readOnly?: boolean } = {}) 
                 </div>
               ))}
             </div>
-          </Section>
+          </Section>}
 
           {/* what to build: wide, so the skill grid has room */}
           {me && (
