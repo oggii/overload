@@ -902,6 +902,13 @@ export const DE: Record<string, string> = {
   "The League client has no timeline for this game. It only has games of the account that is signed in, and not very old ones.": "Der League-Client hat keinen Verlauf für dieses Spiel. Er hat nur Spiele des angemeldeten Kontos, und keine sehr alten.",
   "One-trick:": "One-Trick:", "Mains": "Mains", "Tier": "Tier", "ahead of": "vor", "· OG Overload is here": "· OG Overload ist hier",
   "lost": "verloren", "of": "von", "score": "Wertung", "trend": "Trend", "unknown": "unbekannt", "vs": "gegen", "top": "Top", "min": "Min.", "lv": "Lv",
+  "Timers are set on the Live page": "Timer stellst du auf der Live-Seite",
+  "Live popup key": "Taste für das Live-Popup",
+  "Press it to open the Live page over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game.": "Drück sie, um die Live-Seite über dem Spiel zu öffnen, nochmals drücken schliesst sie. Eine Kombination mit Ctrl, Alt oder Shift geht auch. Im Popup lässt sich nichts anklicken: Jeder Klick geht weiter ans Spiel.",
+  "Alt + X": "Alt + X",
+  "Live popup size": "Grösse des Live-Popups",
+  "Share of the game window it covers.": "Anteil des Spielfensters, den es bedeckt.",
+  "Live popup opacity": "Deckkraft des Live-Popups",
 };
 // Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
 for (const [en, de] of [['Iron', 'Eisen'], ['Silver', 'Silber'], ['Platinum', 'Platin'], ['Emerald', 'Smaragd'], ['Diamond', 'Diamant']]) {

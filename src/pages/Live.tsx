@@ -18,7 +18,7 @@ const SPELLS: Record<string, { name: string; cd: number }> = {
 };
 const spellInfo = (k: string) => SPELLS[k] || SPELLS[Object.keys(SPELLS).find((x) => k.includes(x)) || ''] || { name: k, cd: 0 };
 
-export default function Live() {
+export default function Live({ readOnly = false }: { readOnly?: boolean } = {}) {
   const { status, sd, toast } = useApp();
   const champs = useChamps();
   const [d, setD] = useState<any>(null);
@@ -106,7 +106,7 @@ export default function Live() {
             </table>
           </Section>
 
-          <Section title="Enemy summoner spells" note="Click when you see one used" className="mt-4" right={<span className="text-meta text-dim">base cooldowns, haste not included</span>}>
+          <Section title="Enemy summoner spells" note={readOnly ? 'Timers are set on the Live page' : 'Click when you see one used'} className="mt-4" right={<span className="text-meta text-dim">base cooldowns, haste not included</span>}>
             <div className="grid grid-cols-5 gap-0 [&>*]:border-r [&>*]:border-line-soft">
               {d.players.enemy.map((p: any) => (
                 <div key={p.riotId} className="p-3">
@@ -147,8 +147,8 @@ export default function Live() {
               </Section>
 
               <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>
-              <div className="mt-4"><CombosCard champion={g?.key} lane={g?.lane} /></div>
-              <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>
+              {!readOnly && <div className="mt-4"><CombosCard champion={g?.key} lane={g?.lane} /></div>}
+              {!readOnly && <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>}
             </>
           )}
         </div>

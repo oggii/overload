@@ -9,6 +9,7 @@ import { num } from './lib/format';
 import { frameThickness, MAP_FRAME_COLOR } from './lib/mapcall';
 import { mapPlace, mapSize, widgetOpacity } from './lib/overlay-look';
 import { MarkerNote, ScoutPanel } from './OverlayPanel';
+import { LivePopup } from './OverlayLive';
 
 const DEFAULTS: Record<string, { x: number; y: number }> = { alerts: { x: 0.5, y: 0.14 }, buy: { x: 0.2, y: 0.62 }, skill: { x: 0.5, y: 0.74 }, map: { x: 0.944, y: 0.79 } };
 const clamp = (v: number) => Math.min(0.97, Math.max(0.03, v));
@@ -115,10 +116,14 @@ export default function Overlay() {
   useEffect(() => { const left = previewUntil - Date.now(); if (left <= 0) return; const t = setTimeout(() => rerender((n) => n + 1), left + 50); return () => clearTimeout(t); }, [previewUntil]);
   const [sd, setSd] = useState<any>(null);
   const [live, setLive] = useState<any>(null);
+  const [status, setStatus] = useState<any>(null);
+  // the live popup opens and closes with its key combination
+  const [popup, setPopup] = useState(false);
+  useEvent('overlayLive', (p) => setPopup(!!p?.show));
   useEffect(() => {
     call('overlay:state').then((s) => { setSettings(s.settings); setMoving(s.moving); setPreviewUntil(s.previewUntil || 0); }).catch(() => {});
     call('static').then(setSd).catch(() => {});
-    call('state').then((s) => setLive(s.live)).catch(() => {});
+    call('state').then((s) => { setLive(s.live); setStatus(s.status); }).catch(() => {});
   }, []);
   useEvent('overlay', (p) => { setSettings(p.settings); setMoving(p.moving); setPreviewUntil(p.previewUntil || 0); });
   useEvent('live', setLive);
@@ -164,6 +169,7 @@ export default function Overlay() {
         {(moving ? o.map !== false : mapOn) && <Widget id="map" pos={place('map')} moving={moving} scale={1} opacity={opacity('map')} label="Minimap frame" placed={{ size: mapSize(o) }}><MapFrame litUntil={litUntil} sample={samples} color={settings?.mapCall?.color || MAP_FRAME_COLOR} thickness={frameThickness(settings?.mapCall)} size={mapSize(o)} /></Widget>}
         {sd && marked && <div className="absolute left-1/2 top-[6%] -translate-x-1/2"><MarkerNote t={marked.t} /></div>}
         {sd && <ScoutPanel live={live} show={panel && !moving} />}
+        {sd && status && settings && popup && !moving && live && <LivePopup sd={sd} status={status} settings={settings} />}
         {ready && o.skill !== false && <Widget id="skill" pos={place('skill')} moving={moving} scale={scale('skill')} opacity={opacity('skill')} label="Skill point"><SkillCard d={live} sample={samples} /></Widget>}
       </div>
     </Ctx.Provider>
