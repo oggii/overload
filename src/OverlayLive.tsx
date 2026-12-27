@@ -7,12 +7,12 @@ import { Ctx } from './lib/api';
 import Live from './pages/Live';
 
 /** The page is laid out for this size (its three-column layout), then scaled to fit the game window. */
-const W = 1840, H = 1035;
+const W = 1920, H = 1080;
 
 export function LivePopup({ sd, status, settings }: { sd: any; status: any; settings: any }) {
   const [, redraw] = useState(0);
   useEffect(() => { const f = () => redraw((n) => n + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
-  const size = Math.min(1, Math.max(0.5, settings?.overlay?.liveSize ?? 0.9));
+  const size = Math.min(1, Math.max(0.5, settings?.overlay?.liveSize ?? 0.92));
   const k = Math.min((innerWidth * size) / W, (innerHeight * size) / H);
   const noop = () => {};
   return (

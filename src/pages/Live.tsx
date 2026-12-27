@@ -141,13 +141,14 @@ export default function Live({ readOnly = false }: { readOnly?: boolean } = {}) 
                     {buyId ? <div className="num mt-3 text-label">Next: <b className="text-rune">{sd.items[String(buyId)]?.name || next}</b>{nextCost != null && <span className="text-ash"> · {num(nextCost)} g left to pay{d.active?.gold != null && <> · you hold {num(d.active.gold)} g{nextCost - d.active.gold > 0 ? `, ${num(nextCost - d.active.gold)} short` : ', enough to finish it'}</>}</span>}</div> : path.length ? <div className="mt-3 text-label text-win">Core complete.</div> : <div className="text-ash">No core path in the data.</div>}
                     {buyId && passiveAlternative(buyId, sd.items) && <div className="mt-2 text-meta text-ash">{`${sd.items[String(buyId)]?.name} has an active you must press. If you tend to forget it: ${passiveAlternative(buyId, sd.items)!.name} (${passiveAlternative(buyId, sd.items)!.reason}).`}</div>}
                     {buyId && !opening && <div className="mt-3 border-t hair pt-3"><LivePlan champion={g.key} lane={g.lane} myItems={ownedIds} gold={d.active?.gold} laneGold={d.myLane?.goldDiff} target={buyId} enemies={d.players.enemy.map((p: any) => ({ key: p.key, champion: p.champion, items: (p.items || []).map((i: any) => i.id), opponent: !!d.myLane?.opponent && p.champion === d.myLane.opponent.champion }))} /></div>}
-                    <div className="-mx-4 mt-3 border-t hair"><div className="kicker px-4 pt-2.5">{`What ${champName(champs, g.key)} one-tricks do`}</div><OneTrickPanel compact champion={g.key} lane={g.lane} opponent={d.players?.enemy?.find((p: any) => p.champion === d.myLane?.opponent?.champion)?.key} /></div>
+                    {/* the popup over the game stays light: no one-tricks lookup (its own hidden window) there */}
+                    {!readOnly && <div className="-mx-4 mt-3 border-t hair"><div className="kicker px-4 pt-2.5">{`What ${champName(champs, g.key)} one-tricks do`}</div><OneTrickPanel compact champion={g.key} lane={g.lane} opponent={d.players?.enemy?.find((p: any) => p.champion === d.myLane?.opponent?.champion)?.key} /></div>}
                     <div className="mt-3 border-t hair pt-3"><SkillPath champion={g.key} lane={g.lane} skills={g.skills} level={me.level} /></div>
                   </div>
                 ) : <Empty>Loading the build for your champion…</Empty>}
               </Section>
 
-              <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>
+              {!readOnly && <div className="mt-4"><MatchupHistory champion={g?.key} opponent={g?.matchup?.key} /></div>}
               {!readOnly && <div className="mt-4"><CombosCard champion={g?.key} lane={g?.lane} /></div>}
               {!readOnly && <div className="mt-4"><Notes champion={g?.key} opponent={g?.matchup?.key} initial={g?.notes || ''} onSaved={() => toast('ok', 'Note saved.')} /></div>}
             </>

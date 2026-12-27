@@ -113,7 +113,7 @@ export function OverlayKeys() {
       <div className={row}><Label title="Marker key" hint="Press it when something happens you want to look at later. The moment shows on the post-game page. Click the button, then press the key or mouse side button you want." /><KeyPick name="marker" fallback="F9" label="Marker key" /></div>
       <div className={row}><Label title="Players panel key" hint="Hold it to see all ten players over the game: rank, record on their champion, recent form. Release to close." /><KeyPick name="panel" fallback="F10" label="Players panel key" /></div>
       <div className={row}><Label title="Live popup key" hint="Press it to open the Live page over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game." /><KeyPick combo name="live" fallback="Alt + X" label="Live popup key" /></div>
-      <div className={row}><Label title="Live popup size" hint="Share of the game window it covers." /><Slider k="liveSize" fallback={0.9} min={0.5} max={1} label="Live popup size" /></div>
+      <div className={row}><Label title="Live popup size" hint="Share of the game window it covers." /><Slider k="liveSize" fallback={0.92} min={0.5} max={1} label="Live popup size" /></div>
       <div className={row}><Label title="Live popup opacity" /><Slider k="liveOpacity" fallback={0.96} min={0.4} max={1} label="Live popup opacity" /></div>
     </Section>
   );

@@ -45,7 +45,7 @@ async fn call(window: tauri::WebviewWindow, app: tauri::State<'_, Arc<App>>, nam
                 name.as_str(),
                 "state" | "static" | "buyplan" | "skillpath" | "overlay:state" | "overlay:place" | "overlay:move"
                 // read-only lookups for the players panel and the live popup
-                | "scout" | "itemadvice" | "versus" | "coach" | "onetricks" | "matchup:history"
+                | "scout" | "itemadvice" | "versus" | "coach"
             ));
     if !allowed {
         return Err("not allowed".into());
