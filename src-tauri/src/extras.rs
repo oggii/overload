@@ -100,8 +100,26 @@ pub fn playbook(combos_toml: Option<&str>, guide_toml: Option<&str>, role: &str)
 
 /// The virtual-key code of a key named "F1" to "F24", or None for "off" and anything else (settings before 0.17.1).
 pub fn vk_of(key: &str) -> Option<i32> {
-    let n: i32 = key.trim().to_uppercase().strip_prefix('F')?.parse().ok()?;
+    let k = key.trim().to_uppercase();
+    // a single letter or digit is its own code
+    if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() {
+        return Some(k.as_bytes()[0] as i32);
+    }
+    let n: i32 = k.strip_prefix('F')?.parse().ok()?;
     (1..=24).contains(&n).then_some(0x70 + n - 1)
+}
+
+/// Modifier bits of a key combination: Ctrl, Alt, Shift.
+pub const MOD_CTRL: u8 = 1;
+pub const MOD_ALT: u8 = 2;
+pub const MOD_SHIFT: u8 = 4;
+
+/// The key combination the overlay listens to for `name`: the key as `key_vk` finds it, and the modifiers saved with
+/// it (`<name>Mods`). Nothing saved at all: the default key with the default modifiers.
+pub fn key_combo(overlay: &Value, name: &str, default: &str, default_mods: u8) -> Option<(i32, u8)> {
+    let saved = overlay[format!("{name}Vk")].is_number() || overlay[format!("{name}Key")].is_string();
+    let mods = if saved { overlay[format!("{name}Mods")].as_u64().unwrap_or(0) as u8 & 7 } else { default_mods };
+    key_vk(overlay, name, default).map(|vk| (vk, mods))
 }
 
 /// The key the overlay listens to for `name` ("marker" or "panel"): the code saved when the player pressed the key in
@@ -184,6 +202,15 @@ mod tests {
         assert_eq!((vk_of("F9"), vk_of("f12"), vk_of("F5"), vk_of("off"), vk_of("")), (Some(0x78), Some(0x7B), Some(0x74), None, None));
         // a key set in Settings wins over the name; 0 is off; mouse buttons 1 and 2 are refused; nothing saved: the default
         let o = json!({ "markerVk": 192, "markerKey": "F9", "panelVk": 0, "panelKey": "F10", "xVk": 1, "oldKey": "F7" });
+        assert_eq!(
+            (
+                key_combo(&o, "marker", "F9", 0),
+                key_combo(&json!({}), "live", "X", MOD_ALT),
+                key_combo(&json!({ "liveVk": 0 }), "live", "X", MOD_ALT),
+                key_combo(&json!({ "liveVk": 76, "liveMods": 5 }), "live", "X", MOD_ALT)
+            ),
+            (Some((192, 0)), Some((0x58, 2)), None, Some((76, 5)))
+        );
         assert_eq!(
             (key_vk(&o, "marker", "F9"), key_vk(&o, "panel", "F10"), key_vk(&o, "x", "F9"), key_vk(&o, "old", "F9"), key_vk(&json!({}), "marker", "F9")),
             (Some(192), None, None, Some(0x76), Some(0x78))

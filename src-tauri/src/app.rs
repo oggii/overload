@@ -75,6 +75,11 @@ fn key_down(vk: i32) -> bool {
 fn key_down(_vk: i32) -> bool {
     false
 }
+/// Whether a key combination is held: the key, and each modifier it names (Ctrl 0x11, Alt 0x12, Shift 0x10).
+fn combo_down((vk, mods): (i32, u8)) -> bool {
+    use crate::extras::{MOD_ALT, MOD_CTRL, MOD_SHIFT};
+    key_down(vk) && [(MOD_CTRL, 0x11), (MOD_ALT, 0x12), (MOD_SHIFT, 0x10)].iter().all(|(bit, key)| mods & bit == 0 || key_down(*key))
+}
 
 fn sleep(ms: u64) -> tokio::time::Sleep {
     tokio::time::sleep(Duration::from_millis(ms))
@@ -230,7 +235,7 @@ impl App {
         let event = json!({ "name": name, "payload": payload });
         let _ = self.handle.emit_to(MAIN, EVENT, event.clone());
         // the overlay window follows the game and its own settings, nothing else
-        if matches!(name, "live" | "overlay" | "overlayFlash" | "overlayPanel" | "marker") {
+        if matches!(name, "live" | "overlay" | "overlayFlash" | "overlayPanel" | "overlayLive" | "marker") {
             let _ = self.handle.emit_to(crate::overlay::LABEL, EVENT, event);
         }
     }
@@ -448,8 +453,15 @@ impl App {
     /// nothing is hooked or sent, and the keys still reach the game.
     async fn watch_keys(self: Arc<Self>) {
         let (mut marker_was, mut panel_was) = (false, false);
+        // the live popup: each press of its key combination opens or closes it; it closes with the game
+        let (mut live_was, mut live_open) = (false, false);
         loop {
             if self.st.lock().unwrap().live.is_null() {
+                if live_open {
+                    live_open = false;
+                    self.send("overlayLive", json!({ "show": false }));
+                }
+                live_was = false;
                 if panel_was {
                     panel_was = false;
                     self.send("overlayPanel", json!({ "show": false }));
@@ -460,8 +472,14 @@ impl App {
             }
             sleep(66).await;
             let o = self.store.get("overlay");
-            let marker = crate::extras::key_vk(&o, "marker", "F9").is_some_and(key_down);
-            let panel = crate::extras::key_vk(&o, "panel", "F10").is_some_and(key_down);
+            let marker = crate::extras::key_combo(&o, "marker", "F9", 0).is_some_and(combo_down);
+            let panel = crate::extras::key_combo(&o, "panel", "F10", 0).is_some_and(combo_down);
+            let live = crate::extras::key_combo(&o, "live", "X", crate::extras::MOD_ALT).is_some_and(combo_down);
+            if live && !live_was {
+                live_open = !live_open;
+                self.send("overlayLive", json!({ "show": live_open }));
+            }
+            live_was = live;
             if marker && !marker_was {
                 self.add_marker();
             }

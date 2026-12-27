@@ -2,6 +2,10 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.19.0 (2026-12-27)
+- Live-Popup über dem Spiel: Drück Alt + X, um die Live-Seite im Spiel zu sehen (Lanes, Gold-Vorsprung, Build-Pfad, Timer), nochmals drücken schliesst sie. Tastenkombination, Grösse und Deckkraft stellst du in den Einstellungen unter «Overlay im Spiel» ein. Im Popup lässt sich nichts anklicken: Klicks gehen weiter ans Spiel.
+- Behoben: Die Spielertafel über dem Spiel (F10) zeigte bei allen «Keine Daten».
+
 ## 0.18.0 (2026-12-26)
 - Spielverlauf (Nach dem Spiel): das Spiel Minute für Minute. Gold-Differenz zu deinem Lane-Gegner und deines Teams, deine Kills und Tode in der Grafik, und jeder Tod in Worten: wann, wer dich getötet hat, wo auf der Karte. Braucht den laufenden League-Client; er hat nur deine eigenen, neueren Spiele.
 - Deine Marker erscheinen im Spielverlauf, mit dem, was innerhalb von 45 Sekunden passiert ist.

@@ -4,6 +4,10 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.19.0 (2026-12-27)
+- Live popup over the game: press Alt + X to see the Live page in game (lanes, gold leads, build path, timers), press again to close. The key combination, size and opacity are set in Settings, In-game overlay. Nothing in it can be clicked: clicks still go to the game.
+- Fixed: the players panel over the game (F10) showed "No data" for everyone.
+
 ## 0.18.0 (2026-12-26)
 - Game timeline (Post-game): the game minute by minute. Gold difference to your lane opponent and of your team, your kills and deaths on the chart, and each death in words: when, who killed you, where on the map. Needs the League client running; it only has your own recent games.
 - Your markers show on the timeline, with what happened within 45 seconds of each.

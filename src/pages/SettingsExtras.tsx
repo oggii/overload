@@ -60,22 +60,28 @@ function keyLabel(e: KeyboardEvent): string {
 }
 const MOUSE: Record<number, [number, string]> = { 1: [4, 'Middle mouse'], 3: [5, 'Mouse 4'], 4: [6, 'Mouse 5'] };
 
-/** A button that waits for the next key (or a mouse side button) and saves it. Esc cancels; "Off" switches the key off. */
-function KeyPick({ name, fallback, label }: { name: 'marker' | 'panel'; fallback: string; label: string }) {
+/** A button that waits for the next key (or a mouse side button) and saves it. With `combo`, Ctrl, Alt and Shift held
+ *  with the key are saved too. Esc cancels; "Off" switches the key off. */
+function KeyPick({ name, fallback, label, combo = false }: { name: 'marker' | 'panel' | 'live'; fallback: string; label: string; combo?: boolean }) {
   const { settings, toast } = useApp();
   const ov: Record<string, any> = (settings as any).overlay || {};
   const [waiting, setWaiting] = useState(false);
   const off = ov[`${name}Vk`] === 0 || ov[`${name}Key`] === 'off';
   const shown: string = off ? 'Off' : ov[`${name}Key`] || fallback;
-  const save = (vk: number, text: string) => call('overlay:set', { [`${name}Vk`]: vk, [`${name}Key`]: text }).catch((e: any) => toast('error', e.message));
+  const save = (vk: number, text: string, mods = 0) => call('overlay:set', { [`${name}Vk`]: vk, [`${name}Key`]: text, [`${name}Mods`]: mods }).catch((e: any) => toast('error', e.message));
   useEffect(() => {
     if (!waiting) return;
     const key = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
       if (e.key === 'Escape') return setWaiting(false);
+      // Ctrl, Alt and Shift alone: keep waiting for the key they are held with
+      if (combo && ['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return;
       // the code the browser reports is the Windows key code the app listens to; a key without one cannot be used
       if (!e.keyCode || e.keyCode > 254 || e.key === 'Unidentified') return toast('error', 'This key cannot be used. Press another one.');
-      save(e.keyCode, keyLabel(e)); setWaiting(false);
+      const mods = combo ? (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0) : 0;
+      // with Alt or Shift held the browser reports another character: name the key by its place on the keyboard
+      const base = mods ? e.code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2') || keyLabel(e) : keyLabel(e);
+      save(e.keyCode, [mods & 1 ? 'Ctrl' : '', mods & 2 ? 'Alt' : '', mods & 4 ? 'Shift' : '', base].filter(Boolean).join(' + '), mods); setWaiting(false);
     };
     const mouse = (e: MouseEvent) => {
       const m = MOUSE[e.button];
@@ -94,12 +100,21 @@ function KeyPick({ name, fallback, label }: { name: 'marker' | 'panel'; fallback
   );
 }
 
+function Slider({ k, fallback, min, max, label }: { k: string; fallback: number; min: number; max: number; label: string }) {
+  const { settings, toast } = useApp();
+  const v: number = (settings as any).overlay?.[k] ?? fallback;
+  return <span className="flex shrink-0 items-center gap-2"><input type="range" min={min} max={max} step={0.05} value={v} aria-label={label} onChange={(e) => call('overlay:set', { [k]: Number(e.target.value) }).catch((er: any) => toast('error', er.message))} /><span className="num w-10 text-right text-label text-ash">{`${Math.round(v * 100)}%`}</span></span>;
+}
+
 /** The two keys the app listens to during a game. It only reads whether the key is held; the key still reaches the game. */
 export function OverlayKeys() {
   return (
     <Section title="Keys during a game" note="The app only reads whether the key is held. The key still reaches the game, so pick one League does not use">
       <div className={row}><Label title="Marker key" hint="Press it when something happens you want to look at later. The moment shows on the post-game page. Click the button, then press the key or mouse side button you want." /><KeyPick name="marker" fallback="F9" label="Marker key" /></div>
       <div className={row}><Label title="Players panel key" hint="Hold it to see all ten players over the game: rank, record on their champion, recent form. Release to close." /><KeyPick name="panel" fallback="F10" label="Players panel key" /></div>
+      <div className={row}><Label title="Live popup key" hint="Press it to open the Live page over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game." /><KeyPick combo name="live" fallback="Alt + X" label="Live popup key" /></div>
+      <div className={row}><Label title="Live popup size" hint="Share of the game window it covers." /><Slider k="liveSize" fallback={0.92} min={0.5} max={1} label="Live popup size" /></div>
+      <div className={row}><Label title="Live popup opacity" /><Slider k="liveOpacity" fallback={0.96} min={0.4} max={1} label="Live popup opacity" /></div>
     </Section>
   );
 }
