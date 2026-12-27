@@ -203,7 +203,12 @@ mod tests {
         // a key set in Settings wins over the name; 0 is off; mouse buttons 1 and 2 are refused; nothing saved: the default
         let o = json!({ "markerVk": 192, "markerKey": "F9", "panelVk": 0, "panelKey": "F10", "xVk": 1, "oldKey": "F7" });
         assert_eq!(
-            (key_combo(&o, "marker", "F9", 0), key_combo(&json!({}), "live", "X", MOD_ALT), key_combo(&json!({ "liveVk": 0 }), "live", "X", MOD_ALT), key_combo(&json!({ "liveVk": 76, "liveMods": 5 }), "live", "X", MOD_ALT)),
+            (
+                key_combo(&o, "marker", "F9", 0),
+                key_combo(&json!({}), "live", "X", MOD_ALT),
+                key_combo(&json!({ "liveVk": 0 }), "live", "X", MOD_ALT),
+                key_combo(&json!({ "liveVk": 76, "liveMods": 5 }), "live", "X", MOD_ALT)
+            ),
             (Some((192, 0)), Some((0x58, 2)), None, Some((76, 5)))
         );
         assert_eq!(

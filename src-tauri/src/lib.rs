@@ -40,7 +40,8 @@ async fn call(window: tauri::WebviewWindow, app: tauri::State<'_, Arc<App>>, nam
     // was dragged to. Nothing in that list writes to the League client or the settings.
     let label = window.label();
     let allowed = label == app::MAIN
-        || (label == overlay::LABEL && matches!(
+        || (label == overlay::LABEL
+            && matches!(
                 name.as_str(),
                 "state" | "static" | "buyplan" | "skillpath" | "overlay:state" | "overlay:place" | "overlay:move"
                 // read-only lookups for the players panel and the live popup
