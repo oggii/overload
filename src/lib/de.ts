@@ -964,6 +964,12 @@ export const DE: Record<string, string> = {
   "Live popup size": "Grösse des Live-Popups",
   "Share of the game window it covers.": "Anteil des Spielfensters, den es bedeckt.",
   "Live popup opacity": "Deckkraft des Live-Popups",
+  "Popup key": "Taste für das Popup",
+  "Press it to open a page of the app over the game, press it again to close. A combination with Ctrl, Alt or Shift works. Nothing in the popup can be clicked: every click still goes to the game.": "Drück sie, um eine Seite der App über dem Spiel zu öffnen, nochmals drücken schliesst sie. Eine Kombination mit Ctrl, Alt oder Shift geht auch. Im Popup lässt sich nichts anklicken: Jeder Klick geht weiter ans Spiel.",
+  "Popup shows": "Popup zeigt",
+  "Scout: all ten players with rank, record on their champion and tags. Live: lanes, gold leads, build path and timers.": "Scout: alle zehn Spieler mit Rang, Bilanz auf ihrem Champion und Tags. Live: Lanes, Gold-Vorsprung, Build-Pfad und Timer.",
+  "Popup size": "Grösse des Popups",
+  "Popup opacity": "Deckkraft des Popups",
 };
 // Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
 for (const [en, de] of [['Iron', 'Eisen'], ['Silver', 'Silber'], ['Platinum', 'Platin'], ['Emerald', 'Smaragd'], ['Diamond', 'Diamant']]) {
