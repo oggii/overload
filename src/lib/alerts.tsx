@@ -5,7 +5,7 @@ import { call, useApp, useEvent } from './api';
 import { lang, tr } from './i18n';
 import { clock } from './format';
 
-export interface AlertSettings { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; kinds: Record<string, boolean>; colors: Record<string, string> }
+export interface AlertSettings { enabled: boolean; sound: boolean; voice: boolean; volume: number; lead: number; /** Seconds a banner stays before it fades. 0: until the objective is there. */ hide: number; kinds: Record<string, boolean>; colors: Record<string, string> }
 /** Banner colours, one per thing announced. The dragon takes its element's colour once the rift has changed. */
 export const ALERT_COLORS: [string, string, string][] = [
   ['dragon', 'Dragon (element not known yet)', '#f0b24a'], ['infernal', 'Infernal drake', '#ff6a3d'], ['ocean', 'Ocean drake', '#3fa9f5'], ['cloud', 'Cloud drake', '#cfe6f2'],
@@ -13,8 +13,14 @@ export const ALERT_COLORS: [string, string, string][] = [
   ['baron', 'Baron and its buff', '#b16cff'], ['herald', 'Rift Herald', '#8f7bff'], ['grubs', 'Voidgrubs', '#e05ad8'], ['scuttle', 'Scuttle crabs', '#7fe0a0'], ['inhib', 'Inhibitor', '#ffd166'],
 ];
 const DEFAULT_COLORS: Record<string, string> = Object.fromEntries(ALERT_COLORS.map(([k, , c]) => [k, c]));
-export const ALERT_DEFAULTS: AlertSettings = { enabled: true, sound: true, voice: true, volume: 0.6, lead: 60, kinds: { dragon: true, grubs: true, herald: true, baron: true, scuttle: true, buff: true, inhib: true }, colors: DEFAULT_COLORS };
+export const ALERT_DEFAULTS: AlertSettings = { enabled: true, sound: true, voice: true, volume: 0.6, lead: 60, hide: 0, kinds: { dragon: true, grubs: true, herald: true, baron: true, scuttle: true, buff: true, inhib: true }, colors: DEFAULT_COLORS };
 export const ALERT_KINDS: [string, string][] = [['dragon', 'Dragon and Elder'], ['grubs', 'Voidgrubs'], ['herald', 'Rift Herald'], ['baron', 'Baron'], ['scuttle', 'Scuttle crabs (first spawn)'], ['buff', 'Baron and Elder buff running out'], ['inhib', 'Inhibitor respawn']];
+/** How long a banner stays, in seconds: the player's number (1 to 120), or 0 for "until the objective is there". */
+export const hideAfter = (a: { hide?: number }) => { const n = Math.round(Number(a.hide) || 0); return n <= 0 ? 0 : Math.min(120, n); };
+/** Until which game second a banner fired at `time` shows. Without a number: the countdown runs to the spawn, the "it is up" banner stays 12 seconds. */
+export const shownUntil = (stage: 'soon' | 'now', time: number, at: number, hide: number) => (hide > 0 ? (stage === 'soon' ? Math.min(at, time + hide) : time + hide) : stage === 'soon' ? at : time + 12);
+/** The fade at the end of a banner's time, in seconds. */
+export const FADE = 0.6;
 export const alertSettings = (s: any): AlertSettings => ({ ...ALERT_DEFAULTS, ...(s?.alerts || {}), kinds: { ...ALERT_DEFAULTS.kinds, ...(s?.alerts?.kinds || {}) }, colors: { ...DEFAULT_COLORS, ...(s?.alerts?.colors || {}) } });
 
 type Stage = 'soon' | 'now';
@@ -106,7 +112,7 @@ export function useAlertFeed(a: AlertSettings, silent = false) {
       const text = phrase(t, stage, left, tone);
       if (!silent) announce(text, stage === 'soon' ? 'soon' : kind === 'buff' ? 'over' : 'now', cfg);
       const key = `${t.id}@${Math.round(t.at)}`;
-      setShown((s) => [...s.filter((x) => x.key !== key), { key, text, stage, kind, tone, at: t.at, until: stage === 'soon' ? t.at : d.time + 12 }]);
+      setShown((s) => [...s.filter((x) => x.key !== key), { key, text, stage, kind, tone, at: t.at, until: shownUntil(stage, d.time, t.at, hideAfter(cfg)) }]);
     };
     for (const t of (d.timers || []) as (Timer & { minor?: boolean })[]) {
       if (t.minor || !cfg.kinds[kindOf(t.id)]) continue;
@@ -128,10 +134,14 @@ export function useAlertFeed(a: AlertSettings, silent = false) {
   };
   useEffect(() => { call('state').then((s) => onLive(s.live)).catch(() => {}); }, []);
   useEvent('live', onLive);
-  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(i); }, []);
+  // only while a banner is up: nothing ticks between alerts
+  const any = shown.length > 0;
+  useEffect(() => { if (!any) return; const i = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(i); }, [any]);
 
   const c = clockRef.current;
   const nowGame = c ? c.game + (performance.now() - c.wall) / 1000 : 0;
+  // banners whose time is over are dropped, so the clock above stops
+  useEffect(() => { if (shown.some((s) => nowGame >= s.until)) setShown((list) => list.filter((s) => nowGame < s.until)); });
   return { visible: a.enabled ? shown.filter((s) => nowGame < s.until) : [], nowGame };
 }
 
@@ -142,7 +152,9 @@ export function useAlertFeed(a: AlertSettings, silent = false) {
 export function Banner({ s, nowGame, color, onClick }: { s: Shown; nowGame: number; color?: string; onClick?: () => void }) {
   const c = color || '#f0b24a';
   const now = s.stage === 'now';
-  const style = { borderColor: now ? c : `color-mix(in oklab, ${c} 65%, transparent)`, background: now ? `color-mix(in oklab, ${c} 20%, var(--color-ink-high))` : 'var(--color-ink-raised)' };
+  // the last moment of its time it fades out (opacity only, nothing moves)
+  const fading = s.until - nowGame < FADE;
+  const style = { opacity: fading ? 0 : 1, transition: `opacity ${FADE * 1000}ms ease-out`, borderColor: now ? c : `color-mix(in oklab, ${c} 65%, transparent)`, background: now ? `color-mix(in oklab, ${c} 20%, var(--color-ink-high))` : 'var(--color-ink-raised)' };
   const frame = 'rise flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg';
   const inner = (
     <>

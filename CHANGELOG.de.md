@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.20.0 (2026-12-28)
+- Ziel-Alarme können von selbst ausblenden: Einstellungen, Alarme, «Ausblenden nach». Gib ein, wie viele Sekunden ein Alarm bleiben soll (zum Beispiel 5 oder 10). Bei 0 bleibt der Countdown wie bisher, bis das Ziel da ist.
+
 ## 0.19.1 (2026-12-27)
 - Das Popup über dem Spiel (Alt + X) zeigt jetzt die Scout-Seite: alle zehn Spieler mit Rang, Bilanz auf ihrem Champion, Form und Tags. In den Einstellungen unter «Overlay im Spiel» stellst du mit «Popup zeigt» auf die Live-Seite um.
 
