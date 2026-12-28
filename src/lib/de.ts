@@ -970,6 +970,9 @@ export const DE: Record<string, string> = {
   "Scout: all ten players with rank, record on their champion and tags. Live: lanes, gold leads, build path and timers.": "Scout: alle zehn Spieler mit Rang, Bilanz auf ihrem Champion und Tags. Live: Lanes, Gold-Vorsprung, Build-Pfad und Timer.",
   "Popup size": "Grösse des Popups",
   "Popup opacity": "Deckkraft des Popups",
+  "Fade away after": "Ausblenden nach",
+  "Seconds an alert stays on screen before it fades, in this window and in the game. 0 or empty: the countdown stays until the objective is there.": "So viele Sekunden bleibt ein Alarm sichtbar, bevor er ausblendet, in diesem Fenster und im Spiel. 0 oder leer: Der Countdown bleibt, bis das Ziel da ist.",
+  "Fade away after, in seconds": "Ausblenden nach, in Sekunden",
 };
 // Ranks with their division ("Platinum IV", "Platinum IV 19 LP"). Written out one by one: a general "Platinum {0}" would also rename skins.
 for (const [en, de] of [['Iron', 'Eisen'], ['Silver', 'Silber'], ['Platinum', 'Platin'], ['Emerald', 'Smaragd'], ['Diamond', 'Diamant']]) {

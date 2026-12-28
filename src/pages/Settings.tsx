@@ -191,6 +191,7 @@ export default function SettingsPage() {
               <Toggle label="Chime" hint="Two soft rising notes ahead of time, a brighter three-note call when it is up, two falling notes when a buff ran out." value={al.sound} onChange={(v) => setAlerts({ sound: v })} />
               <Toggle label="Spoken line" hint="Says what it is, for example: Dragon spawns in one minute." value={al.voice} onChange={(v) => setAlerts({ voice: v })} />
               <Line label="Warn ahead" hint="How long before the spawn the first alert comes."><select className="input" value={al.lead} onChange={(e) => setAlerts({ lead: +e.target.value })} aria-label="Lead time">{[30, 45, 60, 90, 120].map((s) => <option key={s} value={s}>{s} seconds</option>)}</select></Line>
+              <Line label="Fade away after" hint="Seconds an alert stays on screen before it fades, in this window and in the game. 0 or empty: the countdown stays until the objective is there."><HideAfter value={al.hide} onChange={(n) => setAlerts({ hide: n })} /></Line>
               <Line label="Volume"><input type="range" min={0.1} max={1} step={0.1} value={al.volume} onChange={(e) => setAlerts({ volume: +e.target.value })} aria-label="Alert volume" /><button className="btn !h-7" onClick={() => announce(phrase(sample, 'soon', 60), 'soon', al)}>Test: soon</button><button className="btn !h-7" onClick={() => announce(phrase(sample, 'now', 0), 'now', al)}>Test: up</button></Line>
             </Section>
             <Section title="Which objectives" note="Switch off what you do not want to hear about">
@@ -212,7 +213,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t hair px-4 py-3">
                 <span className="kicker mr-1">Preview</span>
-                {(['ocean', 'infernal', 'baron'] as const).map((k, i) => <Banner key={k} color={al.colors[k]} nowGame={0} s={{ key: k, text: i === 2 ? 'Baron is up' : `${k[0].toUpperCase()}${k.slice(1)} dragon spawns in one minute`, stage: i === 2 ? 'now' : 'soon', kind: k, tone: k, at: 42 + i * 9, until: 0 }} />)}
+                {(['ocean', 'infernal', 'baron'] as const).map((k, i) => <Banner key={k} color={al.colors[k]} nowGame={0} s={{ key: k, text: i === 2 ? 'Baron is up' : `${k[0].toUpperCase()}${k.slice(1)} dragon spawns in one minute`, stage: i === 2 ? 'now' : 'soon', kind: k, tone: k, at: 42 + i * 9, until: Infinity }} />)}
               </div>
             </Section>
           </Col>
@@ -319,4 +320,12 @@ function SecondsInput({ value, onSave }: { value: number; onSave: (n: number) =>
       onChange={(e) => { setV(e.target.value); const n = Number(e.target.value); if (e.target.value !== '' && ok(n)) onSave(n); }}
       onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} aria-label="Seconds between calls (3 to 600)" title="3 to 600 seconds" />
   );
+}
+
+/** Seconds as a number the player types (0 to 120). Saved when the field is left or Enter is pressed. */
+function HideAfter({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  useEffect(() => setText(value ? String(value) : ''), [value]);
+  const save = () => { const n = Math.max(0, Math.min(120, Math.round(Number(text) || 0))); setText(n ? String(n) : ''); if (n !== (value || 0)) onChange(n); };
+  return <span className="flex items-center gap-2"><input className="input num w-[72px] text-right" inputMode="numeric" value={text} placeholder="0" aria-label="Fade away after, in seconds" onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} /><span className="text-label text-ash">seconds</span></span>;
 }

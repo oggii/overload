@@ -4,6 +4,9 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.20.0 (2026-12-28)
+- Objective alerts can fade away by themselves: Settings, Alerts, "Fade away after". Type the seconds an alert should stay (for example 5 or 10). Left at 0, the countdown stays until the objective is there, as before.
+
 ## 0.19.1 (2026-12-27)
 - The popup over the game (Alt + X) now shows the Scout page: all ten players with rank, record on their champion, recent form and tags. Settings, In-game overlay, "Popup shows" switches it to the Live page.
 
