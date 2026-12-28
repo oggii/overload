@@ -154,8 +154,8 @@ export function Banner({ s, nowGame, color, onClick }: { s: Shown; nowGame: numb
   const now = s.stage === 'now';
   // the last moment of its time it fades out (opacity only, nothing moves)
   const fading = s.until - nowGame < FADE;
-  const style = { opacity: fading ? 0 : 1, transition: `opacity ${FADE * 1000}ms ease-out`, borderColor: now ? c : `color-mix(in oklab, ${c} 65%, transparent)`, background: now ? `color-mix(in oklab, ${c} 20%, var(--color-ink-high))` : 'var(--color-ink-raised)' };
-  const frame = 'rise flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg';
+  const style = { borderColor: now ? c : `color-mix(in oklab, ${c} 65%, transparent)`, background: now ? `color-mix(in oklab, ${c} 20%, var(--color-ink-high))` : 'var(--color-ink-raised)' };
+  const frame = `${fading ? 'fade-out' : 'rise'} flex items-center gap-4 rounded-[8px] border-2 px-5 py-2 shadow-lg`;
   const inner = (
     <>
       <span className="whitespace-nowrap font-display text-[20px] font-extrabold leading-none" style={{ color: c }}>{now ? s.text : s.text.replace(/ in .*$/, '')}</span>
