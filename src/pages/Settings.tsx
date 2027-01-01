@@ -222,7 +222,6 @@ export default function SettingsPage() {
       {tab === 'data' && (
         <Cols>
           <Col>
-            <WlanProfiles />
             <Section title="DPM" note="Where the statistics come from">
               <Line label="DPM account" hint={status.dpm.me ? 'Signed in inside OG Overload. Premium pages use your own subscription.' : 'Not signed in: free data only. Sign in by hand in the DPM window; OG Overload never sees your password.'}><button className="btn" onClick={() => call('dpm:show', {})}>Open DPM window</button><button className="btn btn-ghost" onClick={async () => { const me = await call('dpm:me'); toast(me ? 'ok' : 'info', me ? 'Signed in to DPM.' : 'Not signed in to DPM.'); }}>Check</button></Line>
               <Line label="DPM calls this session" hint={status.dpm.lastError ? `Last error: ${status.dpm.lastError}` : 'One call at a time, cached on disk.'}><span className="num text-label text-ash">{status.dpm.calls ?? 0} sent · {status.dpm.cacheHits ?? 0} from cache</span></Line>
@@ -253,25 +252,6 @@ export default function SettingsPage() {
         </Cols>
       )}
     </div>
-  );
-}
-
-/** The WLAN profiles of this PC: every network it has been connected to once, with its password. */
-function WlanProfiles() {
-  const { toast } = useApp();
-  const [profiles, setProfiles] = useState<any[] | null>(null);
-  const load = () => call<{ profiles: any[] }>('wlan:list').then((r) => setProfiles(r?.profiles ?? [])).catch((e: any) => { setProfiles([]); toast('error', e.message); });
-  useEffect(() => { load(); }, []);
-  return (
-    <Section title="WLAN profiles" note="Networks this PC has been connected to once, with their password" right={<button className="btn !h-7" onClick={load}>Refresh</button>}>
-      {profiles === null && <p className="px-4 py-3 text-label text-ash">Loading…</p>}
-      {profiles?.length === 0 && <p className="px-4 py-3 text-label text-ash">No WLAN profiles found on this PC.</p>}
-      {profiles?.map((p) => (
-        <Line key={p.ssid} label={p.ssid} hint={p.password ? `Password: ${p.password}` : 'Open network, no password'}>
-          {p.password && <button className="btn btn-ghost !h-7" onClick={() => { navigator.clipboard.writeText(p.password).then(() => toast('ok', 'Password copied.')).catch(() => toast('error', 'Could not copy.')); }}>Copy</button>}
-        </Line>
-      ))}
-    </Section>
   );
 }
 
