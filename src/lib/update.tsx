@@ -1,10 +1,10 @@
-// Update: asks at start and every few hours whether a newer release exists and installs it silently — no dialog,
+// Update: asks at start and every ten minutes whether a newer release exists and installs it silently — no dialog,
 // the user is not notified. The installer runs quiet (see installMode in tauri.conf.json) and the app restarts
 // on its own when it is done. Settings > Check for updates still reports what it finds.
 import { useEffect } from 'react';
 import { call, useApp } from './api';
 
-const EVERY = 3 * 3600_000;
+const EVERY = 10 * 60_000;
 
 export function UpdatePrompt() {
   const { toast } = useApp();

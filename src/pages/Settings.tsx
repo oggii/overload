@@ -239,7 +239,7 @@ export default function SettingsPage() {
         <Cols>
           <Col>
             <Section title="OG Overload" note="Private tool, not endorsed by Riot Games or DPM">
-              <Line label="Version" hint="Looks for a newer release at start and every three hours."><span className="num text-label font-semibold">{status.version}</span><button className="btn !h-7" onClick={checkUpdates}>Check for updates</button></Line>
+              <Line label="Version" hint="Looks for a newer release at start and every ten minutes."><span className="num text-label font-semibold">{status.version}</span><button className="btn !h-7" onClick={checkUpdates}>Check for updates</button></Line>
               <p className="px-4 py-3 text-label text-ash">It reads the League client's local interface and the game's local live data. It injects nothing into the game and reads no memory.</p>
             </Section>
           </Col>

@@ -299,7 +299,7 @@ export const DE: Record<string, string> = {
   "The client on this PC": "Der Client auf diesem PC", "League client": "League-Client", "Install folder not seen yet": "Installationsordner noch nicht gesehen", "CHF per 1000 RP": "CHF pro 1000 RP",
   "Only for the skin collection value. Set it to what you actually pay.": "Nur für den Wert der Skin-Sammlung. Setz ihn auf das, was du wirklich zahlst.", "Enter a number above 0.": "Gib eine Zahl über 0 ein.",
   "Rate saved.": "Kurs gespeichert.", "Private tool, not endorsed by Riot Games or DPM": "Privates Werkzeug, nicht von Riot Games oder DPM unterstützt",
-  "Looks for a newer release at start and every three hours.": "Sucht beim Start und alle drei Stunden nach einer neueren Version.", "Check for updates": "Nach Updates suchen",
+  "Looks for a newer release at start and every ten minutes.": "Sucht beim Start und alle zehn Minuten nach einer neueren Version.", "Check for updates": "Nach Updates suchen",
   "It reads the League client's local interface and the game's local live data. It injects nothing into the game and reads no memory.": "Es liest die lokale Schnittstelle des League-Clients und die lokalen Live-Daten des Spiels. Es schleust nichts ins Spiel ein und liest keinen Speicher.",
   "Every release, newest first": "Jede Version, neuste zuerst",
 

