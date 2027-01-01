@@ -4,7 +4,6 @@ import { Section, Tabs } from '../components/ui';
 import { TIERS } from './Builds';
 import { AutoChampSelect, OverlayKeys } from './SettingsExtras';
 import { ALERT_COLORS, ALERT_KINDS, alertSettings, announce, Banner, phrase } from '../lib/alerts';
-import { ChangelogList } from '../lib/changelog';
 import { MAP_SIZE, mapSize, widgetOpacity } from '../lib/overlay-look';
 import { fixedSeconds, frameThickness, MAP_EVERY, MAP_FRAME_COLOR, MAP_RANDOM, mapSettings, playMapCall, type MapCall } from '../lib/mapcall';
 import { lang, setLang } from '../lib/i18n';
@@ -242,11 +241,6 @@ export default function SettingsPage() {
             <Section title="OG Overload" note="Private tool, not endorsed by Riot Games or DPM">
               <Line label="Version" hint="Looks for a newer release at start and every three hours."><span className="num text-label font-semibold">{status.version}</span><button className="btn !h-7" onClick={checkUpdates}>Check for updates</button></Line>
               <p className="px-4 py-3 text-label text-ash">It reads the League client's local interface and the game's local live data. It injects nothing into the game and reads no memory.</p>
-            </Section>
-          </Col>
-          <Col>
-            <Section title="What is new" note="Every release, newest first">
-              <ChangelogList />
             </Section>
           </Col>
         </Cols>

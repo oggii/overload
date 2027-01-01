@@ -18,12 +18,8 @@ export const DE: Record<string, string> = {
   "Try again": "Nochmals versuchen", "Could not load.": "Konnte nicht geladen werden.", "Retry": "Nochmals", "Loading…": "Lädt…", "loading…": "lädt…",
   "OG Overload runs as a desktop app, not in a browser.": "OG Overload läuft als Desktop-App, nicht im Browser.",
 
-  // ── update and changelog ───────────────────────────────────────────────────────────────────────────────────
-  "is out": "ist da", "You are running": "Du hast Version",
-  ". The update downloads, installs and restarts the app. It takes a few seconds.": ". Das Update wird geladen, installiert und startet die App neu. Das dauert ein paar Sekunden.",
+  // ── update ──────────────────────────────────────────────────────────────────────────────────────────────────
   "Installing…": "Wird installiert…", "Downloading…": "Wird geladen…", "Later": "Später", "Updating…": "Wird aktualisiert…", "Update now": "Jetzt aktualisieren",
-  "Updated": "Aktualisiert", "What is new in OG Overload": "Was ist neu in OG Overload", "What is new": "Was ist neu", "All releases": "Alle Versionen",
-  "Got it": "Verstanden", "Show older releases": "Ältere Versionen zeigen",
 
   // ── overlay ────────────────────────────────────────────────────────────────────────────────────────────────
   "· drag me": "· zieh mich", "Buy": "Kaufe", "Level up": "Skille", "Move mode": "Verschiebe-Modus",

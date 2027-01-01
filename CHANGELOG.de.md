@@ -2,6 +2,9 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.21.3 (2027-01-01)
+- UI/UX-Fixes-Update.
+
 ## 0.21.2 (2027-01-01)
 - UI/UX-Fixes-Update.
 

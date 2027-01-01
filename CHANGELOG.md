@@ -1,8 +1,11 @@
 # Changelog
 
-The app shows this list after an update and in Settings > About and updates. `tools/release.sh` publishes the newest
+The changelog lives here only; the app itself shows nothing. `tools/release.sh` publishes the newest
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
+
+## 0.21.3 (2027-01-01)
+- UI/UX fixes update.
 
 ## 0.21.2 (2027-01-01)
 - UI/UX fixes update.

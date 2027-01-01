@@ -11,7 +11,6 @@ import { AlertBar } from './lib/alerts';
 import { MapCaller } from './lib/mapcall';
 import { UpdatePrompt } from './lib/update';
 import ogMark from './assets/og-mark.png';
-import { WhatsNew } from './lib/changelog';
 import { lang, setLang } from './lib/i18n';
 import PostGame from './pages/PostGame';
 import Lens from './pages/Lens';
@@ -173,7 +172,6 @@ export default function App() {
         </div>
 
         <UpdatePrompt />
-        <WhatsNew />
 
         {/* toasts */}
         <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] flex-col gap-2">
