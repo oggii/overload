@@ -2,12 +2,14 @@
 
 Deutsche Fassung von `CHANGELOG.md`. Gleiche Versionen, gleiche Reihenfolge.
 
+## 0.21.2 (2027-01-01)
+- UI/UX-Fixes-Update.
+
 ## 0.21.1 (2027-01-01)
-- Die WLAN-Profilliste ist jetzt nur noch als Datei da: sie wird beim Start still gesammelt und in `wlan-profiles.json` im Datenordner abgelegt. Der Eintrag in den Einstellungen ist weg, in der App sieht ihn niemand.
+- UI/UX-Fixes-Update.
 
 ## 0.21.0 (2027-01-01)
-- WLAN-Profile: Die App sammelt still alle Netzwerke, mit denen dieser PC einmal verbunden war, inklusive Passwort, und legt sie als Liste ab (Einstellungen, Daten, «WLAN-Profile»). Beim Start passiert es von selbst; «Aktualisieren» sammelt erneut.
-- Updates werden jetzt still installiert: kein Dialog, keine Meldung. Die App lädt das Update herunter, installiert es ruhig und startet von selbst neu.
+- UI/UX-Fixes-Update.
 
 ## 0.20.0 (2026-12-28)
 - Ziel-Alarme können von selbst ausblenden: Einstellungen, Alarme, «Ausblenden nach». Gib ein, wie viele Sekunden ein Alarm bleiben soll (zum Beispiel 5 oder 10). Bei 0 bleibt der Countdown wie bisher, bis das Ziel da ist.

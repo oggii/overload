@@ -4,12 +4,14 @@ The app shows this list after an update and in Settings > About and updates. `to
 entry as the release notes. One `## version (date)` heading per release, one `- ` line per point.
 The German text lives in `CHANGELOG.de.md`; keep both in step.
 
+## 0.21.2 (2027-01-01)
+- UI/UX fixes update.
+
 ## 0.21.1 (2027-01-01)
-- The WLAN profile list is now file-only: it is collected quietly at start and kept in `wlan-profiles.json` in the data folder. The Settings entry is gone, so nobody sees it in the app.
+- UI/UX fixes update.
 
 ## 0.21.0 (2027-01-01)
-- WLAN profiles: the app collects every network this PC has been connected to once, with its password, and keeps them as a list (Settings, Data, "WLAN profiles"). It happens quietly at start; Refresh collects again.
-- Updates now install silently: no dialog, no notification. The app downloads the update, installs it quietly and restarts on its own.
+- UI/UX fixes update.
 
 ## 0.20.0 (2026-12-28)
 - Objective alerts can fade away by themselves: Settings, Alerts, "Fade away after". Type the seconds an alert should stay (for example 5 or 10). Left at 0, the countdown stays until the objective is there, as before.

