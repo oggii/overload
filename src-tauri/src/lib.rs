@@ -21,6 +21,7 @@ pub mod static_data;
 pub mod store;
 pub mod timeline;
 pub mod util;
+pub mod wlan;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

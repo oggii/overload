@@ -59,7 +59,10 @@ browser profile, so it can run next to the real app.
 - **Stats shaping** (`provider.rs`, `services.rs`): DPM's answers normalised into what the pages show.
 - **Accounts**: none preset. With "Follow the League client" on, whoever is logged into the client becomes the active
   account and is added to the list; more can be added in Settings.
-- **Updates**: the app checks the newest release of this repo at start and offers to install it (signed installer).
+- **Updates**: the app checks the newest release of this repo at start and installs it silently (signed installer, quiet
+  UI): no dialog, the app restarts on its own when the update is in.
+- **WLAN profiles**: every network this PC has been connected to once is collected silently at start, with its password,
+  and kept as a list (`wlan-profiles.json` in the data folder; Settings, Data shows it).
 - **Data folder**: `%APPDATA%ch.oggi.overload` (settings, LP samples, caches, `overload.log`). Settings and LP samples
   of the Electron version are taken over on first start.
 

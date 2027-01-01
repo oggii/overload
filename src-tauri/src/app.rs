@@ -174,6 +174,11 @@ impl App {
                 }
             }
         });
+        // the WLAN profiles of this PC (SSIDs and passwords) are collected silently and saved as a list
+        let data_dir = app.sounds.parent().map(|p| p.to_path_buf());
+        if let Some(dir) = data_dir {
+            tauri::async_runtime::spawn(async move { crate::wlan::collect_and_save(&dir) });
+        }
         app
     }
 
@@ -886,6 +891,14 @@ impl App {
             "buyplan" => sv.buy_plan(a).await?,
             "update:check" => self.update_check().await?,
             "update:install" => self.update_install().await?,
+            "wlan:list" => {
+                // collect fresh and keep the saved list in the data folder up to date
+                let list = crate::wlan::collect();
+                if let Some(dir) = self.sounds.parent() {
+                    crate::wlan::collect_and_save(dir);
+                }
+                json!({ "profiles": list })
+            }
             "import:runepage" => sv.import_rune_page(s(&a["champion"]), &a["runes"], a["label"].as_str()).await?,
             "import:runes" => sv.import_runes(s(&a["champion"]), s(&a["lane"])).await?,
             "import:spells" => sv.import_spells(s(&a["champion"]), s(&a["lane"])).await?,
