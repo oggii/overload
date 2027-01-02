@@ -1,0 +1,59 @@
+[
+  {
+    "champion": "Ryze",
+    "source": "Your own item sets and rune pages (from OGLeague Companion)",
+    "defaultVariant": "burst",
+    "defaultRunes": "early",
+    "variants": [
+      { "id": "burst", "label": "Burst", "boots": 3175, "items": [3003, 4646, 2522, 3089, 3135] },
+      { "id": "tank", "label": "Tanky (7K Tenka)", "boots": 3158, "items": [6657, 3003, 3119, 2522, 4633] }
+    ],
+    "runePages": [
+      { "id": "early", "label": "Early game", "primary": ["DeathfireTouch", "ManaflowBand", "Celerity", "Scorch"], "secondary": ["CashBack", "CosmicInsight"] },
+      { "id": "late", "label": "Late game", "primary": ["DeathfireTouch", "ManaflowBand", "Celerity", "GatheringStorm"], "secondary": ["CashBack", "CosmicInsight"] },
+      { "id": "vs-burst", "label": "Against burst", "primary": ["DeathfireTouch", "ManaflowBand", "Celerity", "Scorch"], "secondary": ["Demolish", "Overgrowth"] },
+      { "id": "vs-cc", "label": "Against a lot of CC", "primary": ["DeathfireTouch", "ManaflowBand", "Celerity", "Scorch"], "secondary": ["Demolish", "Unflinching"] }
+    ],
+    "rules": [
+      { "id": "tank-vs-divers", "kind": "variant", "when": [["enemy.dive_threats", ">=", 2]], "variant": "tank", "reason": "{enemy.dive_threats.champions} jump on you", "priority": 90 },
+      { "id": "runes-vs-cc", "kind": "runes", "when": [["enemy.hard_cc", ">=", 3]], "runes": "vs-cc", "reason": "A lot of CC: {enemy.hard_cc.champions}", "priority": 80 },
+      { "id": "runes-vs-burst", "kind": "runes", "when": [["enemy.burst_threats", ">=", 2]], "runes": "vs-burst", "reason": "Burst: {enemy.burst_threats.champions}", "priority": 70 },
+      { "id": "runes-late-enemy", "kind": "runes", "when": [["enemy.late_scalers", ">=", 2]], "runes": "late", "reason": "They scale: {enemy.late_scalers.champions}", "priority": 50 },
+      { "id": "runes-late-ally", "kind": "runes", "when": [["ally.late_scalers", ">=", 3]], "runes": "late", "reason": "Your team scales: {ally.late_scalers.champions}", "priority": 50 },
+      { "id": "mercs-vs-cc-burst", "kind": "swap", "variants": ["burst"], "when": [["enemy.hard_cc", ">=", 3]], "from": 3175, "to": 3111, "reason": "A lot of CC: {enemy.hard_cc.champions}", "priority": 85 },
+      { "id": "mercs-vs-cc-tank", "kind": "swap", "variants": ["tank"], "when": [["enemy.hard_cc", ">=", 3]], "from": 3158, "to": 3111, "reason": "A lot of CC: {enemy.hard_cc.champions}", "priority": 85 },
+      { "id": "zhonya-vs-ad", "kind": "swap", "variants": ["burst"], "when": [["enemy.ad_threats", ">=", 3]], "from": 3089, "to": 3157, "reason": "{enemy.ad_threats} physical threats: {enemy.ad_threats.champions}", "priority": 75 },
+      { "id": "banshee-vs-ap", "kind": "swap", "variants": ["burst"], "when": [["enemy.ap_threats", ">=", 3]], "from": 3089, "to": 3102, "reason": "{enemy.ap_threats} magic threats: {enemy.ap_threats.champions}", "priority": 75 },
+      { "id": "kaenic-vs-ap", "kind": "swap", "variants": ["tank"], "when": [["enemy.ap_threats", ">=", 3]], "from": 4633, "to": 2504, "reason": "{enemy.ap_threats} magic threats: {enemy.ap_threats.champions}", "priority": 70 },
+      { "id": "shadowflame-vs-squishy", "kind": "swap", "variants": ["burst"], "when": [["enemy.known", ">=", 5], ["enemy.tanks", "==", 0]], "from": 3135, "to": 4645, "reason": "No tanks, Void Staff is not worth it", "priority": 60 },
+      { "id": "wait-for-engage", "kind": "tip", "when": [["enemy.hard_engage", ">=", 2]], "text": "Keep your distance until their engage is used", "reason": "{enemy.hard_engage.champions}", "priority": 55 },
+      { "id": "void-staff-vs-mr", "kind": "tip", "variants": ["burst"], "when": [["enemy.live.mr_items", ">=", 2]], "text": "Buy Void Staff earlier", "reason": "{enemy.live.mr_items.champions} finished magic resist items", "priority": 78 },
+      { "id": "zhonya-vs-ad-items", "kind": "swap", "variants": ["burst"], "when": [["enemy.live.ad_items", ">=", 3]], "from": 3089, "to": 3157, "reason": "{enemy.live.ad_items.champions} finished attack damage items", "priority": 77 },
+      { "id": "banshee-vs-ap-items", "kind": "swap", "variants": ["burst"], "when": [["enemy.live.ap_items", ">=", 3]], "from": 3089, "to": 3102, "reason": "{enemy.live.ap_items.champions} finished ability power items", "priority": 77 }
+    ]
+  },
+  {
+    "champion": "MasterYi",
+    "source": "Build and runes from Monster SSS YT's Yi games (patch 16.13); swaps follow his choices",
+    "defaultVariant": "standard",
+    "defaultRunes": "standard",
+    "variants": [
+      { "id": "standard", "label": "Monster SSS YT", "boots": 3006, "items": [3748, 3153, 3124, 3302, 6672] }
+    ],
+    "runePages": [
+      { "id": "standard", "label": "Hail of Blades", "primary": ["HailOfBlades", "SuddenImpact", "GrislyMementos", "TreasureHunter"], "secondary": ["LegendAlacrity", "CutDown"] }
+    ],
+    "rules": [
+      { "id": "mercs-vs-cc", "kind": "swap", "when": [["enemy.hard_cc", ">=", 3]], "from": 3006, "to": 3111, "reason": "A lot of CC: {enemy.hard_cc.champions}", "priority": 85 },
+      { "id": "dd-vs-ad", "kind": "swap", "when": [["enemy.ad_threats", ">=", 3]], "from": 6672, "to": 6333, "reason": "{enemy.ad_threats} physical threats: {enemy.ad_threats.champions}", "priority": 80 },
+      { "id": "wits-vs-ap", "kind": "swap", "when": [["enemy.ap_threats", ">=", 3]], "from": 6672, "to": 3091, "reason": "{enemy.ap_threats} magic threats: {enemy.ap_threats.champions}", "priority": 80 },
+      { "id": "steelcaps-vs-ad", "kind": "swap", "when": [["enemy.ad_threats", ">=", 3]], "from": 3006, "to": 3047, "reason": "{enemy.ad_threats.champions}", "priority": 75 },
+      { "id": "ga-vs-burst", "kind": "swap", "when": [["enemy.burst_threats", ">=", 2]], "from": 3302, "to": 3026, "reason": "Burst: {enemy.burst_threats.champions}", "priority": 70 },
+      { "id": "anti-heal", "kind": "swap", "when": [["enemy.healing", ">=", 5]], "from": 6672, "to": 3033, "reason": "Healing: {enemy.healing.champions}", "priority": 65 },
+      { "id": "wait-for-engage", "kind": "tip", "when": [["enemy.hard_engage", ">=", 2]], "text": "Go in only after their engage is used", "reason": "{enemy.hard_engage.champions}", "priority": 60 },
+      { "id": "true-damage", "kind": "tip", "when": [["enemy.true_sources", ">=", 1]], "text": "Armour alone is not enough: true and percent health damage", "reason": "{enemy.true_sources.champions}", "priority": 40 },
+      { "id": "ldr-vs-armor-items", "kind": "swap", "when": [["enemy.live.armor_items", ">=", 3]], "from": 3302, "to": 3036, "reason": "{enemy.live.armor_items.champions} finished armour items", "priority": 72 },
+      { "id": "short-fights-vs-antiheal", "kind": "tip", "when": [["enemy.live.antiheal_items", ">=", 1]], "text": "Anti-heal in the game: keep fights short", "reason": "{enemy.live.antiheal_items.champions} have anti-heal", "priority": 62 }
+    ]
+  }
+]

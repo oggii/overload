@@ -1,0 +1,142 @@
+@import 'tailwindcss';
+
+/*
+ * Obsidian. Near-black surfaces in four steps, cool neutral text, one warm accent: champagne gold.
+ * The look follows Blitz.gg's League pages (black page, slightly lifted cards, amber marks), kept flat and light:
+ * system fonts only, no font download, no looping decoration, no blur.
+ * The token names are the ones the pages already use (`ink`, `rune`, `bone`), so the theme lives in this file alone.
+ * Rules that stay: flat surfaces separated by background steps and hairlines, small radii, tabular numerals,
+ * win green / loss red always with a text label.
+ *
+ * Polish pass (0.15.0) after the unslop checklist by Damir Sokolovsky (@heydamir), CC BY 4.0,
+ * https://github.com/heydamir/unslop: sentence-case labels, weights up to 600, a 4px rhythm in controls and
+ * tables, no looping decoration, no animated layout.
+ */
+@theme {
+  --color-ink-deep: #07090e; /* rail, title bar, recesses */
+  --color-ink: #0b0d12; /* page */
+  --color-ink-raised: #14161c; /* cards */
+  --color-ink-high: #1e2027; /* hover, buttons */
+  --color-line: #2f323a;
+  --color-line-soft: #1f2128;
+
+  /* the one accent: active nav, primary button, focus ring, "you", the item to buy next */
+  --color-rune: oklch(0.84 0.095 85);
+  --color-rune-mid: oklch(0.72 0.1 82);
+  --color-rune-deep: oklch(0.47 0.07 82);
+  --color-rune-wash: oklch(0.235 0.032 85);
+  --color-arcane: oklch(0.7 0.16 300);
+  --color-arcane-wash: oklch(0.24 0.06 300);
+
+  --color-bone: #ebecf0;
+  /* three text steps; even the quietest one clears 4.5:1 on every surface, washes included */
+  --color-ash: #a3a6ad;
+  --color-dim: #83878f;
+
+  --color-win: oklch(0.79 0.16 156);
+  --color-win-wash: oklch(0.225 0.04 162);
+  --color-loss: oklch(0.7 0.175 22);
+  --color-loss-wash: oklch(0.215 0.045 20);
+  /* gold the currency and the top tier: yellower than the accent, so the two are never mistaken */
+  --color-gold: oklch(0.88 0.15 96);
+  --color-warn: oklch(0.77 0.155 55);
+  --color-side-blue: oklch(0.72 0.12 245);
+  --color-side-red: oklch(0.69 0.15 14);
+
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+  /* small type roles: nothing on screen is set below 11px */
+  --text-micro: 11px; /* badges and tags */
+  --text-meta: 12px; /* captions, secondary lines */
+  --text-label: 13px; /* controls, dense rows */
+
+  --radius-chip: 4px;
+  --radius-box: 8px;
+
+  /* weights stop at 600: hierarchy comes from size and colour, not from heavier and heavier type */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+}
+
+html, body, #root { height: 100%; }
+/* the in-game overlay window: nothing but the widgets */
+html.overlay, html.overlay body { background: transparent !important; overflow: hidden; }
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+.num, td, th { font-variant-numeric: tabular-nums; }
+.selectable { user-select: text; }
+
+.font-display { font-family: var(--font-display); letter-spacing: -0.014em; }
+b, strong { font-weight: 600; }
+/* a quiet label above or beside a value: sentence case, no tracking */
+.kicker { font-size: 12px; font-weight: 500; color: var(--color-dim); }
+
+/* title bar drag strips (the window has no native frame): dragging is wired in src/lib/host.ts */
+.drag { user-select: none; }
+
+/* window buttons, top right */
+.win-btn { display: grid; place-items: center; width: 46px; height: 38px; color: var(--color-ash); }
+.win-btn:hover { background: var(--color-ink-high); color: var(--color-bone); }
+.win-btn.close:hover { background: oklch(0.58 0.2 22); color: var(--color-bone); }
+.win-btn svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+
+/* scrollbars */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--color-dim); border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+:focus-visible { outline: 2px solid var(--color-rune); outline-offset: 2px; border-radius: 4px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+
+/* one warm light from above, in the rail and on the start screen only. It stands still: nothing on screen moves
+   unless something happened. */
+.rune-field { background-image: radial-gradient(120% 42% at 50% 0%, oklch(0.84 0.095 85 / 0.09), transparent 70%); }
+@media (prefers-reduced-motion: no-preference) {
+  .pip-live { animation: pip 1.2s steps(1) infinite; }
+  .rise { animation: rise 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+@keyframes pip { 50% { opacity: 0.25; } }
+/* an alert at the end of its time (lib/alerts.tsx, FADE): shown to everyone, it is the way the banner leaves */
+.fade-out { animation: fade-out 0.6s ease-out forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+
+/* min-width 0 lets a card shrink inside a grid; if its content (a wide table) still does not fit, the card scrolls sideways instead of hiding columns */
+.card { background: var(--color-ink-raised); border: 1px solid var(--color-line-soft); border-radius: var(--radius-box); min-width: 0; overflow-x: auto; }
+.hair { border-color: var(--color-line-soft); }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 13px;
+  background: var(--color-ink-high); color: var(--color-bone); border: 1px solid var(--color-line);
+}
+.btn:hover:not(:disabled) { border-color: var(--color-rune-mid); }
+.btn-primary { background: var(--color-rune); color: #14110a; border-color: var(--color-rune); }
+.btn-primary:hover:not(:disabled) { background: oklch(0.89 0.09 88); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--color-ash); }
+.btn-ghost:hover:not(:disabled) { color: var(--color-bone); border-color: var(--color-line); }
+.input { height: 32px; padding: 0 12px; border-radius: 6px; background: var(--color-ink-deep); border: 1px solid var(--color-line); color: var(--color-bone); font: inherit; font-size: 13px; }
+.input:focus { outline: none; border-color: var(--color-rune-mid); }
+select.input { padding-right: 6px; }
+/* the dropdown list is drawn by the system: keep it dark */
+select.input option { background: var(--color-ink-raised); color: var(--color-bone); }
+
+table.grid-table { width: 100%; border-collapse: collapse; }
+table.grid-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--color-dim); padding: 8px 12px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
+table.grid-table td { padding: 8px 12px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; }
+table.grid-table tr:last-child td { border-bottom: 0; }
+table.grid-table tbody tr:hover td { background: color-mix(in oklab, var(--color-ink-high) 70%, transparent); }
+/* a row that opens something: reachable by keyboard, with the focus ring inside the row */
+table.grid-table tr[role='link'] { cursor: pointer; }
+table.grid-table tr[role='link']:focus-visible { outline: 2px solid var(--color-rune); outline-offset: -2px; }

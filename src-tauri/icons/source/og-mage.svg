@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- OG Overload app icon: "the OG mage", an original character in a toy (chibi) style: big round bald head, big eyes,
+       short silver beard, high indigo collar, "OG" glowing on the scalp. Thick outlines and flat cel shading so it
+       holds up at 32 px. Render: see README.md next to this file. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#2d3370"/>
+      <stop offset="1" stop-color="#111334"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="disc"><circle cx="512" cy="512" r="470"/></clipPath>
+  </defs>
+
+  <!-- disc and ring -->
+  <circle cx="512" cy="512" r="502" fill="#0c0e2a"/>
+  <circle cx="512" cy="512" r="470" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="486" fill="none" stroke="#4fd2ff" stroke-width="22"/>
+
+  <g clip-path="url(#disc)" stroke="#16122e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <!-- robe and high collar -->
+    <path d="M150 1060 C170 890 310 836 512 836 C714 836 854 890 874 1060 Z" fill="#3a2f8e"/>
+    <path d="M226 960 C236 880 270 806 318 760 L420 858 C360 880 290 916 226 960 Z" fill="#4b3fb0"/>
+    <path d="M798 960 C788 880 754 806 706 760 L604 858 C664 880 734 916 798 960 Z" fill="#4b3fb0"/>
+    <path d="M318 760 L420 858 M706 760 L604 858" fill="none" stroke="#4fd2ff" stroke-width="14"/>
+
+    <!-- ears -->
+    <ellipse cx="236" cy="500" rx="46" ry="64" fill="#efbf95"/>
+    <ellipse cx="788" cy="500" rx="46" ry="64" fill="#e0a57b"/>
+    <path d="M232 474 C250 486 252 516 236 530 M792 474 C774 486 772 516 788 530" fill="none" stroke-width="10"/>
+
+    <!-- the big bald head -->
+    <path d="M512 132 C700 132 806 262 806 440 C806 566 764 650 700 700 L324 700 C260 650 218 566 218 440 C218 262 324 132 512 132 Z" fill="#f5c9a0"/>
+    <!-- cel shade on the right, a shine on the scalp -->
+    <path d="M690 186 C770 246 806 332 806 440 C806 566 764 650 700 700 L652 700 C716 640 752 552 752 440 C752 330 728 244 690 186 Z" fill="#e3a679" stroke="none"/>
+    <ellipse cx="372" cy="226" rx="58" ry="22" transform="rotate(-28 372 226)" fill="#fff" opacity="0.45" stroke="none"/>
+
+    <!-- OG glowing on the scalp: dark outline, glowing blue body, white core -->
+    <g fill="none">
+      <g stroke="#16122e" stroke-width="58">
+        <circle cx="430" cy="262" r="58"/>
+        <path d="M642 226 A58 58 0 1 0 652 270 L604 270"/>
+      </g>
+      <g filter="url(#glow)" stroke="#2fc4ff" stroke-width="38">
+        <circle cx="430" cy="262" r="58"/>
+        <path d="M642 226 A58 58 0 1 0 652 270 L604 270"/>
+      </g>
+      <g stroke="#eafcff" stroke-width="13">
+        <circle cx="430" cy="262" r="58"/>
+        <path d="M642 226 A58 58 0 1 0 652 270 L604 270"/>
+      </g>
+    </g>
+
+    <!-- big eyes -->
+    <ellipse cx="400" cy="486" rx="66" ry="72" fill="#fff"/>
+    <ellipse cx="624" cy="486" rx="66" ry="72" fill="#fff"/>
+    <g stroke="none">
+      <circle cx="410" cy="496" r="46" fill="#25b4f0"/>
+      <circle cx="614" cy="496" r="46" fill="#25b4f0"/>
+      <circle cx="410" cy="508" r="30" fill="#7fe4ff"/>
+      <circle cx="614" cy="508" r="30" fill="#7fe4ff"/>
+      <circle cx="410" cy="496" r="20" fill="#0d1a3c"/>
+      <circle cx="614" cy="496" r="20" fill="#0d1a3c"/>
+      <circle cx="394" cy="490" r="12" fill="#fff"/>
+      <circle cx="598" cy="490" r="12" fill="#fff"/>
+    </g>
+    <!-- heavy lids slanting toward the nose: a determined look -->
+    <path d="M318 396 L482 396 L482 474 C436 454 382 448 326 454 Z" fill="#f5c9a0" stroke="none"/>
+    <path d="M542 396 L706 396 L698 454 C642 448 588 454 542 474 Z" fill="#f5c9a0" stroke="none"/>
+    <path d="M330 454 C382 448 436 454 474 472 M694 454 C642 448 588 454 550 472" fill="none" stroke-width="16"/>
+    <!-- brows: thick and sure of himself -->
+    <path d="M316 404 C360 370 432 372 480 410 L470 438 C424 410 372 404 330 428 Z" fill="#c9ccd9"/>
+    <path d="M708 404 C664 370 592 372 544 410 L554 438 C600 410 652 404 694 428 Z" fill="#c9ccd9"/>
+
+
+    <!-- nose -->
+    <path d="M500 566 C494 590 506 602 524 596" fill="none" stroke-width="12"/>
+
+    <!-- short silver beard with a moustache, and a sly grin -->
+    <path d="M262 566 C294 616 356 650 420 656 C456 700 568 700 604 656 C668 650 730 616 762 566 C770 720 662 846 512 852 C362 846 254 720 262 566 Z" fill="#e7eaf4"/>
+    <path d="M700 620 C736 600 756 584 762 566 C770 720 662 846 512 852 C620 820 690 730 700 620 Z" fill="#b9bfd6" stroke="none"/>
+    <path d="M512 618 C470 592 414 600 388 632 C436 646 482 642 512 630 C542 642 588 646 636 632 C610 600 554 592 512 618 Z" fill="#f4f6fb"/>
+    <path d="M460 664 C492 680 540 680 572 660" fill="none" stroke-width="12"/>
+  </g>
+</svg>
